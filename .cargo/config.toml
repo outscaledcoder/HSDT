@@ -1,0 +1,19 @@
+# Build fix for the windows-gnu Rust toolchain without a full MinGW install.
+#
+# Modern Windows crates (windows-sys >= 0.60, via windows-link) link with `raw-dylib`.
+# On windows-gnu rustc then needs a `dlltool` to make import libraries, and the MinGW
+# dlltool rustup bundles can't (it has no assembler). LLVM's dlltool can, but GNU ld
+# mis-links LLVM-made import libraries (the exe crashes at startup), so link with LLVM's
+# lld too. Everything comes from rustup:
+#
+#   rustup component add llvm-tools
+#   # then in the toolchain bin folder below, hardlink llvm-ar.exe as llvm-dlltool.exe
+#   # (llvm-ar behaves as dlltool when run under that name)
+#
+# MSVC builds ignore this section. With a full MinGW or the MSVC toolchain, delete it.
+[target.x86_64-pc-windows-gnu]
+linker = 'C:/Users/User/.rustup/toolchains/stable-x86_64-pc-windows-gnu/lib/rustlib/x86_64-pc-windows-gnu/bin/rust-lld.exe'
+rustflags = [
+    '-C', 'linker-flavor=ld.lld',
+    '-C', 'dlltool=C:/Users/User/.rustup/toolchains/stable-x86_64-pc-windows-gnu/lib/rustlib/x86_64-pc-windows-gnu/bin/llvm-dlltool.exe',
+]
