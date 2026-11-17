@@ -55,14 +55,15 @@ pub fn player_view(game: &Game, db: &CardDb, deck: Option<&ActiveDeck>) -> Panel
     let mut drawn: HashMap<&str, u32> = HashMap::new();
     let mut added: HashMap<&str, u32> = HashMap::new();
     let mut hidden: HashMap<Option<String>, u32> = HashMap::new();
+    let mut originals_in_deck = 0;
     let mut deck_left = None;
     if let Some(pid) = local {
         for e in game.entities.values() {
             if e.is_starting_deck_card() && e.initial_controller == Some(pid) {
-                if e.zone() != "DECK" {
-                    if let Some(id) = e.deck_card_id() {
-                        *drawn.entry(id).or_default() += 1;
-                    }
+                if e.zone() == "DECK" {
+                    originals_in_deck += 1;
+                } else if let Some(id) = e.deck_card_id() {
+                    *drawn.entry(id).or_default() += 1;
                 }
             } else if e.controller() == Some(pid) && e.zone() == "DECK" {
                 match e.card_id.as_deref() {
@@ -114,6 +115,28 @@ pub fn player_view(game: &Game, db: &CardDb, deck: Option<&ActiveDeck>) -> Panel
                 view.warning = Some(format!(
                     "{stray} cards you drew aren't in this list. Wrong deck selected?"
                 ));
+            }
+            // Original cards can leave the deck without being shown (replaced face down,
+            // removed). We know how many originals are really still in there, just not
+            // which ones, so the list can claim more than that.
+            let listed: u32 = view.rows.iter().map(|r| r.count).sum();
+            if local.is_some() && listed > originals_in_deck {
+                let gone = listed - originals_in_deck;
+                if originals_in_deck == 0 {
+                    for row in &mut view.rows {
+                        row.count = 0;
+                        row.dimmed = true;
+                        row.draw_chance = None;
+                    }
+                } else {
+                    let scale = originals_in_deck as f32 / listed as f32;
+                    for row in &mut view.rows {
+                        row.draw_chance = row.draw_chance.map(|c| c * scale);
+                    }
+                }
+                let what = if gone == 1 { "1 card was".to_string() } else { format!("{gone} cards were") };
+                let tail = if originals_in_deck > 0 { " The counts above may be too high." } else { "" };
+                view.warning.get_or_insert(format!("{what} replaced or removed from your deck face down.{tail}"));
             }
         }
         // Without a list we can still show what you've drawn so far.
@@ -325,5 +348,64 @@ mod tests {
         // With no card data loaded the creator falls back to its card ID.
         assert_eq!(unknown[0].name, "Unknown · CATA_190h");
         assert_eq!(unknown[0].draw_chance, Some(2.0 / 3.0));
+    }
+}
+
+#[cfg(test)]
+mod replaced_tests {
+    use super::*;
+    use crate::power::parse_line;
+
+    /// The Fires of Zin-Azshari ("Replace your deck with minions...") swaps the cards
+    /// still in your deck for hidden ones. The log only shows a creator tag landing on
+    /// each deck card. The list must stop claiming those originals are still there.
+    #[test]
+    fn deck_replaced_face_down_greys_out_the_list() {
+        let db = CardDb::from_json(
+            br#"[{"id":"A","dbfId":1,"name":"Alpha","cost":1},
+                 {"id":"B","dbfId":2,"name":"Beta","cost":2},
+                 {"id":"F","dbfId":3,"name":"Fires","cost":3}]"#,
+        )
+        .unwrap();
+        let mut game = Game::default();
+        for l in [
+            "CREATE_GAME",
+            "    GameEntity EntityID=1",
+            "    Player EntityID=2 PlayerID=1 GameAccountId=[hi=1 lo=1]",
+            "    Player EntityID=3 PlayerID=2 GameAccountId=[hi=1 lo=2]",
+            "    FULL_ENTITY - Creating ID=4 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=1",
+            "    FULL_ENTITY - Creating ID=5 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=1",
+            "BLOCK_START BlockType=TRIGGER Entity=GameEntity",
+            "    SHOW_ENTITY - Updating Entity=4 CardID=A",
+            "        tag=ZONE value=HAND",
+            "BLOCK_END",
+            "BLOCK_START BlockType=POWER Entity=4",
+            "    FULL_ENTITY - Creating ID=9 CardID=F",
+            "        tag=ZONE value=PLAY",
+            "        tag=CONTROLLER value=1",
+            "        tag=CREATOR value=4",
+            "    TAG_CHANGE Entity=5 tag=DISPLAYED_CREATOR value=9",
+            "BLOCK_END",
+        ] {
+            if let Some(ev) = parse_line(&format!("D 00:00:00.0 GameState.DebugPrintPower() - {l}")) {
+                game.apply(ev);
+            }
+        }
+        let deck = ActiveDeck {
+            name: "Test".into(),
+            code: String::new(),
+            deck: DeckCode { format: 1, heroes: vec![7], cards: vec![(1, 1), (2, 1)], sideboards: vec![] },
+        };
+        let view = player_view(&game, &db, Some(&deck));
+        assert!(view.subtitle.starts_with("Deck 1 "), "{}", view.subtitle);
+        assert!(view.rows.iter().all(|r| r.count == 0 && r.dimmed), "{:?}", view.rows);
+        let unknown: Vec<_> = view.created_rows.iter().filter(|r| r.unknown).collect();
+        assert_eq!(unknown.len(), 1);
+        assert_eq!(unknown[0].name, "Unknown · Fires");
+        assert_eq!(view.warning.as_deref(), Some("1 card was replaced or removed from your deck face down."));
     }
 }

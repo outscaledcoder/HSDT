@@ -77,6 +77,15 @@ Two rules carry most of the tracking:
   revealed as they leave it.
 - **Which cards were in a deck from the start:** cards created in a deck before the
   game's first `BLOCK_START`. Everything after that was generated during the game.
+  - **Reconnects:** when Hearthstone puts you back into a game (the game entity is
+    created with a turn number), it re-creates every card where it is now. Then any
+    card without a creator tag counts, because generated cards (even The Coin) carry
+    one.
+  - **Replaced cards:** a deck card that gains a creator tag while still in the deck
+    was replaced face down (e.g. The Fires of Zin-Azshari) and no longer counts as
+    the original. The tracker can't tell which list entries those were, so it greys
+    the list out when no originals are left, and otherwise says the counts may be
+    too high.
 
 `cargo test` covers the parser, the game state, deck codes and the log tailer.
 
