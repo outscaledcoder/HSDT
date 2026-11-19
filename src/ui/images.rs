@@ -1,0 +1,174 @@
+//! Card images, downloaded once and cached on disk: the art strip ("tile") drawn in
+//! each card bar, and the full card ("render") shown when hovering one.
+
+use crate::cards::{self, data_dir};
+use eframe::egui::{self, ColorImage, TextureHandle, TextureId, TextureOptions, Vec2};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+const WORKERS: usize = 4;
+
+enum Slot {
+    Loading,
+    Ready(TextureHandle),
+    Missing,
+}
+
+struct Job {
+    key: String,
+    url: String,
+    file: PathBuf,
+}
+
+pub struct Images {
+    slots: Mutex<HashMap<String, Slot>>,
+    queue: Sender<Job>,
+}
+
+impl Images {
+    pub fn new(ctx: &egui::Context) -> Arc<Self> {
+        let (queue, rx) = mpsc::channel::<Job>();
+        let this = Arc::new(Images {
+            slots: Mutex::new(HashMap::new()),
+            queue,
+        });
+        let rx = Arc::new(Mutex::new(rx));
+        for _ in 0..WORKERS {
+            let (rx, ctx, images) = (rx.clone(), ctx.clone(), Arc::downgrade(&this));
+            thread::spawn(move || {
+                loop {
+                    let Ok(job) = rx.lock().unwrap().recv() else { return };
+                    let slot = match load(&job) {
+                        Some(image) => Slot::Ready(ctx.load_texture(job.key.clone(), image, TextureOptions::LINEAR)),
+                        None => Slot::Missing,
+                    };
+                    let Some(images) = images.upgrade() else { return };
+                    images.slots.lock().unwrap().insert(job.key, slot);
+                    ctx.request_repaint();
+                }
+            });
+        }
+        this
+    }
+
+    /// The art strip for a card bar, if it's loaded (starts loading it otherwise).
+    pub fn tile(&self, card_id: &str) -> Option<TextureId> {
+        if !safe_id(card_id) {
+            return None;
+        }
+        self.get(
+            format!("tile/{card_id}"),
+            || cards::tile_url(card_id),
+            || data_dir().join("tiles").join(format!("{card_id}.png")),
+        )
+        .map(|(id, _)| id)
+    }
+
+    /// The full card picture and its size in pixels.
+    pub fn render(&self, card_id: &str, locale: &str) -> Option<(TextureId, Vec2)> {
+        if !safe_id(card_id) || !safe_id(locale) {
+            return None;
+        }
+        self.get(
+            format!("render/{locale}/{card_id}"),
+            || cards::render_url(card_id, locale),
+            || data_dir().join("renders").join(locale).join(format!("{card_id}.png")),
+        )
+    }
+
+    fn get(&self, key: String, url: impl FnOnce() -> String, file: impl FnOnce() -> PathBuf) -> Option<(TextureId, Vec2)> {
+        let mut slots = self.slots.lock().unwrap();
+        match slots.get(&key) {
+            Some(Slot::Ready(t)) => Some((t.id(), t.size_vec2())),
+            Some(Slot::Loading | Slot::Missing) => None,
+            None => {
+                slots.insert(key.clone(), Slot::Loading);
+                let _ = self.queue.send(Job { key, url: url(), file: file() });
+                None
+            }
+        }
+    }
+}
+
+/// Card IDs and locales become file names, so only allow what real ones contain.
+fn safe_id(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn load(job: &Job) -> Option<ColorImage> {
+    let bytes = match std::fs::read(&job.file) {
+        Ok(bytes) => bytes,
+        Err(_) => {
+            let bytes = cards::http_get(&job.url).ok()?;
+            let _ = crate::store::write_atomic(&job.file, &bytes);
+            bytes
+        }
+    };
+    let Ok(img) = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png) else {
+        let _ = std::fs::remove_file(&job.file); // don't keep a broken download around
+        return None;
+    };
+    let mut img = img.to_rgba8();
+    if job.key.starts_with("tile/") {
+        clear_tile_padding(&mut img);
+    }
+    let size = [img.width() as usize, img.height() as usize];
+    Some(ColorImage::from_rgba_unmultiplied(size, img.as_raw()))
+}
+
+/// Many HearthstoneJSON tiles (about half, mostly newer cards) are padded with solid
+/// white where the card's art didn't reach: a block or a 1-pixel seam in the left part
+/// (Titanic Thrasher's runs to x=84 of 256), sometimes with stray art left of it. Under
+/// the bar's fade that showed as a grey band. So everything up to the last white column
+/// in the left half becomes transparent, and the art fades in after it.
+fn clear_tile_padding(img: &mut image::RgbaImage) {
+    const RAMP: u32 = 24;
+    let (w, h) = img.dimensions();
+    let white = |x: u32| (0..h).filter(|&y| img.get_pixel(x, y).0[..3].iter().all(|&c| c >= 250)).count() as u32 * 20 >= h * 19;
+    let Some(last) = (0..w / 2).rev().find(|&x| white(x)) else { return };
+    for x in 0..w.min(last + 1 + RAMP) {
+        let alpha = if x <= last { 0 } else { ((x - last) * 255 / (RAMP + 1)) as u8 };
+        for y in 0..h {
+            let a = &mut img.get_pixel_mut(x, y).0[3];
+            *a = (*a).min(alpha);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clear_tile_padding;
+    use image::{Rgba, RgbaImage};
+
+    fn tile(white: std::ops::Range<u32>) -> RgbaImage {
+        RgbaImage::from_fn(256, 59, |x, _| if white.contains(&x) { Rgba([255, 255, 255, 255]) } else { Rgba([90, 40, 160, 255]) })
+    }
+
+    #[test]
+    fn white_padding_is_cleared_and_the_art_fades_in() {
+        // Like Titanic Thrasher: stray art, a white block, then the art.
+        let mut img = tile(22..85);
+        clear_tile_padding(&mut img);
+        let alpha = |x| img.get_pixel(x, 30).0[3];
+        assert_eq!(alpha(0), 0, "stray art left of the padding goes too");
+        assert_eq!(alpha(84), 0);
+        assert!(alpha(85) > 0 && alpha(85) < 30, "then fades in");
+        assert_eq!(alpha(120), 255);
+        assert_eq!(img.get_pixel(120, 30).0, [90, 40, 160, 255], "the art itself is untouched");
+    }
+
+    #[test]
+    fn tiles_without_padding_are_left_alone() {
+        let mut img = tile(0..0);
+        let before = img.clone();
+        clear_tile_padding(&mut img);
+        assert_eq!(img, before);
+        // White only at the right end (cut off when drawn) doesn't count either.
+        let mut img = tile(253..256);
+        clear_tile_padding(&mut img);
+        assert_eq!(img.get_pixel(10, 30).0[3], 255);
+    }
+}

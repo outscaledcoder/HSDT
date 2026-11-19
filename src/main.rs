@@ -2,12 +2,18 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cards;
+mod counters;
 mod deckstring;
 mod game;
+mod hdt_import;
 mod logs;
+mod platform;
 mod power;
+mod record;
 mod replay;
-mod tiles;
+mod secrets;
+mod settings;
+mod store;
 mod tracker;
 mod ui;
 mod watcher;

@@ -84,10 +84,6 @@ impl Tail {
         Tail { path, pos: 0, partial: Vec::new() }
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
     /// Complete lines appended since the last call. The file is opened per call
     /// (Rust opens with full sharing on Windows), so Hearthstone can rotate it freely.
     pub fn poll(&mut self) -> Vec<String> {
@@ -123,49 +119,149 @@ impl Tail {
     }
 }
 
-/// A deck Hearthstone logged when you hit Play.
+/// A deck Hearthstone wrote to Decks.log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoggedDeck {
     pub name: String,
     pub code: String,
+    /// Hearthstone's id for the deck.
+    pub deck_id: Option<u64>,
 }
 
-/// Reads Decks.log, which (once enabled) contains, every time you queue:
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DecksLogEvent {
+    /// One of your decks, from the list Hearthstone logs when it loads your collection.
+    Listed(LoggedDeck),
+    /// The deck you just queued with.
+    Queued(LoggedDeck),
+}
+
+#[derive(Default, PartialEq)]
+enum DeckSection {
+    #[default]
+    None,
+    Listing,
+    Queued,
+}
+
+/// Reads Decks.log. Once enabled, Hearthstone writes your decks when it loads them,
+/// and the deck you queue with every time you press Play:
 ///
 /// ```text
-/// I 21:34:49.37 Finding Game With Deck:
-/// I 21:34:49.37 ### Big Priest
-/// I 21:34:49.37 # Deck ID: 1234567890
-/// I 21:34:49.37 AAECAa0GBp...
+/// I 22:52:57.72 Deck Contents Received:
+/// I 22:53:03.11 ### Custom Warrior
+/// I 22:53:03.11 # Deck ID: 2781329469
+/// I 22:53:03.11 AAEBAQce1/kD...
+/// I 22:57:15.99 Finding Game With Deck:
+/// I 22:57:15.99 ### Custom Warrior
+/// I 22:57:15.99 # Deck ID: 2781329469
+/// I 22:57:15.99 AAEBAQce1/kD...
 /// ```
 #[derive(Default)]
 pub struct DecksLogParser {
-    in_deck: bool,
+    section: DeckSection,
     name: Option<String>,
+    deck_id: Option<u64>,
 }
 
 impl DecksLogParser {
-    pub fn feed(&mut self, line: &str) -> Option<LoggedDeck> {
+    pub fn feed(&mut self, line: &str) -> Option<DecksLogEvent> {
         let body = strip_level_and_time(line).trim();
-        if body.ends_with("With Deck:") {
-            self.in_deck = true;
+        if body.ends_with("Deck Contents Received:") || body.ends_with("With Deck:") {
+            self.section = if body.ends_with("With Deck:") { DeckSection::Queued } else { DeckSection::Listing };
             self.name = None;
+            self.deck_id = None;
             return None;
         }
-        if !self.in_deck {
+        if self.section == DeckSection::None || body.is_empty() {
             return None;
         }
         if let Some(name) = body.strip_prefix("###") {
             self.name = Some(name.trim().to_string());
             return None;
         }
+        if let Some(id) = body.strip_prefix("# Deck ID:") {
+            self.deck_id = id.trim().parse().ok();
+            return None;
+        }
         if body.starts_with('#') {
             return None;
         }
-        self.in_deck = false;
-        let name = self.name.take().unwrap_or_else(|| "Deck".into());
-        (!body.is_empty()).then(|| LoggedDeck { name, code: body.to_string() })
+        if !looks_like_deck_code(body) {
+            self.section = DeckSection::None;
+            return None;
+        }
+        let deck = LoggedDeck {
+            name: self.name.take().unwrap_or_else(|| "Deck".into()),
+            code: body.to_string(),
+            deck_id: self.deck_id.take(),
+        };
+        match std::mem::take(&mut self.section) {
+            DeckSection::Listing => {
+                self.section = DeckSection::Listing;
+                Some(DecksLogEvent::Listed(deck))
+            }
+            _ => Some(DecksLogEvent::Queued(deck)),
+        }
     }
+}
+
+fn looks_like_deck_code(s: &str) -> bool {
+    s.len() >= 12 && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
+}
+
+/// A calendar date.
+pub type Date = (i32, u32, u32);
+
+/// When a log folder was started: "Hearthstone_2026_11_17_23_29_32" ->
+/// ((2026, 11, 17), seconds since midnight).
+pub fn session_start(dir: &Path) -> Option<(Date, f64)> {
+    let name = dir.file_name()?.to_str()?;
+    let parts: Vec<u32> = name.strip_prefix("Hearthstone_")?.split('_').map(|p| p.parse().ok()).collect::<Option<_>>()?;
+    match parts[..] {
+        [y, mo, d, h, mi, s] => Some(((y as i32, mo, d), f64::from(h * 3600 + mi * 60 + s))),
+        _ => None,
+    }
+}
+
+/// "2026-11-17 21:36:14" for a time in seconds since midnight of `date` (may run
+/// past 24 hours into the next days).
+pub fn format_datetime(date: Date, seconds: f64) -> String {
+    let (y, m, d) = add_days(date, (seconds / 86400.0).floor() as i64);
+    let s = seconds.rem_euclid(86400.0) as u32;
+    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+}
+
+pub fn add_days((mut y, mut m, mut d): Date, days: i64) -> Date {
+    for _ in 0..days.max(0) {
+        d += 1;
+        if d > days_in_month(y, m) {
+            d = 1;
+            m += 1;
+            if m > 12 {
+                m = 1;
+                y += 1;
+            }
+        }
+    }
+    (y, m, d)
+}
+
+fn days_in_month(y: i32, m: u32) -> u32 {
+    match m {
+        4 | 6 | 9 | 11 => 30,
+        2 if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 => 29,
+        2 => 28,
+        _ => 31,
+    }
+}
+
+/// The screen Hearthstone just switched to, from LoadingScreen.log:
+/// `LoadingScreen.OnSceneLoaded() - prevMode=HUB currMode=GAMEPLAY` -> "GAMEPLAY".
+pub fn scene_change(line: &str) -> Option<&str> {
+    let body = line.split_once("OnSceneLoaded() - ")?.1;
+    let rest = body.split_once("currMode=")?.1;
+    Some(rest.split_whitespace().next().unwrap_or(rest))
 }
 
 /// `"I 21:34:49.3723509 text"` -> `"text"`.
@@ -199,7 +295,8 @@ pub fn ensure_log_config() -> Result<Vec<&'static str>, String> {
 
     let mut added = Vec::new();
     let mut text = String::new();
-    for (section, verbose) in [("Power", true), ("Decks", false)] {
+    // LoadingScreen says which screen the game is on (menus, a game, ...).
+    for (section, verbose) in [("Power", true), ("Decks", false), ("LoadingScreen", false)] {
         if !has(section) {
             let verbose = if verbose { "True" } else { "False" };
             text += &format!(
@@ -232,22 +329,52 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_queued_deck() {
+    fn reads_listed_and_queued_decks() {
         let mut p = DecksLogParser::default();
         let lines = [
             "I 21:34:49.37 Deck Contents Received:",
-            "I 21:34:49.37 ### Not this one",
-            "I 21:34:49.37 AAAA",
+            "I 21:34:49.37 Deck Contents Received:",
+            "I 21:34:49.37 ### Big Priest",
+            "I 21:34:49.37 # Deck ID: 1234567890",
+            "I 21:34:49.37 AAECAa0GBpXYZ",
+            "I 21:34:49.37 ### Quest Rogue",
+            "I 21:34:49.37 # Deck ID: 99",
+            "I 21:34:49.37 AAECAaIHBjjXYZ",
             "I 21:35:01.11 Finding Game With Deck:",
             "I 21:35:01.11 ### Big Priest",
             "I 21:35:01.11 # Deck ID: 1234567890",
-            "I 21:35:01.11 AAECAa0GBp",
+            "I 21:35:01.11 AAECAa0GBpXYZ",
+            "I 21:35:02.00 ### not part of anything",
+            "I 21:35:02.00 AAECAa0GBpXYZ",
         ];
         let found: Vec<_> = lines.iter().filter_map(|l| p.feed(l)).collect();
+        let priest = LoggedDeck { name: "Big Priest".into(), code: "AAECAa0GBpXYZ".into(), deck_id: Some(1234567890) };
         assert_eq!(
             found,
-            vec![LoggedDeck { name: "Big Priest".into(), code: "AAECAa0GBp".into() }]
+            vec![
+                DecksLogEvent::Listed(priest.clone()),
+                DecksLogEvent::Listed(LoggedDeck { name: "Quest Rogue".into(), code: "AAECAaIHBjjXYZ".into(), deck_id: Some(99) }),
+                DecksLogEvent::Queued(priest),
+            ]
         );
+    }
+
+    #[test]
+    fn dates_from_log_folders() {
+        let dir = Path::new(r"C:\HS\Logs\Hearthstone_2026_11_17_23_29_32");
+        assert_eq!(session_start(dir), Some(((2026, 11, 17), 84572.0)));
+        assert_eq!(format_datetime((2026, 11, 17), 77774.9), "2026-11-17 21:36:14");
+        assert_eq!(format_datetime((2026, 12, 31), 86400.0 + 61.0), "2027-01-01 00:01:01");
+        assert_eq!(add_days((2028, 2, 28), 1), (2028, 2, 29));
+    }
+
+    #[test]
+    fn reads_scene_changes() {
+        assert_eq!(
+            scene_change("D 23:29:54.1048588 LoadingScreen.OnSceneLoaded() - prevMode=LOGIN currMode=GAMEPLAY"),
+            Some("GAMEPLAY")
+        );
+        assert_eq!(scene_change("D 23:29:45.83 LoadingScreen.OnScenePreUnload() - prevMode=LOGIN nextMode=GAMEPLAY m_phase=INVALID"), None);
     }
 
     #[test]

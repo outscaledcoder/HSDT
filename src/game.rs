@@ -1,6 +1,9 @@
-//! Game state rebuilt from Power.log events: every entity with its latest tags.
+//! Game state rebuilt from Power.log events: every entity with its latest tags, plus
+//! what the overlay needs on top of that (turn clock, plays and attacks, where each
+//! card in hand came from, the enemy's face-down secrets).
 
 use crate::power::{EntityRef, PowerEvent};
+use crate::secrets::{Action, HiddenSecret, Trigger};
 use std::collections::HashMap;
 
 /// What Hearthstone calls a player whose BattleTag it hasn't sent yet.
@@ -28,11 +31,30 @@ pub struct Entity {
     /// Gained a creator tag later, while sitting in the deck: an effect replaced it
     /// face down (e.g. The Fires of Zin-Azshari). It's no longer the card it was.
     pub replaced_in_deck: bool,
+    /// Hearthstone's turn counter when it last went into a hand.
+    pub entered_hand_turn: Option<u32>,
+    /// Sent back to the deck in the mulligan.
+    pub mulliganed: bool,
+    /// Drawn in place of a card sent back in the mulligan.
+    pub mulligan_replacement: bool,
+    /// Came back to hand from the board or the graveyard, so everyone knows what it is.
+    pub returned: bool,
+    /// Hearthstone's turn counter when it was played.
+    pub played_turn: Option<u32>,
+    /// Went from the hand to the graveyard without being played.
+    pub discarded: bool,
+    /// Created before the mulligan began. The opening hands are dealt from the decks,
+    /// so the only card created straight into a hand then is the second player's Coin
+    /// (which the opponent gets face down, with no card ID or coin tag to go on).
+    pub born_before_mulligan: bool,
 }
 
 impl Entity {
     pub fn tag(&self, tag: &str) -> Option<&str> {
         self.tags.get(tag).map(String::as_str)
+    }
+    pub fn int_tag(&self, tag: &str) -> i64 {
+        self.tag(tag).and_then(|v| v.parse().ok()).unwrap_or(0)
     }
     pub fn zone(&self) -> &str {
         self.tag("ZONE").unwrap_or("")
@@ -62,6 +84,19 @@ impl Entity {
     pub fn deck_card_id(&self) -> Option<&str> {
         self.orig_card_id.as_deref().or(self.card_id.as_deref())
     }
+    /// The entity (card, hero power, ...) that made this one.
+    pub fn creator(&self) -> Option<u32> {
+        self.tag("DISPLAYED_CREATOR").or_else(|| self.tag("CREATOR"))?.parse().ok().filter(|&id| id > 1)
+    }
+    pub fn is_coin(&self) -> bool {
+        self.tag("COIN_CARD") == Some("1")
+            || self.card_id.as_deref() == Some("GAME_005")
+            || (self.born_before_mulligan && !self.created_in_reconnect && self.initial_zone.as_deref() == Some("HAND"))
+    }
+    /// Now controlled by the player who didn't start with it.
+    pub fn is_stolen(&self) -> bool {
+        self.initial_controller.is_some() && self.controller() != self.initial_controller
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -77,6 +112,13 @@ impl Player {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum Event {
+    /// A card or hero power was played. `turn` is Hearthstone's counter.
+    Played { turn: u32, player: u32, entity: u32, target: Option<u32> },
+    Attack { turn: u32, attacker: u32, defender: u32 },
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Game {
     /// Bumped on every CREATE_GAME.
@@ -89,12 +131,48 @@ pub struct Game {
     pub local_player: Option<u32>,
     pub game_type: Option<String>,
     pub format_type: Option<String>,
+    /// Hearthstone's turn counter: both players' turns, so 2x "your turns".
     pub turn: u32,
     pub complete: bool,
     /// This game was picked up mid-way: Hearthstone reconnected to it after a restart
     /// or disconnect. Spotted by the game entity being created with a turn number.
     pub reconnected: bool,
+    /// Log time of the latest line, in seconds since midnight of the day the log
+    /// started (so it keeps counting past midnight).
+    pub time: f64,
+    pub start_time: Option<f64>,
+    pub end_time: Option<f64>,
+    /// BEGIN_MULLIGAN, MAIN_ACTION, ...
+    pub step: String,
+    /// The first turn has begun: the opening hands and the mulligan are behind us.
+    pub play_started: bool,
+    /// The mulligan has begun: the opening hands are dealt.
+    mulligan_begun: bool,
+    /// PlayerID of the player who went first (the other one got The Coin).
+    pub first_player: Option<u32>,
+    /// PlayerID whose turn it is.
+    pub current_player: Option<u32>,
+    /// When the current turn began (log time).
+    pub turn_start: Option<f64>,
+    /// Seconds each PlayerID has spent on their turns (index 1 and 2).
+    pub time_used: [f64; 3],
+    pub conceded: Vec<u32>,
+    pub events: Vec<Event>,
+    /// The enemy's face-down secrets.
+    pub secrets: Vec<HiddenSecret>,
+    /// The card each PlayerID drew most recently (index 1 and 2).
+    pub last_drawn: [Option<u32>; 3],
+    /// Watching someone else's game: "you" are the player being spectated. Set
+    /// before the game is created, so it outlives `CREATE_GAME`.
+    pub spectating: bool,
+    /// Cards known to be on top of each PlayerID's deck, top first, and at the
+    /// bottom (entity, card). Only filled in for what the local player could see.
+    pub deck_top: [Vec<(u32, String)>; 3],
+    pub deck_bottom: [Vec<(u32, String)>; 3],
 
+    /// Deck cards copied during the current top-level action, with the copy's card.
+    /// Dredge looks at the bottom cards this way, then reveals the one it puts on top.
+    peeked: Vec<(u32, Option<String>)>,
     /// Entity that indented `tag=` lines apply to.
     current: Option<u32>,
     current_is_reveal: bool,
@@ -103,9 +181,25 @@ pub struct Game {
     current_is_birth: bool,
     setup_done: bool,
     pending_choice_name: Option<String>,
+    raw_time: f64,
+    day_offset: f64,
+    block_depth: u32,
+    /// The top-level action being played out, judged against the enemy's secrets
+    /// when it ends.
+    action: Option<Action>,
 }
 
 impl Game {
+    /// Sets the time of the line about to be applied (seconds since midnight).
+    pub fn set_time(&mut self, seconds_of_day: f64) {
+        // A big jump backwards means the log went past midnight.
+        if seconds_of_day + 12.0 * 3600.0 < self.raw_time {
+            self.day_offset += 24.0 * 3600.0;
+        }
+        self.raw_time = seconds_of_day;
+        self.time = seconds_of_day + self.day_offset;
+    }
+
     pub fn apply(&mut self, ev: PowerEvent) {
         use PowerEvent as E;
         if !matches!(ev, E::Tag { .. }) {
@@ -113,12 +207,33 @@ impl Game {
         }
         match ev {
             E::CreateGame => {
-                *self = Game { generation: self.generation + 1, active: true, ..Game::default() };
+                let (time, raw_time, day_offset) = (self.time, self.raw_time, self.day_offset);
+                *self = Game {
+                    generation: self.generation + 1,
+                    active: true,
+                    time,
+                    raw_time,
+                    day_offset,
+                    start_time: Some(time),
+                    spectating: self.spectating,
+                    ..Game::default()
+                };
+            }
+            E::Spectating(on) => self.spectating = on,
+            E::ShuffleDeck { player_id } => {
+                if let Some(top) = self.deck_top.get_mut(player_id as usize) {
+                    top.clear();
+                }
+                if let Some(bottom) = self.deck_bottom.get_mut(player_id as usize) {
+                    bottom.clear();
+                }
             }
             E::GameEntity { id } => {
                 self.game_entity_id = id;
                 self.entity_mut(id);
                 self.current = Some(id);
+                // Its tag lines are the game's state at creation (see TURN in set_tag).
+                self.current_is_birth = true;
             }
             E::Player { id, player_id } => {
                 self.entity_mut(id);
@@ -130,9 +245,11 @@ impl Game {
             E::FullEntity { id, card_id } => {
                 let setup = !self.setup_done;
                 let reconnect = setup && self.reconnected;
+                let before_mulligan = !self.mulligan_begun && !self.play_started;
                 let e = self.entity_mut(id);
                 e.created_during_setup = setup;
                 e.created_in_reconnect = reconnect;
+                e.born_before_mulligan = before_mulligan;
                 reveal(e, card_id);
                 self.current = Some(id);
                 self.current_is_birth = true;
@@ -148,6 +265,7 @@ impl Game {
             }
             E::ShowEntity { entity, card_id } => {
                 if let Some(id) = self.resolve(&entity) {
+                    self.check_dredge(id, &card_id);
                     let e = self.entity_mut(id);
                     let first_reveal = e.card_id.is_none();
                     reveal(e, card_id);
@@ -178,7 +296,22 @@ impl Game {
                     self.set_tag(id, &tag, &value, self.current_is_birth);
                 }
             }
-            E::BlockStart => self.setup_done = true,
+            E::BlockStart { block_type, entity, target } => {
+                self.setup_done = true;
+                if self.block_depth == 0 {
+                    self.begin_action(&block_type, entity.as_ref(), target.as_ref());
+                }
+                self.block_depth += 1;
+            }
+            E::BlockEnd => {
+                self.block_depth = self.block_depth.saturating_sub(1);
+                if self.block_depth == 0 {
+                    if let Some(action) = self.action.take() {
+                        action.apply(&mut self.secrets);
+                    }
+                    self.peeked.clear();
+                }
+            }
             E::PlayerName { player_id, name } => self.bind_name(player_id, name),
             E::GameType(t) => self.game_type = Some(t),
             E::FormatType(t) => self.format_type = Some(t),
@@ -190,7 +323,7 @@ impl Game {
                     }
                 }
             }
-            E::BlockEnd | E::Other => {}
+            E::Other => {}
         }
     }
 
@@ -218,6 +351,68 @@ impl Game {
         self.current = None;
         self.current_is_reveal = false;
         self.current_is_birth = false;
+    }
+
+    /// A top-level action starts: note plays and attacks, and what they'd trigger.
+    fn begin_action(&mut self, kind: &str, entity: Option<&EntityRef>, target: Option<&EntityRef>) {
+        let source = entity.and_then(|e| self.resolve(e));
+        let target = target.and_then(|t| self.resolve(t));
+        let mut action = Action {
+            secrets_at_start: self.secrets.iter().map(|s| s.entity).collect(),
+            // With no room on their board, secrets that summon can't go off.
+            enemy_board_full: self.opponent_id().is_some_and(|opp| self.minions(opp).count() >= 7),
+            ..Action::default()
+        };
+        let ours = |game: &Game, id: u32| {
+            game.local_player.is_some() && game.entities.get(&id).and_then(Entity::controller) == game.local_player
+        };
+        let card_type = |game: &Game, id: u32| game.entities.get(&id).map_or("", |e| e.card_type()).to_string();
+
+        match (kind, source) {
+            ("PLAY", Some(src)) => {
+                let player = self.entities.get(&src).and_then(Entity::controller);
+                if let Some(player) = player {
+                    self.events.push(Event::Played { turn: self.turn, player, entity: src, target });
+                }
+                let turn = self.turn;
+                self.entity_mut(src).played_turn = Some(turn);
+                if ours(self, src) {
+                    match card_type(self, src).as_str() {
+                        "MINION" => action.triggers.push(Trigger::MinionPlayed),
+                        "SPELL" => {
+                            action.triggers.push(Trigger::SpellCast);
+                            if target.is_some_and(|t| card_type(self, t) == "MINION") {
+                                action.triggers.push(Trigger::SpellOnMinion);
+                            }
+                        }
+                        "HERO_POWER" => action.triggers.push(Trigger::HeroPower),
+                        _ => {}
+                    }
+                }
+            }
+            ("ATTACK", Some(attacker)) => {
+                if let Some(defender) = target {
+                    self.events.push(Event::Attack { turn: self.turn, attacker, defender });
+                    if ours(self, attacker) {
+                        let by_minion = card_type(self, attacker) == "MINION";
+                        action.triggers.push(Trigger::AnyAttack);
+                        if by_minion {
+                            action.triggers.push(Trigger::MinionAttacks);
+                        }
+                        if card_type(self, defender) == "HERO" {
+                            action.triggers.push(Trigger::HeroAttacked);
+                            if by_minion {
+                                action.triggers.push(Trigger::MinionAttacksHero);
+                            }
+                        } else {
+                            action.triggers.push(Trigger::MinionAttacked);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        self.action = Some(action);
     }
 
     fn entity_mut(&mut self, id: u32) -> &mut Entity {
@@ -262,12 +457,34 @@ impl Game {
     /// `at_birth`: the tag comes with the entity's creation or first reveal.
     fn set_tag(&mut self, id: u32, tag: &str, value: &str, at_birth: bool) {
         let is_game = id == self.game_entity_id;
+        let player_id = self.players.iter().find(|p| p.entity_id == id).map(|p| p.player_id);
+        // Cards dealt before the first turn count as turn 0, the starting hand.
+        let turn = if self.play_started { self.turn } else { 0 };
+        let in_mulligan = !self.play_started && self.setup_done;
         let e = self.entity_mut(id);
+        let mut zone_change = None;
+        let mut damage_taken = false;
         match tag {
             "ZONE" => {
+                let old = e.tag("ZONE").map(str::to_string);
                 e.initial_zone.get_or_insert_with(|| value.to_string());
-                if value == "HAND" {
+                // The game sometimes repeats a card's zone; only a move into the hand counts.
+                if value == "HAND" && old.as_deref() != Some("HAND") {
                     e.was_in_hand = true;
+                    e.entered_hand_turn = Some(turn);
+                    if matches!(old.as_deref(), Some("PLAY" | "GRAVEYARD" | "SECRET")) {
+                        e.returned = true;
+                    }
+                }
+                if value == "DECK" && old.as_deref() == Some("HAND") && in_mulligan {
+                    e.mulliganed = true;
+                }
+                // Played cards go through PLAY (or SECRET) first, and get `played_turn`.
+                if value == "GRAVEYARD" && old.as_deref() == Some("HAND") && e.played_turn.is_none() {
+                    e.discarded = true;
+                }
+                if old.as_deref() != Some(value) {
+                    zone_change = Some(old);
                 }
             }
             "CONTROLLER" => {
@@ -282,20 +499,158 @@ impl Game {
                     e.replaced_in_deck = true;
                 }
             }
+            "DAMAGE" => damage_taken = value.parse::<i64>().unwrap_or(0) > e.int_tag("DAMAGE"),
             _ => {}
         }
         e.tags.insert(tag.to_string(), value.to_string());
+
+        if tag == "COPIED_FROM_ENTITY_ID" {
+            if let Ok(src) = value.parse::<u32>() {
+                let copy = self.entities.get(&id).and_then(|c| c.card_id.clone());
+                let from_deck = self.entities.get(&src).is_some_and(|s| s.zone() == "DECK");
+                if from_deck && !self.peeked.iter().any(|(p, _)| *p == src) {
+                    self.peeked.push((src, copy));
+                }
+            }
+        }
+        if let Some(old) = zone_change {
+            self.on_zone_change(id, old.as_deref(), value);
+        }
+        // Secrets only go off on their owner's opponent's turn, i.e. ours.
+        if damage_taken && self.is_enemy_hero(id) && self.our_turn() {
+            if let Some(action) = &mut self.action {
+                action.triggers.push(Trigger::HeroDamaged);
+            }
+        }
+        if let Some(pid) = player_id {
+            match (tag, value) {
+                ("CURRENT_PLAYER", "1") => self.start_turn_of(pid),
+                ("FIRST_PLAYER", "1") => self.first_player = Some(pid),
+                ("PLAYSTATE", "CONCEDED") => self.conceded.push(pid),
+                _ => {}
+            }
+        }
         if is_game {
             match (tag, value) {
                 ("TURN", v) => {
                     self.turn = v.parse().unwrap_or(self.turn);
-                    // A new game is created at turn 0; a reconnect dump arrives mid-game.
-                    if !self.setup_done && self.turn > 0 {
+                    // A new game is created without a turn and has it set to 1 during
+                    // setup; a reconnect dump creates the game entity with its turn.
+                    if at_birth && self.turn > 0 {
                         self.reconnected = true;
+                        self.play_started = true;
                     }
                 }
-                ("STATE", "COMPLETE") => self.complete = true,
+                ("STEP", v) => {
+                    self.step = v.to_string();
+                    if v == "BEGIN_MULLIGAN" {
+                        self.mulligan_begun = true;
+                    }
+                    if v == "MAIN_READY" {
+                        self.play_started = true;
+                    }
+                }
+                ("STATE", "COMPLETE") => {
+                    self.complete = true;
+                    self.end_time = Some(self.time);
+                    self.stop_clock();
+                }
                 _ => {}
+            }
+        }
+    }
+
+    fn on_zone_change(&mut self, id: u32, old: Option<&str>, new: &str) {
+        let Some(e) = self.entities.get(&id) else { return };
+        let controller = e.controller();
+        let enemy = self.local_player.is_some() && controller.is_some() && controller != self.local_player;
+        let hidden_secret = new == "SECRET"
+            && e.card_id.is_none()
+            && e.tag("QUEST").is_none()
+            && e.tag("SIDEQUEST").is_none();
+        let minion_died = old == Some("PLAY") && new == "GRAVEYARD" && e.card_type() == "MINION";
+
+        if old == Some("DECK") {
+            for list in self.deck_top.iter_mut().chain(self.deck_bottom.iter_mut()) {
+                list.retain(|(x, _)| *x != id);
+            }
+        }
+        if old == Some("DECK") && new == "HAND" {
+            if let Some(slot) = controller.and_then(|c| self.last_drawn.get_mut(c as usize)) {
+                *slot = Some(id);
+            }
+            let in_mulligan = !self.play_started && self.setup_done;
+            if in_mulligan && self.entities.values().any(|x| x.mulliganed && x.controller() == controller) {
+                self.entity_mut(id).mulligan_replacement = true;
+            }
+        }
+        if enemy && hidden_secret && !self.secrets.iter().any(|s| s.entity == id) {
+            self.secrets.push(HiddenSecret { entity: id, ..HiddenSecret::default() });
+        }
+        if old == Some("SECRET") {
+            self.secrets.retain(|s| s.entity != id);
+            if enemy {
+                if let Some(action) = &mut self.action {
+                    action.secret_revealed = true;
+                }
+            }
+        }
+        if enemy && minion_died && self.our_turn() {
+            if let Some(action) = &mut self.action {
+                action.triggers.push(Trigger::FriendlyMinionDies);
+            }
+        }
+    }
+
+    /// A deck card revealed where it sits, after the same action copied it: Dredge
+    /// showing us the card it moved from the bottom of the deck to the top. The other
+    /// cards it looked at stay at the bottom. Only for our own deck: Hearthstone
+    /// doesn't show you what the opponent dredged.
+    fn check_dredge(&mut self, id: u32, card_id: &str) {
+        if card_id.is_empty() || !self.peeked.iter().any(|(p, _)| *p == id) {
+            return;
+        }
+        let Some(e) = self.entities.get(&id) else { return };
+        let Some(player) = e.controller().filter(|p| Some(*p) == self.local_player) else { return };
+        if e.zone() != "DECK" {
+            return;
+        }
+        let others: Vec<(u32, String)> =
+            self.peeked.iter().filter(|(x, _)| *x != id).filter_map(|(x, c)| Some((*x, c.clone()?))).collect();
+        let p = player as usize;
+        if let (Some(top), Some(bottom)) = (self.deck_top.get_mut(p), self.deck_bottom.get_mut(p)) {
+            top.retain(|(x, _)| *x != id);
+            top.insert(0, (id, card_id.to_string()));
+            bottom.retain(|(x, _)| *x != id && others.iter().all(|(o, _)| o != x));
+            bottom.extend(others);
+        }
+    }
+
+    /// It's the local player's turn.
+    fn our_turn(&self) -> bool {
+        self.local_player.is_some() && self.current_player == self.local_player
+    }
+
+    fn is_enemy_hero(&self, id: u32) -> bool {
+        self.opponent_id()
+            .and_then(|opp| self.player(opp))
+            .and_then(|p| self.entities.get(&p.entity_id))
+            .and_then(|p| p.tag("HERO_ENTITY"))
+            .and_then(|h| h.parse::<u32>().ok())
+            == Some(id)
+    }
+
+    fn start_turn_of(&mut self, player_id: u32) {
+        self.stop_clock();
+        self.current_player = Some(player_id);
+        self.turn_start = Some(self.time);
+    }
+
+    /// Adds the running turn to its player's total.
+    fn stop_clock(&mut self) {
+        if let (Some(p), Some(start)) = (self.current_player, self.turn_start.take()) {
+            if let Some(used) = self.time_used.get_mut(p as usize) {
+                *used += (self.time - start).max(0.0);
             }
         }
     }
@@ -304,6 +659,10 @@ impl Game {
 
     pub fn player(&self, player_id: u32) -> Option<&Player> {
         self.players.iter().find(|p| p.player_id == player_id)
+    }
+
+    pub fn player_entity(&self, player_id: u32) -> Option<&Entity> {
+        self.entities.get(&self.player(player_id)?.entity_id)
     }
 
     pub fn opponent_id(&self) -> Option<u32> {
@@ -319,11 +678,58 @@ impl Game {
             .count()
     }
 
+    /// The player's cards in hand, left to right.
+    pub fn hand(&self, player_id: u32) -> Vec<(u32, &Entity)> {
+        let mut hand: Vec<_> = self
+            .entities
+            .iter()
+            .filter(|(_, e)| e.controller() == Some(player_id) && e.zone() == "HAND")
+            .filter(|(_, e)| e.card_type() != "ENCHANTMENT")
+            .map(|(&id, e)| (id, e))
+            .collect();
+        hand.sort_by_key(|(id, e)| (e.int_tag("ZONE_POSITION"), *id));
+        hand
+    }
+
+    pub fn minions(&self, player_id: u32) -> impl Iterator<Item = &Entity> {
+        self.entities
+            .values()
+            .filter(move |e| e.controller() == Some(player_id) && e.zone() == "PLAY" && e.card_type() == "MINION")
+    }
+
+    pub fn hero(&self, player_id: u32) -> Option<&Entity> {
+        let hero_id: u32 = self.player_entity(player_id)?.tag("HERO_ENTITY")?.parse().ok()?;
+        self.entities.get(&hero_id)
+    }
+
     /// Card ID of the player's current hero.
     pub fn hero_card(&self, player_id: u32) -> Option<&str> {
-        let p = self.player(player_id)?;
-        let hero_id: u32 = self.entities.get(&p.entity_id)?.tag("HERO_ENTITY")?.parse().ok()?;
-        self.entities.get(&hero_id)?.card_id.as_deref()
+        self.hero(player_id)?.card_id.as_deref()
+    }
+
+    /// A number the game keeps on the player (CORPSES, FATIGUE, ...).
+    pub fn player_tag(&self, player_id: u32, tag: &str) -> i64 {
+        self.player_entity(player_id).map_or(0, |e| e.int_tag(tag))
+    }
+
+    /// Damage the player's board could deal: minions that can attack, plus the hero.
+    pub fn board_attack(&self, player_id: u32) -> i64 {
+        let minions: i64 = self
+            .minions(player_id)
+            .filter(|m| ["FROZEN", "CANT_ATTACK", "DORMANT", "UNTOUCHABLE"].iter().all(|t| m.int_tag(t) == 0))
+            .map(|m| {
+                let swings = if m.int_tag("MEGA_WINDFURY") != 0 {
+                    4
+                } else if m.int_tag("WINDFURY") != 0 {
+                    2
+                } else {
+                    1
+                };
+                m.int_tag("ATK").max(0) * swings
+            })
+            .sum();
+        let hero = self.hero(player_id).filter(|h| h.int_tag("FROZEN") == 0).map_or(0, |h| h.int_tag("ATK").max(0));
+        minions + hero
     }
 
     /// WON / LOST / TIED for the local player, once the game is decided.
@@ -333,6 +739,16 @@ impl Game {
         matches!(state, "WON" | "LOST" | "TIED").then_some(state)
     }
 
+    /// Your turns so far (Hearthstone counts both players' turns).
+    pub fn player_turns(&self) -> u32 {
+        self.turn.div_ceil(2)
+    }
+
+    pub fn is_battlegrounds(&self) -> bool {
+        self.game_type.as_deref().is_some_and(|t| t.contains("BATTLEGROUNDS"))
+    }
+
+    /// Modes without decks to track.
     pub fn is_unsupported_mode(&self) -> bool {
         self.game_type
             .as_deref()
@@ -480,20 +896,222 @@ mod tests {
         assert!(!starting(8) && !starting(9));
     }
 
+    /// Shaped like a real Dredge (Obsidiansmith): the bottom three cards are copied to
+    /// the side for the choice, then the picked one is shown in the deck, hidden again,
+    /// and is the next card drawn.
     #[test]
-    fn fresh_game_is_not_a_reconnect() {
+    fn dredge_puts_a_known_card_on_top() {
+        let mut lines = vec![
+            "CREATE_GAME",
+            "    GameEntity EntityID=1",
+            "    Player EntityID=2 PlayerID=1 GameAccountId=[hi=1 lo=1]",
+            "    Player EntityID=3 PlayerID=2 GameAccountId=[hi=1 lo=2]",
+        ];
+        let deck = ["50", "52", "55", "61"].map(|id| format!("    FULL_ENTITY - Creating ID={id} CardID="));
+        for l in &deck {
+            lines.extend([l.as_str(), "        tag=ZONE value=DECK", "        tag=CONTROLLER value=2"]);
+        }
+        lines.extend([
+            "BLOCK_START BlockType=TRIGGER Entity=GameEntity EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    SHOW_ENTITY - Updating Entity=55 CardID=TSC_942",
+            "        tag=ZONE value=HAND",
+            "BLOCK_END",
+            "BLOCK_START BlockType=PLAY Entity=55 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    TAG_CHANGE Entity=55 tag=ZONE value=PLAY",
+            "    BLOCK_START BlockType=POWER Entity=55 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "        FULL_ENTITY - Creating ID=118 CardID=TSC_660",
+            "            tag=ZONE value=SETASIDE",
+            "            tag=CREATOR value=55",
+            "        TAG_CHANGE Entity=118 tag=COPIED_FROM_ENTITY_ID value=61",
+            "        FULL_ENTITY - Creating ID=119 CardID=CATA_497",
+            "            tag=ZONE value=SETASIDE",
+            "            tag=CREATOR value=55",
+            "        TAG_CHANGE Entity=119 tag=COPIED_FROM_ENTITY_ID value=52",
+            "        FULL_ENTITY - Creating ID=120 CardID=TSC_911",
+            "            tag=ZONE value=SETASIDE",
+            "            tag=CREATOR value=55",
+            "        TAG_CHANGE Entity=120 tag=COPIED_FROM_ENTITY_ID value=50",
+            "    BLOCK_END",
+            "TAG_CHANGE Entity=120 tag=ZONE value=GRAVEYARD",
+            "SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=50 zone=DECK zonePos=0 cardId= player=2] CardID=TSC_911",
+            "    tag=ZONE value=DECK",
+            "HIDE_ENTITY - Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=50 zone=DECK zonePos=0 cardId= player=2] tag=ZONE value=DECK",
+            "BLOCK_END",
+        ]);
+        let mut g = run(&log(&lines));
+        assert_eq!(g.local_player, Some(2));
+        assert_eq!(g.deck_top[2], vec![(50, "TSC_911".to_string())]);
+        let mut bottom = g.deck_bottom[2].clone();
+        bottom.sort();
+        assert_eq!(bottom, vec![(52, "CATA_497".to_string()), (61, "TSC_660".to_string())]);
+
+        for ev in log(&["TAG_CHANGE Entity=50 tag=ZONE value=HAND", "SHUFFLE_DECK PlayerID=2"]).lines().filter_map(parse_line) {
+            g.apply(ev);
+        }
+        assert!(g.deck_top[2].is_empty(), "drawn, so no longer on top");
+        assert!(g.deck_bottom[2].is_empty(), "the shuffle forgets the order");
+    }
+
+    /// Shaped like a real game vs the Innkeeper, who went second: their Coin is created
+    /// face down, straight into their hand, before the mulligan. Their real cards are
+    /// created in the deck and dealt.
+    #[test]
+    fn spots_the_opponents_face_down_coin() {
+        let g = run(&log(&[
+            "CREATE_GAME",
+            "    GameEntity EntityID=1",
+            "    Player EntityID=2 PlayerID=1 GameAccountId=[hi=1 lo=1]",
+            "    Player EntityID=3 PlayerID=2 GameAccountId=[hi=1 lo=2]",
+            "    FULL_ENTITY - Creating ID=60 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=2",
+            "BLOCK_START BlockType=TRIGGER Entity=1 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    TAG_CHANGE Entity=2 tag=FIRST_PLAYER value=1",
+            "    TAG_CHANGE Entity=60 tag=ZONE value=HAND",
+            "    FULL_ENTITY - Creating ID=116 CardID=",
+            "        tag=ZONE value=HAND",
+            "        tag=CONTROLLER value=2",
+            "        tag=ZONE_POSITION value=5",
+            "    TAG_CHANGE Entity=1 tag=NEXT_STEP value=BEGIN_MULLIGAN",
+            "BLOCK_END",
+            "TAG_CHANGE Entity=GameEntity tag=STEP value=BEGIN_MULLIGAN",
+            "TAG_CHANGE Entity=GameEntity tag=STEP value=MAIN_READY",
+            // later in the game a card is made straight into their hand: not a coin
+            "BLOCK_START BlockType=POWER Entity=60 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    FULL_ENTITY - Creating ID=130 CardID=",
+            "        tag=ZONE value=HAND",
+            "        tag=CONTROLLER value=2",
+            "BLOCK_END",
+        ]));
+        assert!(g.entities[&116].is_coin());
+        assert!(!g.entities[&60].is_coin(), "dealt from the deck");
+        assert!(!g.entities[&130].is_coin(), "made after the mulligan");
+    }
+
+    #[test]
+    fn discards_are_told_apart_from_plays() {
+        let g = run(&log(&[
+            "CREATE_GAME",
+            "    GameEntity EntityID=1",
+            "    Player EntityID=2 PlayerID=1 GameAccountId=[hi=1 lo=1]",
+            "    FULL_ENTITY - Creating ID=4 CardID=CS2_029",
+            "        tag=ZONE value=HAND",
+            "        tag=CONTROLLER value=1",
+            "    FULL_ENTITY - Creating ID=5 CardID=CS2_029",
+            "        tag=ZONE value=HAND",
+            "        tag=CONTROLLER value=1",
+            // a spell played: hand -> play -> graveyard
+            "BLOCK_START BlockType=PLAY Entity=4 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    TAG_CHANGE Entity=4 tag=ZONE value=PLAY",
+            "    TAG_CHANGE Entity=4 tag=ZONE value=GRAVEYARD",
+            "BLOCK_END",
+            // discarded by a Warlock card: straight to the graveyard
+            "BLOCK_START BlockType=POWER Entity=1 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    TAG_CHANGE Entity=5 tag=ZONE value=GRAVEYARD",
+            "BLOCK_END",
+        ]));
+        assert!(!g.entities[&4].discarded);
+        assert!(g.entities[&5].discarded);
+    }
+
+    /// Secrets only go off on their owner's opponent's turn: the enemy hurting their
+    /// own hero on their own turn says nothing about Eye for an Eye.
+    #[test]
+    fn only_our_turn_judges_enemy_secrets() {
+        let mut g = run(&log(&[
+            "CREATE_GAME",
+            "    GameEntity EntityID=1",
+            "    Player EntityID=2 PlayerID=1 GameAccountId=[hi=1 lo=1]",
+            "    Player EntityID=3 PlayerID=2 GameAccountId=[hi=1 lo=2]",
+            "    FULL_ENTITY - Creating ID=4 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=2",
+            "    FULL_ENTITY - Creating ID=10 CardID=HERO_04",
+            "        tag=CONTROLLER value=1",
+            "        tag=CARDTYPE value=HERO",
+            "        tag=ZONE value=PLAY",
+            "    TAG_CHANGE Entity=2 tag=HERO_ENTITY value=10",
+            "BLOCK_START BlockType=TRIGGER Entity=GameEntity EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    SHOW_ENTITY - Updating Entity=4 CardID=CS2_029",
+            "        tag=ZONE value=HAND",
+            "    FULL_ENTITY - Creating ID=11 CardID=",
+            "        tag=CONTROLLER value=1",
+            "        tag=ZONE value=HAND",
+            "BLOCK_END",
+            "TAG_CHANGE Entity=11 tag=ZONE value=SECRET",
+            // the enemy's turn: they damage their own hero
+            "TAG_CHANGE Entity=2 tag=CURRENT_PLAYER value=1",
+            "BLOCK_START BlockType=POWER Entity=10 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    TAG_CHANGE Entity=10 tag=DAMAGE value=2",
+            "BLOCK_END",
+        ]));
+        assert_eq!(g.local_player, Some(2));
+        assert!(g.secrets[0].ruled_out.is_empty(), "{:?}", g.secrets[0]);
+        // our turn: we damage their hero and the secret stays hidden
+        for ev in log(&[
+            "TAG_CHANGE Entity=2 tag=CURRENT_PLAYER value=0",
+            "TAG_CHANGE Entity=3 tag=CURRENT_PLAYER value=1",
+            "BLOCK_START BlockType=POWER Entity=4 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    TAG_CHANGE Entity=10 tag=DAMAGE value=5",
+            "BLOCK_END",
+        ])
+        .lines()
+        .filter_map(parse_line)
+        {
+            g.apply(ev);
+        }
+        assert!(g.secrets[0].ruled_out.contains(&Trigger::HeroDamaged));
+    }
+
+    #[test]
+    fn spectator_mode_outlives_new_games() {
+        let mut g = Game::default();
+        g.apply(PowerEvent::Spectating(true));
+        g.apply(PowerEvent::CreateGame);
+        assert!(g.spectating);
+        g.apply(PowerEvent::Spectating(false));
+        g.apply(PowerEvent::CreateGame);
+        assert!(!g.spectating);
+    }
+
+    /// Shaped like a real fresh game: the turn counter is set to 1 during setup (by
+    /// entity number), then the opening hands are dealt, then the mulligan.
+    #[test]
+    fn fresh_game_opening_hand_and_mulligan() {
         let g = run(&log(&[
             "CREATE_GAME",
             "    GameEntity EntityID=1",
             "        tag=ZONE value=PLAY",
+            "    Player EntityID=2 PlayerID=1 GameAccountId=[hi=1 lo=1]",
+            "    Player EntityID=3 PlayerID=2 GameAccountId=[hi=1 lo=2]",
             "    FULL_ENTITY - Creating ID=4 CardID=",
             "        tag=ZONE value=DECK",
-            "        tag=CONTROLLER value=1",
+            "        tag=CONTROLLER value=2",
+            "    FULL_ENTITY - Creating ID=5 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=2",
+            "    FULL_ENTITY - Creating ID=6 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=2",
+            "TAG_CHANGE Entity=1 tag=TURN value=1",
+            "TAG_CHANGE Entity=4 tag=ZONE value=HAND",
+            "TAG_CHANGE Entity=5 tag=ZONE value=HAND",
+            "TAG_CHANGE Entity=GameEntity tag=STEP value=BEGIN_MULLIGAN",
             "BLOCK_START BlockType=TRIGGER Entity=GameEntity",
-            "    TAG_CHANGE Entity=GameEntity tag=TURN value=1",
+            // the opponent sends entity 5 back and gets entity 6 instead
+            "    HIDE_ENTITY - Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=5 zone=HAND zonePos=2 cardId= player=2] tag=ZONE value=DECK",
+            "    TAG_CHANGE Entity=6 tag=ZONE value=HAND",
             "BLOCK_END",
+            "TAG_CHANGE Entity=GameEntity tag=STEP value=MAIN_READY",
+            "TAG_CHANGE Entity=GameEntity tag=TURN value=3",
+            "TAG_CHANGE Entity=5 tag=ZONE value=HAND",
         ]));
-        assert!(!g.reconnected);
+        assert!(!g.reconnected, "TURN=1 during setup is not a reconnect");
         assert!(g.entities[&4].is_starting_deck_card());
+        assert_eq!(g.entities[&4].entered_hand_turn, Some(0), "opening hand");
+        assert!(g.entities[&5].mulliganed);
+        assert!(g.entities[&6].mulligan_replacement);
+        assert_eq!(g.entities[&6].entered_hand_turn, Some(0));
+        assert_eq!(g.entities[&5].entered_hand_turn, Some(3), "drawn again on turn 3");
     }
 }

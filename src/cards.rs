@@ -1,15 +1,26 @@
 //! Card database, downloaded from HearthstoneJSON and cached on disk.
 
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::{Duration, SystemTime};
 
-const LOCALE: &str = "enUS";
 /// Re-download after this long so new expansions and patches get picked up.
 const MAX_CACHE_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// A card's rarity, shown by the colour of its gem. `Free` covers cards with no
+/// rarity (basic, generated and token cards).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Rarity {
+    #[default]
+    Free,
+    Common,
+    Rare,
+    Epic,
+    Legendary,
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Card {
@@ -21,14 +32,53 @@ pub struct Card {
     #[serde(default)]
     pub cost: i32,
     #[serde(default)]
+    pub attack: Option<i32>,
+    #[serde(default)]
+    pub health: Option<i32>,
+    #[serde(default)]
     pub rarity: Option<String>,
     #[serde(rename = "cardClass", default)]
     pub card_class: Option<String>,
+    /// Multi-class cards list every class here.
+    #[serde(default)]
+    pub classes: Vec<String>,
+    #[serde(default)]
+    pub set: Option<String>,
+    #[serde(default)]
+    pub collectible: bool,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub mechanics: Vec<String>,
+    #[serde(rename = "spellSchool", default)]
+    pub spell_school: Option<String>,
+    #[serde(default)]
+    pub races: Vec<String>,
+    /// Battlegrounds tavern tier.
+    #[serde(rename = "techLevel", default)]
+    pub tech_level: Option<u32>,
+    #[serde(rename = "isBattlegroundsPoolMinion", default)]
+    pub bg_pool_minion: bool,
+    /// Reprints (e.g. Core versions) name the card they count as a copy of.
+    #[serde(rename = "countAsCopyOfDbfId", default)]
+    pub copy_of_dbf: Option<u32>,
 }
 
 impl Card {
-    pub fn is_legendary(&self) -> bool {
-        self.rarity.as_deref() == Some("LEGENDARY")
+    pub fn rarity(&self) -> Rarity {
+        match self.rarity.as_deref() {
+            Some("COMMON") => Rarity::Common,
+            Some("RARE") => Rarity::Rare,
+            Some("EPIC") => Rarity::Epic,
+            Some("LEGENDARY") => Rarity::Legendary,
+            _ => Rarity::Free,
+        }
+    }
+    pub fn is_secret(&self) -> bool {
+        self.mechanics.iter().any(|m| m == "SECRET")
+    }
+    pub fn has_class(&self, class: &str) -> bool {
+        self.card_class.as_deref() == Some(class) || self.classes.iter().any(|c| c == class)
     }
 }
 
@@ -36,6 +86,11 @@ impl Card {
 pub struct CardDb {
     by_id: HashMap<String, Card>,
     by_dbf: HashMap<u32, String>,
+    /// Sets currently in Standard (best guess, see `guess_standard_sets`).
+    standard_sets: HashSet<String>,
+    /// Every collectible secret, cheapest first: the secrets helper asks for them
+    /// every frame, and scanning all cards each time is wasteful.
+    secret_ids: Vec<String>,
 }
 
 impl CardDb {
@@ -49,13 +104,17 @@ impl CardDb {
             }
             db.by_id.insert(card.id.clone(), card);
         }
+        db.standard_sets = guess_standard_sets(db.by_id.values());
+        let mut secrets: Vec<&Card> = db.by_id.values().filter(|c| c.collectible && c.is_secret()).collect();
+        secrets.sort_by(|a, b| a.cost.cmp(&b.cost).then_with(|| a.name.cmp(&b.name)));
+        db.secret_ids = secrets.into_iter().map(|c| c.id.clone()).collect();
         Ok(db)
     }
 
-    /// Loads the cached card data, downloading it if it is missing, stale, or `refresh` is set.
-    /// Falls back to a stale cache when the download fails.
-    pub fn load(refresh: bool) -> Result<Self, String> {
-        let path = data_dir().join(format!("cards.{LOCALE}.json"));
+    /// Loads the cached card data for `locale`, downloading it if it is missing,
+    /// stale, or `refresh` is set. Falls back to a stale cache when the download fails.
+    pub fn load(locale: &str, refresh: bool) -> Result<Self, String> {
+        let path = data_dir().join(format!("cards.{locale}.json"));
         let age = std::fs::metadata(&path)
             .and_then(|m| m.modified())
             .ok()
@@ -67,14 +126,11 @@ impl CardDb {
                 return Ok(db);
             }
         }
-        match download() {
+        let url = format!("https://api.hearthstonejson.com/v1/latest/{locale}/cards.json");
+        match http_get(&url).map_err(|e| format!("couldn't download card data: {e}")) {
             Ok(bytes) => {
                 let db = Self::from_json(&bytes)?;
-                let _ = std::fs::create_dir_all(data_dir());
-                let tmp = path.with_extension("json.tmp");
-                if std::fs::write(&tmp, &bytes).is_ok() {
-                    let _ = std::fs::rename(&tmp, &path);
-                }
+                let _ = crate::store::write_atomic(&path, &bytes);
                 Ok(db)
             }
             Err(download_err) => std::fs::read(&path)
@@ -91,11 +147,100 @@ impl CardDb {
     pub fn by_dbf(&self, dbf_id: u32) -> Option<&Card> {
         self.by_id.get(self.by_dbf.get(&dbf_id)?)
     }
+
+    pub fn is_empty(&self) -> bool {
+        self.by_id.is_empty()
+    }
+
+    pub fn name<'a>(&'a self, card_id: &'a str) -> &'a str {
+        self.get(card_id).map_or(card_id, |c| c.name.as_str())
+    }
+
+    /// The card a reprint counts as, so a Core copy matches the original in a deck list.
+    pub fn canonical_id<'a>(&'a self, card_id: &'a str) -> &'a str {
+        self.get(card_id)
+            .and_then(|c| c.copy_of_dbf)
+            .and_then(|dbf| self.by_dbf(dbf))
+            .map_or(card_id, |c| c.id.as_str())
+    }
+
+    /// Collectible secrets a player of `class` could have in this format.
+    /// The Excavate treasures of one rarity ("COMMON", "RARE", "EPIC", "LEGENDARY").
+    /// Legendary treasures are per class. The treasures are the uncollectible
+    /// `WW_001t…` and `DEEP_999t…` cards (their enchantments end in a letter).
+    pub fn excavate_treasures(&self, rarity: &str, class: &str) -> Vec<&Card> {
+        let numbered = |id: &str, prefix: &str, digits_needed: bool| {
+            id.strip_prefix(prefix).is_some_and(|rest| (!digits_needed || !rest.is_empty()) && rest.bytes().all(|b| b.is_ascii_digit()))
+        };
+        let mut out: Vec<&Card> = self
+            .by_id
+            .values()
+            .filter(|c| numbered(&c.id, "WW_001t", false) || numbered(&c.id, "DEEP_999t", true))
+            .filter(|c| c.rarity.as_deref() == Some(rarity))
+            .filter(|c| rarity != "LEGENDARY" || c.card_class.as_deref() == Some(class))
+            .collect();
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out
+    }
+
+    /// A deck's class ("WARRIOR"), from its hero; empty if the hero isn't known.
+    pub fn deck_class(&self, deck: &crate::deckstring::DeckCode) -> String {
+        deck.heroes.first().and_then(|&h| self.by_dbf(h)?.card_class.clone()).unwrap_or_default()
+    }
+
+    pub fn secrets(&self, class: &str, format: Option<&str>) -> Vec<&Card> {
+        let standard = format == Some("FT_STANDARD");
+        let mut out: Vec<&Card> = self
+            .secret_ids
+            .iter()
+            .filter_map(|id| self.by_id.get(id))
+            .filter(|c| c.has_class(class))
+            .filter(|c| !standard || c.set.as_deref().is_some_and(|s| self.standard_sets.contains(s)))
+            .collect();
+        out.dedup_by(|a, b| a.name == b.name);
+        out
+    }
+
+    /// Battlegrounds minions currently in the tavern pool, for one tier.
+    pub fn battlegrounds_minions(&self, tier: u32) -> Vec<&Card> {
+        let mut out: Vec<&Card> =
+            self.by_id.values().filter(|c| c.bg_pool_minion && c.tech_level == Some(tier)).collect();
+        out.sort_by(|a, b| a.races.cmp(&b.races).then_with(|| a.name.cmp(&b.name)));
+        out
+    }
 }
 
-fn download() -> Result<Vec<u8>, String> {
-    let url = format!("https://api.hearthstonejson.com/v1/latest/{LOCALE}/cards.json");
-    http_get(&url).map_err(|e| format!("couldn't download card data: {e}"))
+/// HearthstoneJSON doesn't say which sets are in Standard. Standard is Core plus
+/// roughly the last two years of expansions, and newer sets have higher dbfIds, so
+/// take the six most recent full-size expansions. Early in a year this can include a
+/// set that just rotated out, which for a secrets list is harmless.
+fn guess_standard_sets<'a>(cards: impl Iterator<Item = &'a Card>) -> HashSet<String> {
+    const NOT_EXPANSIONS: &[&str] = &["HERO_SKINS", "CORE", "CORE_HIDDEN", "LEGACY", "VANILLA", "EXPERT1", "BASIC", "EVENT"];
+    let mut newest: HashMap<&str, (u32, u32)> = HashMap::new();
+    for c in cards.filter(|c| c.collectible) {
+        if let Some(set) = c.set.as_deref() {
+            let entry = newest.entry(set).or_default();
+            entry.0 = entry.0.max(c.dbf_id);
+            entry.1 += 1;
+        }
+    }
+    let mut expansions: Vec<(&str, u32)> = newest
+        .into_iter()
+        .filter(|(set, (_, count))| *count >= 100 && !NOT_EXPANSIONS.contains(set))
+        .map(|(set, (max, _))| (set, max))
+        .collect();
+    expansions.sort_by(|a, b| b.1.cmp(&a.1));
+    expansions
+        .into_iter()
+        .take(6)
+        .map(|(s, _)| s.to_string())
+        .chain(["CORE".to_string(), "EVENT".to_string()])
+        .collect()
+}
+
+/// The HTTP client every download shares.
+fn agent() -> Result<&'static ureq::Agent, String> {
+    AGENT.as_ref().map_err(Clone::clone)
 }
 
 static AGENT: LazyLock<Result<ureq::Agent, String>> = LazyLock::new(|| {
@@ -108,8 +253,7 @@ static AGENT: LazyLock<Result<ureq::Agent, String>> = LazyLock::new(|| {
 });
 
 pub fn http_get(url: &str) -> Result<Vec<u8>, String> {
-    let agent = AGENT.as_ref().map_err(Clone::clone)?;
-    let resp = agent.get(url).call().map_err(|e| e.to_string())?;
+    let resp = agent()?.get(url).call().map_err(|e| e.to_string())?;
     let mut bytes = Vec::new();
     resp.into_reader()
         .take(64 << 20)
@@ -128,6 +272,44 @@ pub fn data_dir() -> PathBuf {
         .join("hs-tracker")
 }
 
+/// The card's art cropped to a strip, for deck list rows. Same for every language.
 pub fn tile_url(card_id: &str) -> String {
     format!("https://art.hearthstonejson.com/v1/tiles/{card_id}.png")
+}
+
+/// The full rendered card, for hover previews.
+pub fn render_url(card_id: &str, locale: &str) -> String {
+    format!("https://art.hearthstonejson.com/v1/render/latest/{locale}/256x/{card_id}.png")
+}
+
+/// "DEMONHUNTER" -> "Demon Hunter".
+pub fn class_name(class: &str) -> String {
+    match class {
+        "DEATHKNIGHT" => "Death Knight".into(),
+        "DEMONHUNTER" => "Demon Hunter".into(),
+        "" => String::new(),
+        other => {
+            let lower = other.to_lowercase();
+            let mut chars = lower.chars();
+            chars.next().map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
+        }
+    }
+}
+
+/// Hero dbfIds Hearthstone uses in deck codes, by class.
+pub fn default_hero_dbf(class: &str) -> Option<u32> {
+    Some(match class {
+        "WARRIOR" => 7,
+        "SHAMAN" => 1066,
+        "ROGUE" => 930,
+        "PALADIN" => 671,
+        "HUNTER" => 31,
+        "DRUID" => 274,
+        "WARLOCK" => 893,
+        "MAGE" => 637,
+        "PRIEST" => 813,
+        "DEMONHUNTER" => 56550,
+        "DEATHKNIGHT" => 78065,
+        _ => return None,
+    })
 }

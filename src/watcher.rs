@@ -1,12 +1,16 @@
-//! Background work: loading card data and following the logs.
+//! Background work: loading card data and following Hearthstone's logs.
 
 use crate::cards::{self, CardDb};
-use crate::deckstring;
+use crate::deckstring::{self, DeckCode};
 use crate::game::Game;
-use crate::logs::{self, DecksLogParser, Tail};
+use crate::logs::{self, Date, DecksLogEvent, DecksLogParser, Tail};
+use crate::platform;
 use crate::power;
+use crate::record;
+use crate::settings::Settings;
+use crate::store::{self, GameResult, Store, StoredDeck};
 use crate::tracker::ActiveDeck;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -17,58 +21,122 @@ pub enum DbState {
     Failed(String),
 }
 
+/// A short message shown on the overlay, e.g. a game result.
+pub struct Toast {
+    pub text: String,
+    pub good: bool,
+    pub at: Instant,
+}
+
+pub struct LinkedDeck {
+    pub name: Option<String>,
+    pub deck: DeckCode,
+}
+
 /// Everything the UI draws from. The watcher thread writes it, the UI reads it.
 pub struct Shared {
     pub db: Arc<CardDb>,
     pub db_state: DbState,
     pub game: Game,
+    /// The deck being tracked.
     pub deck: Option<ActiveDeck>,
+    /// The opponent's list, pasted by the user; dropped when the game it's for ends.
+    pub opponent_deck: Option<LinkedDeck>,
+    pub store: Store,
+    pub settings: Settings,
     /// The Power.log being followed, once found.
     pub log_file: Option<PathBuf>,
     pub searched_for_logs: bool,
+    /// Hearthstone's current screen: HUB, GAMEPLAY, TOURNAMENT, DRAFT, BACON, ...
+    pub scene: String,
     /// One-off messages for the user, e.g. that log.config was changed.
     pub notes: Vec<String>,
+    pub toasts: Vec<Toast>,
+    /// A game just ended and the user wants to be asked for a note.
+    pub note_prompt: Option<u64>,
 }
 
 impl Shared {
-    pub fn new() -> Self {
+    pub fn new(settings: Settings, store: Store) -> Self {
         Shared {
             db: Arc::new(CardDb::default()),
             db_state: DbState::Loading,
             game: Game::default(),
             deck: None,
+            opponent_deck: None,
+            store,
+            settings,
             log_file: None,
             searched_for_logs: false,
+            scene: String::new(),
             notes: Vec::new(),
+            toasts: Vec::new(),
+            note_prompt: None,
         }
     }
 
-    /// Switches the tracked deck and remembers it on disk straight away, so it
-    /// survives the tracker being killed rather than closed.
-    pub fn set_deck(&mut self, deck: Option<ActiveDeck>) {
-        let path = saved_deck_path();
-        match &deck {
-            Some(d) => {
-                let _ = std::fs::create_dir_all(cards::data_dir());
-                let _ = std::fs::write(&path, format!("### {}\n{}\n", d.name, d.code));
-            }
-            None => {
-                let _ = std::fs::remove_file(&path);
+    /// Saves a deck (or updates the one Hearthstone knows by the same id) and returns its id.
+    pub fn import_deck(&mut self, name: String, code: String, deck: &DeckCode, hs_id: Option<u64>, source: &str) -> u64 {
+        let class = self.db.deck_class(deck);
+        let now = now_string();
+        let (id, changed) = self.store.upsert_deck(
+            StoredDeck { hs_deck_id: hs_id, name, code, class, source: source.into(), ..StoredDeck::default() },
+            &now,
+        );
+        if changed {
+            if let Err(e) = self.store.save_decks() {
+                self.notes.push(e);
             }
         }
-        self.deck = deck;
+        id
+    }
+
+    /// Tracks a saved deck from now on.
+    pub fn use_deck(&mut self, id: u64) {
+        let Some(stored) = self.store.deck(id) else { return };
+        match deckstring::decode(&stored.code) {
+            Ok(deck) => {
+                self.deck = Some(ActiveDeck { name: stored.name.clone(), code: stored.code.clone(), deck, store_id: Some(id) });
+                self.settings.active_deck = Some(id);
+            }
+            Err(e) => self.notes.push(format!("Couldn't read the deck \"{}\": {e}", stored.name)),
+        }
+        let _ = self.settings.save();
+    }
+
+    pub fn clear_deck(&mut self) {
+        self.deck = None;
+        self.settings.active_deck = None;
+        let _ = self.settings.save();
+    }
+
+    /// The linked opponent deck, if it may be used in the current game: always in
+    /// Friendly games (and before one starts), elsewhere only if the user allowed it.
+    pub fn usable_opponent_deck(&self) -> Option<&DeckCode> {
+        let linked = self.opponent_deck.as_ref()?;
+        let friendly = self.game.game_type.as_deref().is_none_or(|t| t == "GT_VS_FRIEND");
+        (friendly || !self.game.active || self.settings.link_opponent_any_mode).then_some(&linked.deck)
+    }
+
+    /// Fills in deck classes once card data is available.
+    fn fill_deck_classes(&mut self) {
+        let mut changed = false;
+        for d in self.store.decks.iter_mut().filter(|d| d.class.is_empty()) {
+            if let Some(class) = deckstring::decode(&d.code).ok().map(|code| self.db.deck_class(&code)).filter(|c| !c.is_empty()) {
+                d.class = class;
+                changed = true;
+            }
+        }
+        if changed {
+            let _ = self.store.save_decks();
+        }
     }
 }
 
-fn saved_deck_path() -> PathBuf {
-    cards::data_dir().join("deck.txt")
-}
-
-/// The deck from the last session, if any.
-pub fn saved_deck() -> Option<ActiveDeck> {
-    let text = std::fs::read_to_string(saved_deck_path()).ok()?;
-    let (name, code, deck) = deckstring::parse_pasted(&text).ok()?;
-    Some(ActiveDeck { name: name.unwrap_or_else(|| "My deck".into()), code, deck })
+/// "2026-11-18 14:03:22", local time.
+pub fn now_string() -> String {
+    let t = platform::local_time();
+    logs::format_datetime((t.year, t.month, t.day), t.seconds)
 }
 
 pub type SharedState = Arc<Mutex<Shared>>;
@@ -82,15 +150,20 @@ pub struct Options {
 }
 
 pub fn load_cards(shared: SharedState, refresh: bool, repaint: impl Fn() + Send + 'static) {
-    shared.lock().unwrap().db_state = DbState::Loading;
+    let locale = {
+        let mut s = shared.lock().unwrap();
+        s.db_state = DbState::Loading;
+        s.settings.language.clone()
+    };
     thread::spawn(move || {
-        let result = CardDb::load(refresh);
+        let result = CardDb::load(&locale, refresh);
         {
             let mut s = shared.lock().unwrap();
             match result {
                 Ok(db) => {
                     s.db = Arc::new(db);
                     s.db_state = DbState::Ready;
+                    s.fill_deck_classes();
                 }
                 Err(e) => s.db_state = DbState::Failed(e),
             }
@@ -103,25 +176,62 @@ pub fn spawn(shared: SharedState, opts: Options, repaint: impl Fn() + Send + 'st
     thread::spawn(move || follow_logs(shared, opts, repaint));
 }
 
+/// The logs of one Hearthstone launch.
+struct Session {
+    dir: PathBuf,
+    date: Date,
+    started_at: f64,
+    power: Tail,
+    decks: Tail,
+    loading: Tail,
+    deck_parser: DecksLogParser,
+    /// The current game's lines, kept as its replay.
+    game_lines: Vec<String>,
+    /// The first read of each file is catching up on the past, not live play.
+    caught_up: bool,
+    /// Games recorded while catching up, saved once it's done rather than after
+    /// every game (each save rewrites the whole file).
+    unsaved_games: bool,
+}
+
+impl Session {
+    fn new(dir: &Path, power_log: PathBuf) -> Session {
+        let (date, started_at) = logs::session_start(dir).unwrap_or_else(|| {
+            let t = platform::local_time();
+            ((t.year, t.month, t.day), 0.0)
+        });
+        Session {
+            dir: dir.to_path_buf(),
+            date,
+            started_at,
+            power: Tail::new(power_log),
+            decks: Tail::new(dir.join("Decks.log")),
+            loading: Tail::new(dir.join("LoadingScreen.log")),
+            deck_parser: DecksLogParser::default(),
+            game_lines: Vec::new(),
+            caught_up: false,
+            unsaved_games: false,
+        }
+    }
+}
+
 fn follow_logs(shared: SharedState, opts: Options, repaint: impl Fn()) {
     match logs::ensure_log_config() {
         Ok(added) if !added.is_empty() => shared.lock().unwrap().notes.push(format!(
-            "Turned on {} logging in Hearthstone's log.config. Restart Hearthstone if it's open.",
-            added.join(" and ")
+            "Turned on the {} logs in Hearthstone's log.config. Restart Hearthstone if it's open.",
+            added.join(", ")
         )),
         Err(e) => shared.lock().unwrap().notes.push(e),
         Ok(_) => {}
     }
 
-    let mut power: Option<Tail> = None;
-    let mut decks: Option<Tail> = None;
-    let mut deck_parser = DecksLogParser::default();
+    let mut session: Option<Session> = None;
     let mut root: Option<PathBuf> = None;
     let mut last_scan: Option<Instant> = None;
 
     if let Some(file) = &opts.power_log {
-        power = Some(Tail::new(file.clone()));
-        decks = file.parent().map(|d| Tail::new(d.join("Decks.log")));
+        let dir = file.parent().map(Path::to_path_buf).unwrap_or_default();
+        session = Some(Session::new(&dir, file.clone()));
         let mut s = shared.lock().unwrap();
         s.log_file = Some(file.clone());
         s.searched_for_logs = true;
@@ -134,14 +244,18 @@ fn follow_logs(shared: SharedState, opts: Options, repaint: impl Fn()) {
             if root.is_none() {
                 root = logs::find_logs_root(opts.hs_dir.as_deref());
             }
-            let found = root.as_ref().map(|r| logs::current_log_dir(r).join("Power.log"));
-            if let Some(path) = found.filter(|p| power.as_ref().map(Tail::path) != Some(p.as_path())) {
-                let dir = path.parent().map(PathBuf::from).unwrap_or_default();
-                power = Some(Tail::new(path.clone()));
-                decks = Some(Tail::new(dir.join("Decks.log")));
-                deck_parser = DecksLogParser::default();
-                shared.lock().unwrap().log_file = Some(path);
-                repaint();
+            if let Some(dir) = root.as_ref().map(|r| logs::current_log_dir(r)) {
+                if session.as_ref().is_none_or(|s| s.dir != dir) {
+                    let power = dir.join("Power.log");
+                    let mut s = shared.lock().unwrap();
+                    s.log_file = Some(power.clone());
+                    // A new launch of Hearthstone: nothing carries over from the last one
+                    // (a spectating flag it never cleared, its clock past midnight).
+                    s.game = Game::default();
+                    drop(s);
+                    session = Some(Session::new(&dir, power));
+                    repaint();
+                }
             }
             let mut s = shared.lock().unwrap();
             if !s.searched_for_logs {
@@ -151,36 +265,170 @@ fn follow_logs(shared: SharedState, opts: Options, repaint: impl Fn()) {
             }
         }
 
-        let mut changed = false;
-
-        if let Some(tail) = decks.as_mut() {
-            for line in tail.poll() {
-                let Some(found) = deck_parser.feed(&line) else { continue };
+        if let Some(sess) = session.as_mut() {
+            let changed = poll_decks(sess, &shared) | poll_scene(sess, &shared) | poll_power(sess, &shared);
+            sess.caught_up = true;
+            if sess.unsaved_games {
                 let mut s = shared.lock().unwrap();
-                match deckstring::decode(&found.code) {
-                    Ok(deck) => s.set_deck(Some(ActiveDeck { name: found.name, code: found.code, deck })),
-                    Err(e) => s.notes.push(format!("Couldn't read the deck Hearthstone logged: {e}")),
+                if let Err(e) = s.store.save_games() {
+                    s.notes.push(e);
                 }
-                changed = true;
+                sess.unsaved_games = false;
             }
-        }
-
-        if let Some(tail) = power.as_mut() {
-            let lines = tail.poll();
-            if !lines.is_empty() {
-                // Parse outside the lock; catching up on a long log can take a moment.
-                let events: Vec<_> = lines.iter().filter_map(|l| power::parse_line(l)).collect();
-                let mut s = shared.lock().unwrap();
-                for ev in events {
-                    s.game.apply(ev);
-                }
-                changed = true;
+            if changed {
+                repaint();
             }
-        }
-
-        if changed {
-            repaint();
         }
         thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn poll_decks(sess: &mut Session, shared: &SharedState) -> bool {
+    let lines = sess.decks.poll();
+    let mut changed = false;
+    for line in lines {
+        let Some(event) = sess.deck_parser.feed(&line) else { continue };
+        let mut s = shared.lock().unwrap();
+        let (logged, queued) = match event {
+            DecksLogEvent::Listed(d) => (d, false),
+            DecksLogEvent::Queued(d) => (d, true),
+        };
+        if !queued && !s.settings.auto_import_decks {
+            continue;
+        }
+        // A deck the user deleted here stays deleted, unless they queue with it.
+        if let Some(hs_id) = logged.deck_id.filter(|id| s.store.deleted_hs_decks.contains(id)) {
+            if !queued {
+                continue;
+            }
+            s.store.deleted_hs_decks.retain(|&d| d != hs_id);
+        }
+        match deckstring::decode(&logged.code) {
+            Ok(deck) => {
+                let id = s.import_deck(logged.name, logged.code, &deck, logged.deck_id, "hearthstone");
+                if queued {
+                    s.use_deck(id);
+                }
+                changed = true;
+            }
+            Err(e) => s.notes.push(format!("Couldn't read a deck Hearthstone logged: {e}")),
+        }
+    }
+    changed
+}
+
+fn poll_scene(sess: &mut Session, shared: &SharedState) -> bool {
+    let scene = sess.loading.poll().iter().filter_map(|l| logs::scene_change(l).map(str::to_string)).last();
+    match scene {
+        Some(scene) => {
+            shared.lock().unwrap().scene = scene;
+            true
+        }
+        None => false,
+    }
+}
+
+fn poll_power(sess: &mut Session, shared: &SharedState) -> bool {
+    let lines = sess.power.poll();
+    if lines.is_empty() {
+        return false;
+    }
+    let live = sess.caught_up;
+    // Parse outside the lock; catching up on a long log can take a moment.
+    let parsed: Vec<_> = lines
+        .into_iter()
+        .filter_map(|l| {
+            let event = power::parse_line(&l)?;
+            Some((power::line_time(&l), event, l))
+        })
+        .collect();
+
+    let mut s = shared.lock().unwrap();
+    for (time, event, line) in parsed {
+        if let Some(t) = time {
+            s.game.set_time(t);
+        }
+        if matches!(event, power::PowerEvent::CreateGame) {
+            sess.game_lines.clear();
+        }
+        sess.game_lines.push(line);
+        let was_complete = s.game.complete;
+        let whose_turn = s.game.current_player;
+        s.game.apply(event);
+
+        if s.game.complete && !was_complete {
+            game_over(sess, &mut s, live);
+        }
+        let my_turn_started = s.game.current_player != whose_turn
+            && s.game.current_player.is_some()
+            && s.game.current_player == s.game.local_player;
+        if live && my_turn_started && s.settings.flash_on_turn && !s.game.spectating {
+            if let Some(hs) = platform::find_hearthstone().filter(|w| !w.foreground) {
+                platform::flash(hs.handle);
+            }
+        }
+    }
+    true
+}
+
+fn game_over(sess: &mut Session, s: &mut Shared, live: bool) {
+    if live {
+        s.opponent_deck = None;
+    }
+    // Someone else's game: not yours to record, and your deck wasn't in it.
+    if s.game.spectating {
+        return;
+    }
+    let game_type = s.game.game_type.clone().unwrap_or_default();
+    if !s.settings.record.allows(&game_type) || (s.settings.discard_zero_turn_games && s.game.turn == 0) {
+        return;
+    }
+    // A game that starts earlier in the day than the log folder was made is from the
+    // next day (Hearthstone was started before midnight).
+    let start = s.game.start_time.unwrap_or(s.game.time);
+    let date = if start + 60.0 < sess.started_at { logs::add_days(sess.date, 1) } else { sess.date };
+    let Some(record) = record::build(&s.game, &s.db, s.deck.as_ref(), date) else { return };
+    let summary = result_text(&record);
+    let good = record.result == GameResult::Win;
+    let Some(id) = s.store.add_game(record) else { return }; // already recorded on an earlier run
+
+    if s.settings.save_replays {
+        match store::save_replay(id, &sess.game_lines) {
+            Ok(name) => {
+                if let Some(g) = s.store.game_mut(id) {
+                    g.replay = name;
+                }
+            }
+            Err(e) => s.notes.push(format!("Couldn't save the replay: {e}")),
+        }
+    }
+    if !live {
+        sess.unsaved_games = true;
+        return;
+    }
+    if let Err(e) = s.store.save_games() {
+        s.notes.push(e);
+    }
+    if s.settings.result_toast {
+        s.toasts.push(Toast { text: summary, good, at: Instant::now() });
+    }
+    if s.settings.note_after_game {
+        s.note_prompt = Some(id);
+    }
+}
+
+fn result_text(g: &store::GameRecord) -> String {
+    let outcome = match (g.result, g.placement) {
+        (_, Some(p)) => format!("Finished #{p}"),
+        (GameResult::Win, _) => "Victory".into(),
+        (GameResult::Loss, _) => "Defeat".into(),
+        (GameResult::Tie, _) => "Tie".into(),
+        (GameResult::Unknown, _) => "Game over".into(),
+    };
+    let vs = cards::class_name(&g.opponent_class);
+    if vs.is_empty() || g.placement.is_some() {
+        outcome
+    } else {
+        format!("{outcome} vs {vs} · {} turns", g.turns)
     }
 }

@@ -1,34 +1,89 @@
 # hs-tracker
 
-A Hearthstone deck tracker overlay written in Rust, in the spirit of Hearthstone Deck
-Tracker. Like HDT, it works by reading the game's log files. It never touches the game's
-memory.
+A Hearthstone deck tracker written in Rust, with the features of Hearthstone Deck
+Tracker (HDT). Like HDT, it works by reading the game's log files; it never touches the
+game's memory. [docs/HDT-PARITY.md](docs/HDT-PARITY.md) lists every HDT feature and
+where this tracker stands on it.
 
-Two small always-on-top panels:
+## What it shows
 
-- **Your deck** (right): what's left in your deck. Cards you've drawn are greyed out,
-  cards shuffled in during the game are listed under "Created", and hovering a card
-  shows the chance of drawing it next.
-- **Opponent** (left): the cards they've played or revealed from their deck, plus
-  generated cards they've played, with their hand and deck counts.
+### On the game
 
-## Using it
+A click-through overlay laid over the Hearthstone window, scaled with it, except the deck
+lists: like HDT's, their card bars are 217 × 34 at 100% whatever the window's size (a
+long list shrinks to fit). Every part can be dragged elsewhere, resized, faded or hidden.
+
+- **Your deck:** what's left in it. Drawn cards are greyed out (or removed). Cards in
+  your hand are outlined, the last card you drew is marked, and discarded cards are
+  tinted red. Hovering a card shows the chance of drawing it next and a picture of it.
+  Extra sections list cards known to be **on top or at the bottom** of your deck (from
+  Dredge), cards **created** and shuffled in (including face-down ones), and **E.T.C. /
+  Zilliax sideboards**. A bar at the bottom shows your hand and deck counts.
+- **Opponent:** the cards they've played from their deck, cards they created, and cards
+  known to be in their deck. **On each card in their hand** (as in HDT, or in the panel if
+  you prefer), a marker like the back of a used hero power: the turn it arrived, an icon
+  if it's the Coin, a mulligan replacement or a kept card, a returned or stolen card, or
+  a created one; and a picture of the card itself when it's known, or of the card that
+  created it, so you can tell what kind of card it is. Hover it to see that card. Paste their
+  deck code to **link their deck** and see what's left of it.
+- **Secrets:** the enemy's face-down secrets and what each can still be. Secrets are
+  ruled out as you do things that would have set them off.
+- **Next to each hero:** board attack, fatigue, counters the deck cares about (corpses,
+  spells cast, Herald, spell schools, the next **Excavate** treasure, …), **max mana /
+  max health / hand size** when a card changes them, and **active effects** ("costs (3)
+  less", extra attack…). A counter shows the card that cares about it as a round icon;
+  hovering it opens a panel of its cards (for Excavate, the treasures the next dig can
+  give). Hover an effect to see the card behind it.
+- **Turn timer** with each player's total time, turning red near the end of your turn.
+- **Battlegrounds:** your tavern tier and turn, and the minions of each tier by tribe.
+- A message with the result when a game ends, and optionally your battery level.
+
+The card bars show each card's art, its cost on a **mana crystal** (which can be tinted
+by rarity in Settings), and a gold count or ★. There are
+four bar styles: Framed (the default: a solid gray table), Dark, Classic and Minimal.
+The deck's name can be shown above your list (Settings → *Deck name*).
+
+### The tracker window
+
+- **Home:** whether Hearthstone and its logs were found, the game in progress, the deck
+  being tracked, linking the opponent's deck, recent games.
+- **Decks:** every deck Hearthstone has shown, plus pasted ones. Search, rename,
+  archive, delete, copy the deck code, track a deck. Each shows its list, mana curve
+  and record against each class. Changed decks keep their earlier lists.
+- **History:** every game, filtered by mode, time, format, deck, result or opponent.
+  Add notes, delete games, or read a turn-by-turn log of a game.
+- **Stats:** win rates overall, going first or with the Coin, by opponent class and by
+  deck; Arena runs; Battlegrounds placements.
+- **Settings:** everything above can be turned on or off. Also: which modes to record,
+  card language (14 languages), start with Windows, close with Hearthstone, hotkeys, and
+  importing your decks and games from HDT.
+
+## Getting started
 
 ```
 cargo run --release
 ```
 
-- **First start:** turns on the `Power` and `Decks` logs in
-  `%LOCALAPPDATA%\Blizzard\Hearthstone\log.config` (it only adds missing sections and
-  keeps a `log.config.bak`). If Hearthstone was open, restart it once.
-- **Your deck:** picked up from `Decks.log` when you press Play. You can also paste a
-  deck code with ⚙ → *Import deck code*. The deck is remembered between runs. Without a
-  deck list, your panel shows the cards you've drawn so far.
-- **Moving the panels:** drag them by their header. Positions are remembered.
-- Hearthstone has to run in its normal (borderless) fullscreen or windowed mode for the
-  overlay to show on top of it.
+Or build once with `cargo build --release` and run `target\release\hs-tracker.exe`.
 
-Options:
+- **First start:** the tracker turns on the `Power`, `Decks` and `LoadingScreen` logs in
+  `%LOCALAPPDATA%\Blizzard\Hearthstone\log.config` (it only adds missing sections, and
+  keeps the old file as `log.config.bak`). If Hearthstone was open, restart it once.
+- **Your deck** is picked up when you press Play, and every deck is added when
+  Hearthstone shows your collection. You can also paste a deck code on the Decks tab.
+  Coming from HDT? Settings → Data → *Import from Hearthstone Deck Tracker*.
+- **Moving things:** press **Ctrl+Shift+E** (or *Edit overlay* in the window), drag the
+  outlined parts, and press it again when done. Size and opacity are in Settings.
+- Hearthstone has to run in windowed or borderless fullscreen mode for the overlay to
+  show on top of it.
+
+| Hotkey | Does |
+| --- | --- |
+| Ctrl+Shift+O | Show or hide the overlay |
+| Ctrl+Shift+E | Move overlay elements |
+| Ctrl+Shift+H | Bring the tracker window back |
+
+The hotkeys can be changed in Settings.
 
 | Option | What it does |
 | --- | --- |
@@ -37,9 +92,17 @@ Options:
 | `--power-log <FILE>` | Follow a specific `Power.log` |
 | `--replay <FILE>` | Print what the tracker sees in a log, then exit (use a debug build: release builds have no console) |
 
-Data lives in `%LOCALAPPDATA%\hs-tracker`: the card database from
-[HearthstoneJSON](https://hearthstonejson.com) (refreshed daily), cached card art, and
-`deck.txt`.
+## Your data
+
+Everything lives in `%LOCALAPPDATA%\hs-tracker`:
+
+| File | Holds |
+| --- | --- |
+| `settings.json` | Your settings and where you put each overlay element |
+| `decks.json`, `deleted_decks.json` | Your decks, and Hearthstone decks you deleted (so they aren't added back) |
+| `games.json` | Your game history |
+| `replays\` | Each game's log, gzipped, for the turn-by-turn view |
+| `cards.<language>.json`, `tiles\`, `renders\` | Card data from [HearthstoneJSON](https://hearthstonejson.com) (refreshed daily), and the card pictures downloaded so far |
 
 ## Building on Windows with the GNU toolchain
 
@@ -62,18 +125,22 @@ TLS (`native-tls`) rather than rustls, which would need a C compiler.
 
 | File | Role |
 | --- | --- |
-| `logs.rs` | Finds `<Hearthstone>\Logs\Hearthstone_<timestamp>\` (a new folder per launch), tails `Power.log` and `Decks.log`, edits `log.config` |
-| `power.rs` | Turns `GameState.*` log lines into events. The duplicate `PowerTaskList.*` lines are skipped |
-| `game.rs` | Rebuilds every entity and its tags from those events |
-| `tracker.rs` | Works out what each panel lists |
+| `logs.rs` | Finds `<Hearthstone>\Logs\Hearthstone_<timestamp>\` (a new folder per launch), tails the logs, edits `log.config`, reads decks from `Decks.log` |
+| `power.rs` | Turns `GameState.*` lines from `Power.log` into events. The duplicate `PowerTaskList.*` lines are skipped |
+| `game.rs` | Rebuilds every entity and its tags from those events, plus what the overlay needs on top: turns and clocks, plays, where hand cards came from, Dredge, the enemy's secrets |
+| `tracker.rs` | Works out everything the overlay shows from the game, your deck and the card data |
+| `secrets.rs`, `counters.rs` | The secrets helper and the counters |
+| `record.rs`, `store.rs` | Turning a finished game into a history entry; saving decks, games and replays |
 | `watcher.rs` | Background thread that follows the logs and updates the shared state |
-| `ui.rs`, `tiles.rs` | The egui overlay, and card art downloads with a disk cache |
-| `cards.rs`, `deckstring.rs` | Card database, and deck code decoding |
+| `cards.rs`, `deckstring.rs` | Card data, and deck codes |
+| `settings.rs`, `platform.rs` | Settings; Windows-specific parts (the Hearthstone window, hotkeys, battery, start with Windows) |
+| `hdt_import.rs`, `replay.rs` | Importing from HDT; `--replay` and the turn-by-turn game log |
+| `ui/` | The overlay, the tracker window, card bars and card pictures (egui) |
 
-Two rules carry most of the tracking:
+What carries most of the tracking:
 
-- **Which player is you:** the first card revealed (`SHOW_ENTITY`) while in hand.
-  Only your own mulligan hand and draws are revealed in hand; the opponent's cards are
+- **Which player is you:** the first card revealed (`SHOW_ENTITY`) while in hand. Only
+  your own mulligan hand and draws are revealed in hand; the opponent's cards are
   revealed as they leave it.
 - **Which cards were in a deck from the start:** cards created in a deck before the
   game's first `BLOCK_START`. Everything after that was generated during the game.
@@ -86,16 +153,37 @@ Two rules carry most of the tracking:
     the original. The tracker can't tell which list entries those were, so it greys
     the list out when no originals are left, and otherwise says the counts may be
     too high.
+- **The opponent's Coin** is created face down, with nothing to identify it. But it's
+  the only card created straight into a hand before the mulligan: every other opening
+  card is dealt from the deck.
+- **Top and bottom of your deck:** Dredge copies the bottom three cards for its choice
+  (the copies point back at the deck cards), then reveals the chosen card in place.
+  That one is now on top; the others stay at the bottom. A shuffle forgets both.
+- **Secrets** are ruled out only when we're sure: an action on our turn that would have
+  set a secret off, with no secret going off during it. A full enemy board spares the
+  secrets that summon something, since they had no room to.
+- **Active effects** are the enchantments the game attaches to a player or their hero,
+  so every card's effects show up without a list of them. Ones with no card text are
+  the game's own bookkeeping and are left out.
+- **Spectating** is announced on its own lines in `Power.log`. Spectated games aren't
+  recorded.
+- **The overlay window:** to let clicks through, winit makes the window "layered" but
+  never sets that up, and Windows then stops showing new OpenGL frames. `platform.rs`
+  sets it up the way GLFW does, every frame.
 
-`cargo test` covers the parser, the game state, deck codes and the log tailer.
+`cargo test` covers the parser, the game state (reconnects, mulligans, Dredge, the Coin,
+discards, secrets), the overlay's lists, deck codes, the store and the log tailer.
+`--replay` on a real `Power.log` is the quickest way to check a change against real
+games.
 
-## Not done yet
+## Limits
 
-- Battlegrounds and Mercenaries are ignored. Arena and Twist should work, but haven't
-  been tried.
-- The `Decks.log` parsing follows the documented format, but hasn't been checked
-  against a real file from this client yet. If your deck isn't picked up after
-  restarting Hearthstone, import it with ⚙ instead.
-- Card names are English (`LOCALE` in `cards.rs`).
-- No click-through mode, opponent hand tracking (e.g. which turn each card was drawn),
-  or stats.
+- **Not possible from the logs:** HDT's features that use HSReplay.net's data (the
+  Mulligan Guide, deck prediction, Battlegrounds stats and comps, Tier 7), or read the
+  game's memory (rank and MMR, collection, the Arena draft, the experience counter).
+- **Not yet seen in a real log here:** spectator mode (matched on the lines Hearthstone
+  is known to write). **Arena:** the draft isn't logged, so there's no deck list (the
+  overlay shows what you've drawn), and runs are worked out from your games (same class
+  until 3 losses or 12 wins).
+- **Still to do:** Battlegrounds opponents' last-seen boards, HDT's Outfinder,
+  related cards and synergy highlighting, auto-update, and translations of the window.

@@ -40,7 +40,9 @@ pub enum PowerEvent {
     TagChange { entity: EntityRef, tag: String, value: String },
     /// An indented `tag=X value=Y` line under one of the entity events above.
     Tag { tag: String, value: String },
-    BlockStart,
+    /// `BLOCK_START BlockType=PLAY Entity=[...] ... Target=[...]`: something happening
+    /// (a card played, an attack, a trigger) and everything it causes, until BLOCK_END.
+    BlockStart { block_type: String, entity: Option<EntityRef>, target: Option<EntityRef> },
     BlockEnd,
     PlayerName { player_id: u32, name: String },
     GameType(String),
@@ -49,6 +51,10 @@ pub enum PowerEvent {
     MulliganFor { name: String },
     /// First entity of a choice: tells us which PlayerID the preceding `MulliganFor` name has.
     ChoiceEntity { player_id: u32 },
+    /// `SHUFFLE_DECK PlayerID=1`: whatever we knew about the order of that deck is gone.
+    ShuffleDeck { player_id: u32 },
+    /// Hearthstone started (true) or stopped (false) spectating someone else's game.
+    Spectating(bool),
     Other,
 }
 
@@ -76,12 +82,35 @@ static BRACKET_ID: LazyLock<Regex> = LazyLock::new(|| re(r" id=(\d+)"));
 static BRACKET_PLAYER: LazyLock<Regex> = LazyLock::new(|| re(r" player=(\d+)\]"));
 static MULLIGAN: LazyLock<Regex> =
     LazyLock::new(|| re(r"^id=\d+ Player=(.+) TaskList=\S* ChoiceType=MULLIGAN"));
+static BLOCK: LazyLock<Regex> = LazyLock::new(|| {
+    re(r"^BLOCK_START BlockType=(\S+) Entity=(.*?) EffectCardId=.*? Target=(.*?)(?: SubOption=|$)")
+});
+static BLOCK_TYPE: LazyLock<Regex> = LazyLock::new(|| re(r"^BLOCK_START BlockType=(\S+)"));
+static SHUFFLE: LazyLock<Regex> = LazyLock::new(|| re(r"^SHUFFLE_DECK PlayerID=(\d+)"));
+
+/// Time of day a log line was written, in seconds: "D 21:36:14.9211557 ..." -> 77774.92.
+pub fn line_time(line: &str) -> Option<f64> {
+    let t = line.get(2..)?.split(' ').next()?;
+    let mut parts = t.split(':');
+    let h: f64 = parts.next()?.parse().ok()?;
+    let m: f64 = parts.next()?.parse().ok()?;
+    let s: f64 = parts.next()?.parse().ok()?;
+    Some(h * 3600.0 + m * 60.0 + s)
+}
 
 /// Parses one log line. Returns `None` for lines the tracker doesn't care about.
 pub fn parse_line(line: &str) -> Option<PowerEvent> {
     // "D 21:36:14.9211557 GameState.DebugPrintPower() - <body>"
     let rest = line.trim_end().get(2..)?;
     let (_time, rest) = rest.split_once(' ')?;
+    // Spectator mode is announced on lines of their own ("Begin Spectating 1st player",
+    // "Start Spectator Game", "End Spectator Mode"), not under GameState.
+    if rest.starts_with("Begin Spectating") || rest.starts_with("Start Spectator") {
+        return Some(PowerEvent::Spectating(true));
+    }
+    if rest.starts_with("End Spectator") {
+        return Some(PowerEvent::Spectating(false));
+    }
     let (method, body) = rest.split_once(" - ")?;
     let body = body.trim();
     match method {
@@ -106,7 +135,13 @@ fn parse_power(b: &str) -> PowerEvent {
             return E::TagChange { entity: parse_entity(&c[1]), tag: s(&c, 2), value: s(&c, 3) };
         }
     } else if b.starts_with("BLOCK_START") {
-        return E::BlockStart;
+        if let Some(c) = BLOCK.captures(b) {
+            let entity = Some(parse_entity(&c[2])).filter(|e| *e != EntityRef::Id(0));
+            let target = Some(parse_entity(&c[3])).filter(|e| *e != EntityRef::Id(0));
+            return E::BlockStart { block_type: s(&c, 1), entity, target };
+        }
+        let block_type = BLOCK_TYPE.captures(b).map(|c| s(&c, 1)).unwrap_or_default();
+        return E::BlockStart { block_type, entity: None, target: None };
     } else if b.starts_with("BLOCK_END") {
         return E::BlockEnd;
     } else if b.starts_with("FULL_ENTITY") {
@@ -127,6 +162,10 @@ fn parse_power(b: &str) -> PowerEvent {
     } else if b.starts_with("HIDE_ENTITY") {
         if let Some(c) = HIDE.captures(b) {
             return E::HideEntity { entity: parse_entity(&c[1]), tag: s(&c, 2), value: s(&c, 3) };
+        }
+    } else if b.starts_with("SHUFFLE_DECK") {
+        if let Some(c) = SHUFFLE.captures(b) {
+            return E::ShuffleDeck { player_id: n(&c, 1) };
         }
     } else if b == "CREATE_GAME" {
         return E::CreateGame;
@@ -222,11 +261,42 @@ mod tests {
     }
 
     #[test]
+    fn parses_blocks_and_times() {
+        let line = "D 21:37:34.4012647 GameState.DebugPrintPower() - BLOCK_START BlockType=ATTACK Entity=[entityName=Bloodfen Raptor id=38 zone=PLAY zonePos=1 cardId=CS2_172 player=2] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=[entityName=Garrosh Hellscream id=64 zone=PLAY zonePos=0 cardId=HERO_01 player=1] SubOption=-1 ";
+        assert_eq!(
+            parse_line(line),
+            Some(PowerEvent::BlockStart {
+                block_type: "ATTACK".into(),
+                entity: Some(EntityRef::Id(38)),
+                target: Some(EntityRef::Id(64)),
+            })
+        );
+        assert!((line_time(line).unwrap() - (21.0 * 3600.0 + 37.0 * 60.0 + 34.4012647)).abs() < 1e-6);
+
+        let play = "D 1:2:3.0 GameState.DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=Armor Up! id=65 zone=PLAY zonePos=0 cardId=HERO_01bp player=1] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 ";
+        assert_eq!(
+            parse_line(play),
+            Some(PowerEvent::BlockStart { block_type: "PLAY".into(), entity: Some(EntityRef::Id(65)), target: None })
+        );
+    }
+
+    #[test]
     fn skips_power_task_list_duplicates() {
         assert_eq!(
             parse_line("D 21:40:27.9701545 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE "),
             None
         );
+    }
+
+    #[test]
+    fn parses_shuffles_and_spectator_mode() {
+        assert_eq!(
+            parse_line("D 21:36:39.3877677 GameState.DebugPrintPower() -     SHUFFLE_DECK PlayerID=2"),
+            Some(PowerEvent::ShuffleDeck { player_id: 2 })
+        );
+        assert_eq!(parse_line("D 13:33:06.5310591 Begin Spectating 1st player"), Some(PowerEvent::Spectating(true)));
+        assert_eq!(parse_line("D 14:09:30.2063660 Start Spectator Game"), Some(PowerEvent::Spectating(true)));
+        assert_eq!(parse_line("D 14:09:41.5373680 End Spectator Mode"), Some(PowerEvent::Spectating(false)));
     }
 
     #[test]
