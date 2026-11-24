@@ -1604,21 +1604,23 @@ fn minion_book(ui: &Ui, f: &Frame, images: &Images, _panel: Rect, book: Rect, ma
         }
         let key = t.as_deref().unwrap_or("TYPES_ALL");
         if !tribe_picture(key).is_some_and(|pic| mine(pic, r, Color32::WHITE)) {
-            // Not saved from the game yet: a minion of that type in a metal ring.
+            // Not saved from the game yet: a minion of that type as an engraving, in the
+            // emblems' metal ring.
             let radius = 54.0 * u;
             let face = minions.iter().filter(|(_, m)| t.as_ref().is_none_or(|t| groups(m).contains(t))).min_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.name.cmp(&b.1.name)));
-            match face.and_then(|(_, m)| images.portrait(&m.id)) {
+            match face.and_then(|(_, m)| images.emblem_standin(&m.id)) {
                 Some(tex) => {
-                    p.add(egui::epaint::RectShape::filled(Rect::from_center_size(c, Vec2::splat(radius * 2.0)), radius, Color32::WHITE).with_texture(tex, portrait_uv()));
+                    p.image(tex, Rect::from_center_size(c, Vec2::splat(radius * 2.0)), full, Color32::WHITE);
                 }
                 None => {
-                    p.circle_filled(c, radius, Color32::from_rgb(50, 44, 40));
+                    p.circle_filled(c, radius, Color32::from_rgb(30, 42, 74));
                 }
             }
             p.circle_stroke(c, radius, Stroke::new(8.0 * u, Color32::from_rgb(150, 146, 138)));
             p.circle_stroke(c, radius - 5.0 * u, Stroke::new(2.0 * u, Color32::from_black_alpha(160)));
         }
-        if tribe == *t {
+        // The chosen one: the game's glow round it (saved with the frame), or a drawn ring.
+        if tribe == *t && !mine("bg_tribe_glow.png", Rect::from_center_size(c, Vec2::splat(160.0 * u)), Color32::WHITE) {
             p.circle_stroke(c, 59.0 * u, Stroke::new(5.0 * u, Color32::from_rgb(255, 176, 74)));
             p.circle_stroke(c, 64.0 * u, Stroke::new(5.0 * u, Color32::from_rgba_unmultiplied(255, 190, 110, 90)));
         }
@@ -1653,11 +1655,14 @@ fn minion_book(ui: &Ui, f: &Frame, images: &Images, _panel: Rect, book: Rect, ma
         }
         scroll = scroll.clamp(0.0, max_scroll);
         let thumb = g(1810.0, 325.0 + (1190.0 - 325.0) * scroll / max_scroll);
-        let (w, h) = (14.0 * u, 40.0 * u);
-        let diamond = vec![thumb + vec2(0.0, -h), thumb + vec2(w, 0.0), thumb + vec2(0.0, h), thumb + vec2(-w, 0.0)];
-        p.add(egui::Shape::convex_polygon(diamond.clone(), Color32::from_rgb(214, 170, 64), Stroke::new(1.5 * u, Color32::from_rgb(96, 64, 22))));
-        let shine = vec![thumb + vec2(0.0, -h * 0.85), thumb + vec2(w * 0.45, 0.0), thumb + vec2(0.0, h * 0.85)];
-        p.add(egui::Shape::convex_polygon(shine, Color32::from_rgb(246, 218, 130), Stroke::NONE));
+        // The game's own diamond when it's been saved, else a drawn one.
+        if !mine("bg_book_thumb.png", Rect::from_center_size(thumb, vec2(36.0, 88.0) * u), Color32::WHITE) {
+            let (w, h) = (14.0 * u, 40.0 * u);
+            let diamond = vec![thumb + vec2(0.0, -h), thumb + vec2(w, 0.0), thumb + vec2(0.0, h), thumb + vec2(-w, 0.0)];
+            p.add(egui::Shape::convex_polygon(diamond, Color32::from_rgb(214, 170, 64), Stroke::new(1.5 * u, Color32::from_rgb(96, 64, 22))));
+            let shine = vec![thumb + vec2(0.0, -h * 0.85), thumb + vec2(w * 0.45, 0.0), thumb + vec2(0.0, h * 0.85)];
+            p.add(egui::Shape::convex_polygon(shine, Color32::from_rgb(246, 218, 130), Stroke::NONE));
+        }
     } else {
         scroll = 0.0;
     }

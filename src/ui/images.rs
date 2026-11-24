@@ -120,6 +120,24 @@ impl Images {
         self.get(format!("user/{file}"), String::new, || data_dir().join("pictures").join(file)).map(|(id, _)| id)
     }
 
+    /// A card's art as a pale engraving on a dark blue disc, the look of the game's type
+    /// emblems: stands in for an emblem whose picture hasn't been saved from the game.
+    pub fn emblem_standin(&self, card_id: &str) -> Option<TextureId> {
+        if !safe_id(card_id) {
+            return None;
+        }
+        self.get(
+            format!("standin/{card_id}"),
+            || format!("https://art.hearthstonejson.com/v1/256x/{card_id}.jpg"),
+            || {
+                let file = format!("{card_id}.jpg");
+                let hdt = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("HearthstoneDeckTracker").join("Images").join("CardPortraits").join(&file));
+                hdt.filter(|p| p.exists()).unwrap_or_else(|| data_dir().join("portraits").join(file))
+            },
+        )
+        .map(|(id, _)| id)
+    }
+
     /// The full card picture and its size in pixels.
     pub fn render(&self, card_id: &str, locale: &str) -> Option<(TextureId, Vec2)> {
         if !safe_id(card_id) || !safe_id(locale) {
@@ -286,7 +304,8 @@ fn load(job: &Job) -> Option<ColorImage> {
             bytes
         }
     };
-    let format = if job.key.starts_with("portrait/") { image::ImageFormat::Jpeg } else { image::ImageFormat::Png };
+    let jpeg = job.key.starts_with("portrait/") || job.key.starts_with("standin/");
+    let format = if jpeg { image::ImageFormat::Jpeg } else { image::ImageFormat::Png };
     let Ok(img) = image::load_from_memory_with_format(&bytes, format) else {
         let _ = std::fs::remove_file(&job.file); // don't keep a broken download around
         return None;
@@ -295,8 +314,40 @@ fn load(job: &Job) -> Option<ColorImage> {
     if job.key.starts_with("tile/") {
         clear_tile_padding(&mut img);
     }
+    if job.key.starts_with("standin/") {
+        img = engraving(&img);
+    }
     let size = [img.width() as usize, img.height() as usize];
     Some(ColorImage::from_rgba_unmultiplied(size, img.as_raw()))
+}
+
+/// The middle of a card's art (where its portrait is) as a round, two-tone picture like
+/// the game's type emblems: mostly the emblems' blue, darker towards the rim, with only
+/// the art's brightest parts in pale blue-white.
+fn engraving(art: &image::RgbaImage) -> image::RgbaImage {
+    const SIZE: u32 = 128;
+    let (w, h) = art.dimensions();
+    let (x0, y0, side) = ((w as f32 * 0.18) as u32, (h as f32 * 0.126) as u32, (w as f32 * 0.666) as u32);
+    let face = image::imageops::crop_imm(art, x0, y0, side.min(w - x0), side.min(h - y0)).to_image();
+    let face = image::imageops::resize(&face, SIZE, SIZE, image::imageops::FilterType::Triangle);
+    let luma: Vec<f32> = face.pixels().map(|p| 0.299 * f32::from(p[0]) + 0.587 * f32::from(p[1]) + 0.114 * f32::from(p[2])).collect();
+    let mut sorted = luma.clone();
+    sorted.sort_by(f32::total_cmp);
+    let at = |q: f32| sorted[((sorted.len() - 1) as f32 * q) as usize];
+    let (lo, hi) = (at(0.55), at(0.97).max(at(0.55) + 1.0));
+    let (dark, pale) = ([40.0, 66.0, 116.0], [178.0, 212.0, 244.0]);
+    let mut out = image::RgbaImage::new(SIZE, SIZE);
+    let r = SIZE as f32 / 2.0;
+    for (i, px) in out.pixels_mut().enumerate() {
+        let (x, y) = ((i as u32 % SIZE) as f32 + 0.5, (i as u32 / SIZE) as f32 + 0.5);
+        let d = ((x - r).powi(2) + (y - r).powi(2)).sqrt();
+        let shade = (1.0 - (d / r).powi(2) * 0.45).clamp(0.0, 1.0);
+        let t = ((luma[i] - lo) / (hi - lo)).clamp(0.0, 1.0).powf(1.1);
+        let c = |k: usize| (dark[k] * shade + (pale[k] - dark[k] * shade) * t).clamp(0.0, 255.0) as u8;
+        let edge = (r - d).clamp(0.0, 1.0);
+        *px = image::Rgba([c(0), c(1), c(2), (edge * 255.0) as u8]);
+    }
+    out
 }
 
 /// Many HearthstoneJSON tiles (about half, mostly newer cards) are padded with solid
