@@ -39,9 +39,21 @@ long list shrinks to fit). Every part can be dragged elsewhere, resized, faded o
   weapon for the order it came into play.
 - **Turn timer** (HDT's): the time left in the turn and each player's total.
 - **Battlegrounds:** your tavern tier and turn; hovering a tier lists its minions as card
-  bars by tribe. Hovering an opponent in the leaderboard shows **their board when you last
+  bars by tribe. The **book button** opens a minion book exactly where and as the game
+  shows its own: tier shields on the left, the lobby's minions in the game's frames
+  (attack, health, tier, effect marks) grouped by type, and the types on the right; hover
+  a shield or a type to pick it, and run the cursor along the groove on the right to
+  scroll. The minion frames and tier shields are HDT's pictures, read from its install.
+  The book's frame, the type emblems and the button are the game's, saved from your
+  screen into the tracker's data folder (`pictures\`), and drawn when they aren't there;
+  emblems are saved per tribe, so a tribe not seen in the game's book yet is a minion
+  picture in a ring. Hovering an opponent in the leaderboard shows **their board when you last
   fought them** (each minion's art, attack and health, golden, taunt, divine shield,
-  reborn, venomous, windfury) and how many turns ago that was.
+  reborn, venomous, windfury) and how many turns ago that was. By your hero, HDT's
+  **Battlegrounds counters** instead of the usual ones: what a Blood Gem gives, the
+  next Eternal Knight, Beetle and Ancestral Automaton, the Undead attack bonus, free
+  refreshes, gold next turn, Tavern spell and Elemental buffs, the Deity's size and
+  more, each once it matters.
 - A message with the result when a game ends, and optionally your battery level.
 
 The default bar style, **Framed (HDT)**, is HDT's dark theme: if HDT is installed, the

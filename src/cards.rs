@@ -55,9 +55,22 @@ pub struct Card {
     pub tech_level: Option<u32>,
     #[serde(rename = "isBattlegroundsPoolMinion", default)]
     pub bg_pool_minion: bool,
+    /// Battlegrounds: only in Duos games.
+    #[serde(rename = "isBattlegroundsDuosExclusive", default)]
+    pub bg_duos_only: bool,
     /// Reprints (e.g. Core versions) name the card they count as a copy of.
     #[serde(rename = "countAsCopyOfDbfId", default)]
     pub copy_of_dbf: Option<u32>,
+    /// Legendary minions (the dragon around their portrait).
+    #[serde(default)]
+    pub elite: bool,
+    #[serde(default)]
+    pub attack: Option<i64>,
+    #[serde(default)]
+    pub health: Option<i64>,
+    /// Battlegrounds: a golden minion names its normal version.
+    #[serde(rename = "battlegroundsNormalDbfId", default)]
+    pub bg_normal_dbf: Option<u32>,
 }
 
 impl Card {
@@ -152,6 +165,14 @@ impl CardDb {
         self.get(card_id).map_or(card_id, |c| c.name.as_str())
     }
 
+    /// A golden Battlegrounds minion's normal version (other cards as they are).
+    pub fn bg_normal_id<'a>(&'a self, card_id: &'a str) -> &'a str {
+        self.get(card_id)
+            .and_then(|c| c.bg_normal_dbf)
+            .and_then(|dbf| self.by_dbf(dbf))
+            .map_or(card_id, |c| c.id.as_str())
+    }
+
     /// The card a reprint counts as, so a Core copy matches the original in a deck list.
     pub fn canonical_id<'a>(&'a self, card_id: &'a str) -> &'a str {
         self.get(card_id)
@@ -197,10 +218,18 @@ impl CardDb {
         out
     }
 
-    /// Battlegrounds minions currently in the tavern pool, for one tier.
-    pub fn battlegrounds_minions(&self, tier: u32) -> Vec<&Card> {
-        let mut out: Vec<&Card> =
-            self.by_id.values().filter(|c| c.bg_pool_minion && c.tech_level == Some(tier)).collect();
+    /// Battlegrounds minions currently in the tavern pool, for one tier (the Duos-only
+    /// ones in Duos games only). With the lobby's tribes known, only minions of those
+    /// tribes (any of a minion's), of every tribe, or of none.
+    pub fn battlegrounds_minions(&self, tier: u32, duos: bool, tribes: Option<&[String]>) -> Vec<&Card> {
+        let in_lobby = |c: &Card| {
+            c.races.is_empty() || c.races.iter().any(|r| r == "ALL") || tribes.is_none_or(|t| c.races.iter().any(|r| t.contains(r)))
+        };
+        let mut out: Vec<&Card> = self
+            .by_id
+            .values()
+            .filter(|c| c.bg_pool_minion && c.tech_level == Some(tier) && (duos || !c.bg_duos_only) && in_lobby(c))
+            .collect();
         out.sort_by(|a, b| a.races.cmp(&b.races).then_with(|| a.name.cmp(&b.name)));
         out
     }
@@ -308,4 +337,24 @@ pub fn default_hero_dbf(class: &str) -> Option<u32> {
         "DEATHKNIGHT" => 78065,
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tier's minions are the pool minions of that tier; Duos-only ones only in Duos.
+    #[test]
+    fn battlegrounds_tier_minions() {
+        let db = CardDb::from_json(
+            br#"[{"id":"BG_A","dbfId":1,"name":"Solo","techLevel":2,"isBattlegroundsPoolMinion":true},
+                 {"id":"BGDUO_B","dbfId":2,"name":"Duo","techLevel":2,"isBattlegroundsPoolMinion":true,"isBattlegroundsDuosExclusive":true},
+                 {"id":"BG_A_G","dbfId":3,"name":"Solo","techLevel":2},
+                 {"id":"BG_C","dbfId":4,"name":"Higher","techLevel":3,"isBattlegroundsPoolMinion":true}]"#,
+        )
+        .unwrap();
+        let names = |duos| db.battlegrounds_minions(2, duos, None).iter().map(|c| c.name.as_str()).collect::<Vec<_>>();
+        assert_eq!(names(false), ["Solo"]);
+        assert_eq!(names(true), ["Duo", "Solo"]);
+    }
 }

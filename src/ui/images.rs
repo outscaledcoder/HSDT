@@ -114,6 +114,12 @@ impl Images {
         .map(|(id, _)| id)
     }
 
+    /// A picture saved in the data folder's "pictures" (the user's own, like the game's
+    /// book button taken from their screen), if it's there.
+    pub fn user_picture(&self, file: &'static str) -> Option<TextureId> {
+        self.get(format!("user/{file}"), String::new, || data_dir().join("pictures").join(file)).map(|(id, _)| id)
+    }
+
     /// The full card picture and its size in pixels.
     pub fn render(&self, card_id: &str, locale: &str) -> Option<(TextureId, Vec2)> {
         if !safe_id(card_id) || !safe_id(locale) {
@@ -191,10 +197,14 @@ pub fn preload_hdt_embedded() {
             .and_then(|themes| themes.parent()?.parent().map(|app| app.join("HearthstoneDeckTracker.exe")))
             .and_then(|exe| std::fs::read(exe).ok())
             .map(|data| {
-                // The hand markers' badge and icons, and the icons of the widgets by the heroes.
+                // The hand markers' badge and icons, the icons of the widgets by the heroes,
+                // and for the minion book the game's minion frame pieces and tier shields.
                 let wanted = |name: &str| {
                     name.starts_with("images/card-icon-")
-                        || ["images/card-marker.png", "images/health.png", "images/mana.png", "images/board_damage.png", "images/corpses.png", "images/coin-cost.png"].contains(&name)
+                        || name.starts_with("resources/minion/")
+                        || name.starts_with("resources/tier-")
+                        || ["images/card-marker.png", "images/health.png", "images/mana.png", "images/board_damage.png", "images/corpses.png", "images/coin-cost.png", "resources/bgs_crown_lg.png"]
+                            .contains(&name)
                 };
                 let starts = data.windows(4).enumerate().filter(|(_, w)| *w == [0xCE, 0xCA, 0xEF, 0xBE]).map(|(i, _)| i);
                 starts.filter_map(|at| dotnet_resources(&data, at, &wanted)).flatten().collect()

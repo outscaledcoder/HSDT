@@ -279,7 +279,8 @@ impl Default for Settings {
             opponent_resources: Placement::at(Anchor::Board, 0.722, 0.003),
             player_attack: Placement::at(Anchor::Board, 0.255, 0.6762),
             opponent_attack: Placement::at(Anchor::Board, 0.255, 0.2239),
-            battlegrounds: Placement::at(Anchor::Left, 0.004, 0.035),
+            // At the top right, like HDT's Battlegrounds bar (no deck list there then).
+            battlegrounds: Placement::at(Anchor::Right, 0.005, 0.01),
             battery: Placement { show: false, ..Placement::at(Anchor::Center, 0.0, 0.003) },
             theme: CardTheme::Framed,
             mana_crystal: false,

@@ -6,7 +6,7 @@ use crate::counters::{Counter, counters};
 use crate::deckstring::DeckCode;
 use crate::game::{Entity, Game};
 use crate::secrets::trigger_of;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Debug, Clone)]
 pub struct ActiveDeck {
@@ -225,7 +225,7 @@ pub fn bg_players(game: &Game, db: &CardDb) -> Vec<BgPlayer> {
             name: db.name(&hero).to_string(),
             tier: e.int_tag("PLAYER_TECH_LEVEL"),
             you: e.controller().is_some() && e.controller() == game.local_player,
-            board: game.bg_boards.get(&hero).map(|b| (b.clone(), game.turn.saturating_sub(b.turn) / 2)),
+            board: game.bg_boards.get(&hero).map(|b| (b.clone(), game.player_turns().saturating_sub(b.turn.div_ceil(2)))),
             hero,
         })
         .collect()
@@ -238,6 +238,10 @@ pub struct Overlay {
     /// A game is being played or has just ended (still on its screen).
     pub active: bool,
     pub battlegrounds: bool,
+    /// Battlegrounds Duos (its own minions join the pool).
+    pub bg_duos: bool,
+    /// The tribes in this Battlegrounds lobby, once the minions seen show them.
+    pub bg_tribes: Option<Vec<String>>,
     /// The mulligan is over and the first turn has begun.
     pub play_started: bool,
     pub player: PanelView,
@@ -253,6 +257,8 @@ pub struct Overlay {
     pub opponent_status: Status,
     pub timers: Option<Timers>,
     pub bg_tier: i64,
+    /// The highest tavern tier in this lobby (0 when not known).
+    pub bg_max_tier: i64,
     pub bg_turn: u32,
 }
 
@@ -271,6 +277,7 @@ pub fn overlay(
         in_game,
         active: game.active,
         battlegrounds: game.is_battlegrounds(),
+        bg_duos: game.is_battlegrounds() && game.game_type.as_deref().is_some_and(|t| t.contains("DUO")),
         play_started: game.play_started,
         player: player_view_with(game, db, deck, opts),
         opponent: opponent_view_with(game, db, opponent_deck, opts),
@@ -295,6 +302,9 @@ pub fn overlay(
         out.timers = timers(game, now);
     }
     out.bg_tier = game.player_tag(local, "PLAYER_TECH_LEVEL");
+    out.bg_tribes = if game.is_battlegrounds() { bg_lobby_tribes(game, db) } else { None };
+    // Every hero carries the lobby's highest tier.
+    out.bg_max_tier = game.entities.values().filter(|e| e.card_type() == "HERO").map(|e| e.int_tag("BACON_MAX_PLAYER_TECH_LEVEL")).max().unwrap_or(0);
     out.bg_turn = game.player_turns();
     out
 }
@@ -691,13 +701,14 @@ fn status(game: &Game, db: &CardDb, player: u32, cards: &[&str]) -> Status {
     let deck_empty = game.zone_count(player, "DECK") == 0;
     // Unset tags read as 0: treat that as the usual value.
     let changed = |value: i64, usual: i64| Some(value).filter(|&v| v != 0 && v != usual);
-    // Battlegrounds heroes start at all sorts of health, so only mana counts there.
+    // Battlegrounds heroes start at all sorts of health, and max mana is 99 there
+    // (gold is what counts), so neither is shown.
     let health = game.hero(player).map_or(0, |h| h.int_tag("HEALTH"));
     Status {
         counters: counters(game, db, player, cards),
         attack: game.board_attack(player),
         fatigue: deck_empty.then(|| game.player_tag(player, "FATIGUE") + 1),
-        max_mana: changed(game.player_tag(player, "MAXRESOURCES"), 10),
+        max_mana: changed(game.player_tag(player, "MAXRESOURCES"), 10).filter(|_| !game.is_battlegrounds()),
         max_health: changed(health, 30).filter(|_| !game.is_battlegrounds()),
         max_hand: changed(game.player_tag(player, "MAXHANDSIZE"), 10),
         effects: effects(game, db, player),
@@ -720,7 +731,8 @@ fn effects(game: &Game, db: &CardDb, player: u32) -> Vec<Effect> {
             continue;
         }
         let Some(card) = e.card_id.as_deref().and_then(|id| db.get(id)) else { continue };
-        if card.text.as_deref().is_none_or(|t| t.trim().is_empty()) {
+        // Not the game's own bookkeeping ("… [DNT]": do not translate, never shown).
+        if card.text.as_deref().is_none_or(|t| t.trim().is_empty()) || card.name.contains("DNT") {
             continue;
         }
         let source = e.creator().and_then(|c| game.entities.get(&c)?.card_id.clone());
@@ -822,10 +834,73 @@ fn sort(rows: &mut Vec<Row>) {
     });
 }
 
+/// Battlegrounds lobbies have this many tribes.
+const LOBBY_TRIBES: usize = 5;
+
+/// The tribes in this Battlegrounds lobby, worked out as the game goes: a pool minion
+/// of a single tribe that turns up anywhere (offered in the tavern, on any board) is of
+/// one of the lobby's tribes. Known once five tribes have each had two different
+/// minions seen (more than five, which shouldn't happen, keeps the five seen most);
+/// None until then.
+pub fn bg_lobby_tribes(game: &Game, db: &CardDb) -> Option<Vec<String>> {
+    let mut seen: HashMap<&str, HashSet<&str>> = HashMap::new();
+    for e in game.entities.values() {
+        let Some(card) = e.card_id.as_deref().and_then(|id| db.get(db.bg_normal_id(id))) else { continue };
+        if card.bg_pool_minion && card.races.len() == 1 && card.races[0] != "ALL" {
+            seen.entry(card.races[0].as_str()).or_default().insert(card.id.as_str());
+        }
+    }
+    let mut tribes: Vec<(&str, usize)> = seen.into_iter().map(|(r, s)| (r, s.len())).filter(|&(_, n)| n >= 2).collect();
+    if tribes.len() < LOBBY_TRIBES {
+        return None;
+    }
+    tribes.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    let mut out: Vec<String> = tribes.into_iter().take(LOBBY_TRIBES).map(|(r, _)| r.to_string()).collect();
+    out.sort();
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::power::parse_line;
+
+    /// The lobby's tribes come from the minions seen: none until five tribes have two
+    /// minions each; golden copies count as their normal minion, and a minion of every
+    /// tribe says nothing.
+    #[test]
+    fn works_out_the_lobby_tribes() {
+        let tribes = ["BEAST", "DEMON", "DRAGON", "MECHANICAL", "MURLOC", "PIRATE"];
+        let mut cards = Vec::new();
+        for (i, t) in tribes.iter().enumerate() {
+            for j in 0..2 {
+                let dbf = 10 * i + j * 2 + 1;
+                cards.push(format!(r#"{{"id":"{t}_{j}","dbfId":{dbf},"name":"{t} {j}","races":["{t}"],"techLevel":1,"isBattlegroundsPoolMinion":true}}"#));
+                cards.push(format!(r#"{{"id":"{t}_{j}_G","dbfId":{},"name":"{t} {j}","races":["{t}"],"techLevel":1,"battlegroundsNormalDbfId":{dbf}}}"#, dbf + 1));
+            }
+        }
+        cards.push(r#"{"id":"AMALGAM","dbfId":900,"name":"Amalgam","races":["ALL"],"techLevel":1,"isBattlegroundsPoolMinion":true}"#.into());
+        let db = CardDb::from_json(format!("[{}]", cards.join(",")).as_bytes()).unwrap();
+        let mut game = Game::default();
+        let mut next = 100;
+        let mut show = |game: &mut Game, card: &str| {
+            next += 1;
+            for l in [format!("FULL_ENTITY - Creating ID={next} CardID={card}"), "    tag=CARDTYPE value=MINION".into()] {
+                if let Some(ev) = parse_line(&format!("D 00:00:00.0 GameState.DebugPrintPower() - {l}")) {
+                    game.apply(ev);
+                }
+            }
+        };
+        for t in &tribes[..4] {
+            show(&mut game, &format!("{t}_0"));
+            show(&mut game, &format!("{t}_1_G"));
+        }
+        show(&mut game, "MURLOC_0");
+        show(&mut game, "AMALGAM");
+        assert_eq!(bg_lobby_tribes(&game, &db), None, "Murlocs have shown only one minion");
+        show(&mut game, "MURLOC_1");
+        assert_eq!(bg_lobby_tribes(&game, &db), Some(["BEAST", "DEMON", "DRAGON", "MECHANICAL", "MURLOC"].map(String::from).to_vec()));
+    }
 
     fn game_from(lines: &[&str]) -> Game {
         let mut game = Game::default();

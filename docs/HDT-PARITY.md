@@ -55,8 +55,10 @@ the related-card features.
 | Constructed (Ranked, Casual, Friendly, vs AI, Brawl) | ✅ |
 | Arena: track games and runs | ✅ games and runs; runs are worked out from the games (same class until 3 losses or 12 wins), since the logs don't mark a new draft. No deck list in Arena: the overlay shows what you've drawn |
 | Arena draft helper (Arenasmith), pick overlay | ❌ memory reading + HSReplay.net premium |
-| Battlegrounds: minions by tier and tribe, turn counter, results | ✅ |
+| Battlegrounds: minions by tier and tribe, turn counter, results | ✅ (Duos-only minions only in Duos, and only the lobby's tribes: HDT reads them from the game's memory; here they're worked out from the minions the game shows, once five tribes have turned up, with every tribe listed until then) |
+| Battlegrounds minion book (every tier's minions as the game draws them, by type) | ✅ like the game's own book: tier shields, types, the minions in their frames, hovered instead of clicked (the overlay lets clicks through to the game) |
 | Battlegrounds: opponents' last-seen boards | ✅ hover an opponent in the leaderboard: their board as your last combat with them began, and how many turns ago |
+| Battlegrounds counters (Blood Gem, Eternal Knight, Undead, Beetles, free refreshes, gold next turn, Deity, …) | ✅ HDT's 17, for you, each shown when HDT would; read from the values the game keeps on your player and its hidden enchantments. Constructed counters, max mana and the game's bookkeeping enchantments are left out in Battlegrounds |
 | Bob's Buddy combat simulator | ❌ closed-source DLL; a simulator is a project of its own |
 | Battlegrounds hero/quest/trinket stats, comp guides, meta snapshot, tier 7 | ❌ HSReplay.net services |
 | Mercenaries tasks and ability overlay | ❌ memory reading; mode is retired |

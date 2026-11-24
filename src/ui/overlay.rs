@@ -147,10 +147,10 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
     if f.view.in_game || f.edit {
         let (you, them) = (&f.view.player_status, &f.view.opponent_status);
         if settings.player_counters.show {
-            related = related.or(counters_panel(ui, f, images, "player_counters", "Your counters", &mut settings.player_counters, you, settings.show_fatigue, win));
+            related = related.or(counters_panel(ui, f, images, "player_counters", "Your counters", &mut settings.player_counters, you, settings.show_fatigue && !f.view.battlegrounds, win));
         }
         if settings.opponent_counters.show && !f.view.battlegrounds {
-            related = related.or(counters_panel(ui, f, images, "opponent_counters", "Opponent counters", &mut settings.opponent_counters, them, settings.show_fatigue, win));
+            related = related.or(counters_panel(ui, f, images, "opponent_counters", "Opponent counters", &mut settings.opponent_counters, them, settings.show_fatigue && !f.view.battlegrounds, win));
         }
         if settings.show_active_effects {
             if settings.player_effects.show {
@@ -1281,75 +1281,561 @@ fn related_panel(ui: &Ui, images: &Images, f: &Frame, rel: &Related, win: Vec2, 
     }
 }
 
-/// The Battlegrounds tier panel: your tavern tier and the turn, and tier buttons 1-7;
-/// hovering one lists that tier's minions as HDT's card bars, grouped by tribe (the
-/// tier where the cost would be).
+/// What the Battlegrounds tier panel has open: one tier's minions as card bars, or the
+/// minion book.
+#[derive(Clone, Copy, PartialEq)]
+enum TierList {
+    One(u32),
+    Book,
+}
+
+/// A tier's minions: a tribe label, then that tribe's minions as card bars.
+type TierLines = Vec<(Option<String>, Option<Row>)>;
+
+/// The game's tier shields, from HDT's program.
+const TIER_PICTURES: [&str; 7] = [
+    "resources/tier-1.png",
+    "resources/tier-2.png",
+    "resources/tier-3.png",
+    "resources/tier-4.png",
+    "resources/tier-5.png",
+    "resources/tier-6.png",
+    "resources/tier-7.png",
+];
+
+/// The Battlegrounds tier panel: your tavern tier and the turn, the book button and
+/// tier buttons up to the lobby's highest tier. Hovering a tier lists its minions as
+/// HDT's card bars, grouped by tribe; hovering the book opens the minion book, like the
+/// game's. Either stays open while the cursor is on it, and hovering a minion there
+/// shows its card.
 fn battlegrounds_panel(ui: &mut Ui, f: &Frame, images: &Images, style: &RowStyle, placement: &mut Placement, win: Vec2) -> Option<Hover> {
     let k = widget_scale(placement, win);
     let button = 34.0 * k;
     let gap = 4.0 * k;
-    let size = vec2(7.0 * (button + gap) - gap, 30.0 * k + button);
+    // The game's book button is 81 x 52.
+    let book = vec2(button * 81.0 / 52.0, button);
+    let max_tier = if f.view.bg_max_tier > 0 { f.view.bg_max_tier.min(7) as u32 } else { 7 };
+    let size = vec2(book.x + gap + max_tier as f32 * (button + gap) - gap, 30.0 * k + button);
     let rect = place(ui, "battlegrounds", "Battlegrounds", placement, win, size, f.edit);
     let p = painter(ui, placement.opacity);
     let header = format!("Tavern tier {} · Turn {}", f.view.bg_tier.max(1), f.view.bg_turn.max(1));
     outlined_text_font(&p, rect.left_top(), Align2::LEFT_TOP, &header, card_font(18.0 * k), Color32::WHITE);
-    let mut hovered_tier = None;
-    for tier in 1..=7u32 {
-        let r = Rect::from_min_size(pos2(rect.left() + (tier - 1) as f32 * (button + gap), rect.top() + 30.0 * k), vec2(button, button));
-        let current = i64::from(tier) == f.view.bg_tier;
-        // HDT's dark count-box grey, the current tier in gold.
-        p.rect_filled(r, 6.0 * k, if current { Color32::from_rgb(150, 110, 30) } else { Color32::from_rgba_unmultiplied(0x23, 0x27, 0x2A, 0xE6) });
-        p.rect_stroke(r, 6.0 * k, Stroke::new(2.0 * k, Color32::from_rgb(0x14, 0x16, 0x17)), StrokeKind::Inside);
-        outlined_glyphs_centered(&p, r.center(), &tier.to_string(), card_font(18.0 * k), Color32::from_rgb(240, 195, 72));
-        if f.cursor.is_some_and(|c| r.contains(c)) {
-            hovered_tier = Some((tier, r));
+    let over = |r: Rect| f.cursor.is_some_and(|c| r.contains(c));
+    // What was open last frame, and the area that keeps it open.
+    let id = egui::Id::unique("bg_tier_list");
+    let book_state = egui::Id::unique("bg_book_state");
+    let last: Option<(TierList, Rect)> = ui.ctx().data(|d| d.get_temp(id));
+    let row_top = rect.top() + 30.0 * k;
+    let book_rect = Rect::from_min_size(pos2(rect.left(), row_top), book);
+    let mut open = over(book_rect).then_some((TierList::Book, book_rect));
+    let mut buttons = Vec::new();
+    for tier in 1..=max_tier {
+        let r = Rect::from_min_size(pos2(book_rect.right() + gap + (tier - 1) as f32 * (button + gap), row_top), vec2(button, button));
+        if over(r) {
+            open = Some((TierList::One(tier), r));
         }
+        buttons.push((tier, r));
     }
-    let (tier, r) = hovered_tier?;
-    // The tier's minions as card bars, a label for each tribe.
-    let minions = f.db.battlegrounds_minions(tier);
-    let mut lines: Vec<(Option<String>, Option<Row>)> = Vec::new();
+    if open.is_none() {
+        open = last.filter(|(_, keep)| over(*keep)).map(|(list, _)| {
+            let anchor = match list {
+                TierList::Book => book_rect,
+                TierList::One(tier) => buttons.iter().find(|(t, _)| *t == tier).map_or(book_rect, |(_, r)| *r),
+            };
+            (list, anchor)
+        });
+    }
+    let book_open = open.is_some_and(|(list, _)| list == TierList::Book);
+    // The game's own book button when it's been saved from the screen, else a drawn one.
+    match images.user_picture("bg_book.png") {
+        Some(t) => {
+            if book_open {
+                p.rect_filled(book_rect.expand(2.0 * k), book_rect.height() * 0.42, Color32::from_rgba_unmultiplied(240, 195, 72, 120));
+            }
+            p.image(t, book_rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        }
+        None => book_button(&p, book_rect, k, book_open),
+    }
+    for &(tier, r) in &buttons {
+        let current = i64::from(tier) == f.view.bg_tier;
+        let lit = open.is_some_and(|(list, _)| list == TierList::One(tier));
+        // HDT's dark count-box grey, the current tier in gold.
+        let fill = if current { Color32::from_rgb(150, 110, 30) } else { Color32::from_rgba_unmultiplied(0x23, 0x27, 0x2A, 0xE6) };
+        p.rect_filled(r, 6.0 * k, fill);
+        let rim = if lit { Color32::from_rgb(240, 195, 72) } else { Color32::from_rgb(0x14, 0x16, 0x17) };
+        p.rect_stroke(r, 6.0 * k, Stroke::new(2.0 * k, rim), StrokeKind::Inside);
+        outlined_glyphs_centered(&p, r.center(), &tier.to_string(), card_font(18.0 * k), Color32::from_rgb(240, 195, 72));
+    }
+    let Some((list, anchor)) = open else {
+        ui.ctx().data_mut(|d| {
+            d.remove::<(TierList, Rect)>(id);
+            d.remove::<BookState>(book_state);
+        });
+        return None;
+    };
+    let (keep, hover) = match list {
+        TierList::Book => minion_book(ui, f, images, rect, book_rect, max_tier, book_state, win),
+        TierList::One(tier) => {
+            ui.ctx().data_mut(|d| d.remove::<BookState>(book_state));
+            tier_bars(ui, f, images, style, placement, rect, anchor, tier, k, win)
+        }
+    };
+    ui.ctx().data_mut(|d| d.insert_temp(id, (list, keep)));
+    hover
+}
+
+/// One tier's minions as card bars below its button, squeezed to fit the screen's
+/// height; the area that keeps it open, and the card hovered.
+#[allow(clippy::too_many_arguments)]
+fn tier_bars(ui: &Ui, f: &Frame, images: &Images, style: &RowStyle, placement: &Placement, panel: Rect, anchor: Rect, tier: u32, k: f32, win: Vec2) -> (Rect, Option<Hover>) {
+    let s = placement.scale.clamp(0.3, 3.0);
+    let top = panel.bottom() + 6.0 * k;
+    let lines = tier_lines(f, tier);
+    let (width, bar, label_h) = (BAR_W * s, BAR_PITCH * s, 20.0 * k);
+    let full = lines_height(&lines, bar, label_h).max(1.0);
+    let fit = ((win.y - top - 4.0) / full).clamp(0.3, 1.0);
+    let column = Rect::from_min_size(pos2(anchor.left().min(win.x - width - 4.0), top), vec2(width, full * fit));
+    let p = ui.painter();
+    p.rect_filled(column.expand(4.0), 6.0, Color32::from_black_alpha(200));
+    let hover = draw_tier_lines(p, images, style, f, column, &lines, bar * fit, label_h * fit, k * fit.max(0.7))
+        .map(|card_id| Hover { card_id, near: column, left: column.center().x > win.x / 2.0 });
+    let keep = column.union(Rect::from_min_max(anchor.left_top(), pos2(anchor.right(), top))).expand(6.0 * k);
+    (keep, hover)
+}
+
+/// A tier's minions in the pool, a label for each tribe (the tier where the cost would be).
+fn tier_lines(f: &Frame, tier: u32) -> TierLines {
+    // Each minion under a tribe of it that's in the lobby, tribes in order.
+    let lobby = f.view.bg_tribes.as_deref();
+    let mut minions: Vec<(String, &crate::cards::Card)> = f
+        .db
+        .battlegrounds_minions(tier, f.view.bg_duos, lobby)
+        .into_iter()
+        .map(|m| {
+            let race = m.races.iter().find(|r| lobby.is_none_or(|t| t.contains(r) || *r == "ALL")).or(m.races.first());
+            (race.map(|r| class_name(r)).unwrap_or_else(|| "No tribe".into()), m)
+        })
+        .collect();
+    minions.sort_by(|a, b| (b.0 == "No tribe").cmp(&(a.0 == "No tribe")).then_with(|| a.0.cmp(&b.0)).then_with(|| a.1.name.cmp(&b.1.name)));
+    let mut lines: TierLines = Vec::new();
     let mut last_tribe = None;
-    for m in &minions {
-        let tribe = m.races.first().map(|r| class_name(r)).unwrap_or_else(|| "No tribe".into());
+    for (tribe, m) in minions {
         if last_tribe.as_ref() != Some(&tribe) {
             lines.push((Some(tribe.clone()), None));
             last_tribe = Some(tribe);
         }
         lines.push((None, Some(Row { cost: tier as i32, ..crate::tracker::make_row(f.db, &m.id, 1) })));
     }
-    let bar = BAR_PITCH * placement.scale.clamp(0.3, 3.0);
-    let label_h = 20.0 * k;
-    let full: f32 = lines.iter().map(|(label, _)| if label.is_some() { label_h } else { bar }).sum();
-    let top = rect.bottom() + 6.0 * k;
-    let fit = ((win.y - top - 4.0) / full).clamp(0.4, 1.0);
-    let list = Rect::from_min_size(pos2(r.left().min(win.x - BAR_W * placement.scale - 4.0), top), vec2(BAR_W * placement.scale.clamp(0.3, 3.0), full * fit));
-    let p = ui.painter();
-    p.rect_filled(list.expand(3.0), 4.0, Color32::from_black_alpha(200));
-    let mut y = list.top();
-    let mut hover = None;
-    for (label, row) in &lines {
+    lines
+}
+
+fn lines_height(lines: &TierLines, bar: f32, label_h: f32) -> f32 {
+    lines.iter().map(|(label, _)| if label.is_some() { label_h } else { bar }).sum()
+}
+
+/// Draws a tier's lines down `column`; the card under the cursor, if any.
+#[allow(clippy::too_many_arguments)]
+fn draw_tier_lines(p: &Painter, images: &Images, style: &RowStyle, f: &Frame, column: Rect, lines: &TierLines, bar: f32, label_h: f32, k: f32) -> Option<String> {
+    let mut y = column.top();
+    let mut hovered_card = None;
+    for (label, row) in lines {
         if let Some(label) = label {
-            outlined_text_font(p, pos2(list.center().x, y + label_h * fit / 2.0), Align2::CENTER_CENTER, label, card_font(14.0 * k * fit.max(0.7)), Color32::WHITE);
-            y += label_h * fit;
+            outlined_text_font(p, pos2(column.center().x, y + label_h / 2.0), Align2::CENTER_CENTER, label, card_font(14.0 * k), Color32::WHITE);
+            y += label_h;
         }
         if let Some(row) = row {
-            let rr = Rect::from_min_size(pos2(list.left(), y), vec2(list.width(), bar * fit));
+            let rr = Rect::from_min_size(pos2(column.left(), y), vec2(column.width(), bar));
             let hovered = f.cursor.is_some_and(|c| rr.contains(c));
             card_row(p, images, rr, row, style, hovered);
             if hovered {
-                hover = Some(Hover { card_id: row.card_id.clone(), near: list, left: false });
+                hovered_card = Some(row.card_id.clone());
             }
-            y += bar * fit;
+            y += bar;
         }
     }
-    hover
+    hovered_card
+}
+
+/// What the minion book shows: one tier or all, one type or all, and how far the
+/// middle is scrolled.
+type BookState = (Option<u32>, Option<String>, f32);
+
+/// The game's own pictures of a type's emblem, when they've been saved from the
+/// screen (see `minion_book`): the tribes, the "All" group, Neutral, and all types.
+fn tribe_picture(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "TYPES_ALL" => "bg_tribe_TYPES_ALL.png",
+        "ALL" => "bg_tribe_ALL.png",
+        "NEUTRAL" => "bg_tribe_NEUTRAL.png",
+        "ABERRATION" => "bg_tribe_ABERRATION.png",
+        "BEAST" => "bg_tribe_BEAST.png",
+        "DEMON" => "bg_tribe_DEMON.png",
+        "DRAGON" => "bg_tribe_DRAGON.png",
+        "ELEMENTAL" => "bg_tribe_ELEMENTAL.png",
+        "MECHANICAL" => "bg_tribe_MECHANICAL.png",
+        "MURLOC" => "bg_tribe_MURLOC.png",
+        "NAGA" => "bg_tribe_NAGA.png",
+        "PIRATE" => "bg_tribe_PIRATE.png",
+        "QUILBOAR" => "bg_tribe_QUILBOAR.png",
+        "UNDEAD" => "bg_tribe_UNDEAD.png",
+        _ => return None,
+    })
+}
+
+/// A type's section title, as the game writes it.
+fn type_title(key: &str) -> String {
+    match key {
+        "ALL" => "All".into(),
+        "NEUTRAL" => "Neutral".into(),
+        "ABERRATION" => "Aberrations".into(),
+        "BEAST" => "Beasts".into(),
+        "DEMON" => "Demons".into(),
+        "DRAGON" => "Dragons".into(),
+        "ELEMENTAL" => "Elementals".into(),
+        "MECHANICAL" => "Mechs".into(),
+        "MURLOC" => "Murlocs".into(),
+        "PIRATE" => "Pirates".into(),
+        "NAGA" | "QUILBOAR" | "UNDEAD" => class_name(key),
+        r => class_name(r),
+    }
+}
+
+/// The minion book, exactly where and as the game shows its own: tier shields down
+/// the left (hover one to pick that tier, the crown for all), the minions in the
+/// middle as the game draws them, grouped by type, and the types down the right (hover
+/// one for only that type); the middle scrolls by running the cursor along the groove
+/// on its right. Positions are the game's, measured on a 2560 x 1440 screen and scaled
+/// with the window like the game's own. The frame, the type emblems and the crown
+/// shield are the game's pictures when they've been saved from the screen into the
+/// data folder's "pictures" (bg_book_frame.png and the rest; they stay on this PC),
+/// else drawn. Returns the area that keeps it open, and the minion hovered.
+#[allow(clippy::too_many_arguments)]
+fn minion_book(ui: &Ui, f: &Frame, images: &Images, _panel: Rect, book: Rect, max_tier: u32, state: egui::Id, win: Vec2) -> (Rect, Option<Hover>) {
+    let u = win.y / 1440.0;
+    let g = |x: f32, y: f32| pos2(win.x / 2.0 + (x - 1280.0) * u, y * u);
+    let gr = |x0: f32, y0: f32, x1: f32, y1: f32| Rect::from_min_max(g(x0, y0), g(x1, y1));
+    let over = |r: Rect| f.cursor.is_some_and(|c| r.contains(c));
+    let full = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    let (mut tier, mut tribe, mut scroll): BookState = ui.ctx().data(|m| m.get_temp(state)).unwrap_or((None, None, 0.0));
+    let p = ui.painter();
+    let hdt = |name: &'static str, r: Rect, tint: Color32| images.hdt_embedded(name).map(|t| p.image(t, r, full, tint)).is_some();
+    let mine = |name: &'static str, r: Rect, tint: Color32| images.user_picture(name).map(|t| p.image(t, r, full, tint)).is_some();
+
+    // The pool, and the lobby's types: the tribes, then "All" and Neutral, as the game lists them.
+    let minions: Vec<(u32, &crate::cards::Card)> =
+        (1..=max_tier).flat_map(|t| f.db.battlegrounds_minions(t, f.view.bg_duos, f.view.bg_tribes.as_deref()).into_iter().map(move |c| (t, c))).collect();
+    let lobby = f.view.bg_tribes.as_deref();
+    let groups = |c: &crate::cards::Card| -> Vec<String> {
+        if c.races.iter().any(|r| r == "ALL") {
+            vec!["ALL".into()]
+        } else if c.races.is_empty() {
+            vec!["NEUTRAL".into()]
+        } else {
+            c.races.iter().filter(|r| lobby.is_none_or(|t| t.contains(r))).cloned().collect()
+        }
+    };
+    let mut tribes: Vec<String> = match lobby {
+        Some(t) => t.to_vec(),
+        None => minions.iter().flat_map(|(_, c)| c.races.iter().filter(|r| *r != "ALL").cloned()).collect(),
+    };
+    tribes.sort_by_key(|r| type_title(r));
+    tribes.dedup();
+    let mut kinds = tribes.clone();
+    kinds.extend(["ALL".to_string(), "NEUTRAL".to_string()]);
+
+    // The frame.
+    let frame = gr(290.0, 30.0, 2230.0, 1335.0);
+    if !mine("bg_book_frame.png", frame, Color32::WHITE) {
+        let wood = gr(300.0, 161.0, 2217.0, 1311.0);
+        p.rect_filled(wood.expand(3.0 * u), 16.0 * u, Color32::from_black_alpha(200));
+        gradient_rounded_rect(p, wood, 14.0 * u, |pos| mix_rgb([128, 88, 50], [74, 47, 25], (pos.y - wood.top()) / wood.height()));
+        for side in [gr(362.0, 215.0, 668.0, 1245.0), gr(1857.0, 215.0, 2165.0, 1245.0)] {
+            p.rect_filled(side, 14.0 * u, Color32::from_rgb(36, 23, 14));
+        }
+        let middle = gr(733.0, 239.0, 1741.0, 1246.0);
+        p.rect_filled(middle, 24.0 * u, Color32::from_rgb(66, 40, 92));
+        p.rect_filled(gr(1790.0, 265.0, 1828.0, 1250.0), 8.0 * u, Color32::from_rgb(24, 15, 10));
+        let slate = |r: Rect, text: &str| {
+            p.rect_filled(r, r.height() * 0.4, Color32::from_rgb(54, 50, 94));
+            outlined_text_font(p, r.center(), Align2::CENTER_CENTER, text, card_font(30.0 * u), Color32::from_rgb(240, 230, 210));
+        };
+        slate(gr(395.0, 205.0, 660.0, 255.0), "Tiers");
+        slate(gr(1885.0, 205.0, 2150.0, 255.0), "Types");
+        let title = gr(905.0, 142.0, 1585.0, 220.0);
+        p.rect_filled(title, 10.0 * u, Color32::from_rgb(210, 194, 150));
+        p.text(title.center(), Align2::CENTER_CENTER, "Minions", card_font(40.0 * u), Color32::from_rgb(52, 34, 20));
+    }
+
+    // Tiers: the crown for all, then each tier's shield, two to a row.
+    let shields: Vec<Option<u32>> = std::iter::once(None).chain((1..=max_tier).map(Some)).collect();
+    for (i, t) in shields.iter().enumerate() {
+        let c = g(446.0 + 152.0 * (i % 2) as f32, 365.0 + 155.0 * (i / 2) as f32);
+        let r = Rect::from_center_size(c, vec2(103.0, 111.0) * u);
+        if over(r) && tier != *t {
+            tier = *t;
+            scroll = 0.0;
+        }
+        let drawn = match t {
+            Some(n) => hdt(TIER_PICTURES[*n as usize - 1], r, Color32::WHITE),
+            None => mine("bg_tier_all.png", Rect::from_center_size(c, vec2(106.0, 114.0) * u), Color32::WHITE),
+        };
+        if !drawn {
+            p.rect_filled(r.shrink(10.0 * u), 12.0 * u, Color32::from_rgb(150, 30, 120));
+            let label = t.map_or_else(|| "All".to_string(), |n| n.to_string());
+            outlined_glyphs_centered(p, c, &label, card_font(32.0 * u), Color32::from_rgb(240, 195, 72));
+        }
+        // The one shown glows gold, your tavern tier white.
+        let glow = Rect::from_center_size(c, vec2(113.0, 121.0) * u);
+        if tier == *t {
+            hdt("resources/tier-glow.png", glow, Color32::WHITE);
+        } else if t.is_some_and(|n| i64::from(n) == f.view.bg_tier) && !mine("bg_tier_glow_white.png", glow, Color32::WHITE) {
+            hdt("resources/tier-glow.png", glow, Color32::from_rgba_unmultiplied(255, 255, 255, 110));
+        }
+    }
+
+    // Types: all types, the lobby's tribes, "All", Neutral.
+    let types: Vec<Option<String>> = std::iter::once(None).chain(kinds.iter().cloned().map(Some)).collect();
+    for (i, t) in types.iter().enumerate() {
+        let c = g(1940.0 + 137.0 * (i % 2) as f32, 367.0 + 133.3 * (i / 2) as f32);
+        let r = Rect::from_center_size(c, Vec2::splat(120.0 * u));
+        if over(r.shrink(4.0 * u)) && tribe != *t {
+            tribe = t.clone();
+            scroll = 0.0;
+        }
+        let key = t.as_deref().unwrap_or("TYPES_ALL");
+        if !tribe_picture(key).is_some_and(|pic| mine(pic, r, Color32::WHITE)) {
+            // Not saved from the game yet: a minion of that type in a metal ring.
+            let radius = 54.0 * u;
+            let face = minions.iter().filter(|(_, m)| t.as_ref().is_none_or(|t| groups(m).contains(t))).min_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.name.cmp(&b.1.name)));
+            match face.and_then(|(_, m)| images.portrait(&m.id)) {
+                Some(tex) => {
+                    p.add(egui::epaint::RectShape::filled(Rect::from_center_size(c, Vec2::splat(radius * 2.0)), radius, Color32::WHITE).with_texture(tex, portrait_uv()));
+                }
+                None => {
+                    p.circle_filled(c, radius, Color32::from_rgb(50, 44, 40));
+                }
+            }
+            p.circle_stroke(c, radius, Stroke::new(8.0 * u, Color32::from_rgb(150, 146, 138)));
+            p.circle_stroke(c, radius - 5.0 * u, Stroke::new(2.0 * u, Color32::from_black_alpha(160)));
+        }
+        if tribe == *t {
+            p.circle_stroke(c, 59.0 * u, Stroke::new(5.0 * u, Color32::from_rgb(255, 176, 74)));
+            p.circle_stroke(c, 64.0 * u, Stroke::new(5.0 * u, Color32::from_rgba_unmultiplied(255, 190, 110, 90)));
+        }
+    }
+
+    // The middle: the chosen minions by type (one type picked brings the "All" type's
+    // minions along), lowest tier first, four to a row.
+    let sections: Vec<(String, Vec<(u32, &crate::cards::Card)>)> = kinds
+        .iter()
+        .filter(|k| tribe.as_ref().is_none_or(|t| t == *k))
+        .map(|k| {
+            let picked = |m: &crate::cards::Card| {
+                let gs = groups(m);
+                gs.contains(k) || (tribe.is_some() && *k != "NEUTRAL" && *k != "ALL" && gs == ["ALL"])
+            };
+            let mut ms: Vec<(u32, &crate::cards::Card)> = minions.iter().filter(|(t, m)| tier.is_none_or(|x| x == *t) && picked(m)).copied().collect();
+            ms.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.name.cmp(&b.1.name)));
+            (k.clone(), ms)
+        })
+        .filter(|(_, ms)| !ms.is_empty())
+        .collect();
+    let area = gr(733.0, 239.0, 1741.0, 1246.0);
+    // In the game's units: a section is its header (150) and its rows (350 each).
+    let content: f32 = sections.iter().map(|(_, ms)| 150.0 + ms.len().div_ceil(4) as f32 * 350.0).sum::<f32>() + 40.0;
+    let max_scroll = (content - (1246.0 - 239.0)).max(0.0);
+    // The groove: the cursor's height along it is how far down the middle is.
+    let groove = gr(1782.0, 265.0, 1836.0, 1250.0);
+    if max_scroll > 0.0 {
+        if over(groove.expand2(vec2(16.0 * u, 0.0))) {
+            let at = f.cursor.map_or(0.0, |c| (c.y - g(0.0, 325.0).y) / (g(0.0, 1190.0).y - g(0.0, 325.0).y));
+            scroll = at.clamp(0.0, 1.0) * max_scroll;
+        }
+        scroll = scroll.clamp(0.0, max_scroll);
+        let thumb = g(1810.0, 325.0 + (1190.0 - 325.0) * scroll / max_scroll);
+        let (w, h) = (14.0 * u, 40.0 * u);
+        let diamond = vec![thumb + vec2(0.0, -h), thumb + vec2(w, 0.0), thumb + vec2(0.0, h), thumb + vec2(-w, 0.0)];
+        p.add(egui::Shape::convex_polygon(diamond.clone(), Color32::from_rgb(214, 170, 64), Stroke::new(1.5 * u, Color32::from_rgb(96, 64, 22))));
+        let shine = vec![thumb + vec2(0.0, -h * 0.85), thumb + vec2(w * 0.45, 0.0), thumb + vec2(0.0, h * 0.85)];
+        p.add(egui::Shape::convex_polygon(shine, Color32::from_rgb(246, 218, 130), Stroke::NONE));
+    } else {
+        scroll = 0.0;
+    }
+    let clipped = p.with_clip_rect(area);
+    let mut top = 300.0 - scroll;
+    let mut hovered = None;
+    for (kind, ms) in &sections {
+        // The header: the game's gold outline (or a drawn one) with the type's name.
+        let plate = gr(890.0, top, 1600.0, top + 110.0);
+        if plate.intersects(area) {
+            let drawn = images.user_picture("bg_book_header.png").map(|t| clipped.image(t, plate, full, Color32::WHITE)).is_some();
+            if !drawn {
+                let inner = gr(1000.0, top + 22.0, 1490.0, top + 86.0);
+                clipped.rect_stroke(inner, 22.0 * u, Stroke::new(4.0 * u, Color32::from_rgb(170, 140, 90)), StrokeKind::Inside);
+            }
+            let text = clipped.layout_no_wrap(type_title(kind), card_font(40.0 * u), Color32::from_rgb(205, 150, 222));
+            let at = g(1245.0, top + 52.0) - text.size() / 2.0;
+            clipped.galley(at + vec2(0.0, 2.0 * u), clipped.layout_no_wrap(type_title(kind), card_font(40.0 * u), Color32::from_black_alpha(120)), Color32::WHITE);
+            clipped.galley(at, text, Color32::WHITE);
+        }
+        for (i, (t, m)) in ms.iter().enumerate() {
+            let (col, row) = ((i % 4) as f32, (i / 4) as f32);
+            let r = gr(718.0 + 245.0 * col, top + 126.0 + 350.0 * row, 1018.0 + 245.0 * col, top + 476.0 + 350.0 * row);
+            if !r.intersects(area) {
+                continue;
+            }
+            game_minion(&clipped, images, r, m, *t, u);
+            let oval = Rect::from_min_max(r.min + vec2(57.0, 36.0) * u, r.min + vec2(245.0, 297.0) * u);
+            if over(oval) && over(area) {
+                hovered = Some((m.id.clone(), oval));
+            }
+        }
+        top += 150.0 + ms.len().div_ceil(4) as f32 * 350.0;
+    }
+    ui.ctx().data_mut(|m| m.insert_temp(state, (tier, tribe, scroll)));
+    let keep = gr(300.0, 40.0, 2217.0, 1323.0).union(Rect::from_min_max(book.left_top(), pos2(book.right(), g(0.0, 170.0).y))).expand(6.0);
+    let hover = hovered.map(|(card_id, r)| Hover { card_id, near: r, left: r.center().x > win.x / 2.0 });
+    (keep, hover)
+}
+
+/// A Battlegrounds minion as the game draws it, from HDT's pieces of it (all 300 x 350,
+/// stacked in `r`): the portrait in the oval frame with the attack and health gems,
+/// the taunt shield behind, a mark for its kind of effect, the legendary dragon, the
+/// divine shield and reborn glows, and its tier's shield on top.
+fn game_minion(p: &Painter, images: &Images, r: Rect, card: &crate::cards::Card, tier: u32, u: f32) {
+    let at = |x: f32, y: f32| pos2(r.left() + x / 300.0 * r.width(), r.top() + y / 350.0 * r.height());
+    let full = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    let layer = |name: &'static str| images.hdt_embedded(name).map(|t| p.image(t, r, full, Color32::WHITE)).is_some();
+    let has = |m: &str| card.mechanics.iter().any(|x| x == m);
+    if has("TAUNT") {
+        layer("resources/minion/taunt.png");
+    }
+    // The art fills the frame's oval opening (x 68-235, y 51-274).
+    let (centre, radii) = (at(151.5, 162.5), vec2(84.0 / 300.0 * r.width(), 112.0 / 350.0 * r.height()));
+    match images.portrait(&card.id) {
+        Some(t) => textured_ellipse(p, t, centre, radii, Rect::from_min_max(pos2(0.24, 0.09), pos2(0.79, 0.83))),
+        None => {
+            p.add(egui::Shape::ellipse_filled(centre, radii, ROW_BG));
+        }
+    }
+    if !layer("resources/minion/border.png") {
+        p.add(egui::Shape::ellipse_stroke(centre, radii, Stroke::new(6.0 * u, Color32::from_rgb(120, 118, 112))));
+        p.circle_filled(at(90.0, 242.0), 20.0 / 300.0 * r.width(), Color32::from_rgb(200, 150, 30));
+        p.circle_filled(at(207.5, 251.0), 18.0 / 300.0 * r.width(), Color32::from_rgb(190, 40, 30));
+    }
+    // One mark for the kind of effect, as the game shows under the portrait.
+    let mark = if has("DEATHRATTLE") {
+        Some("resources/minion/deathrattle.png")
+    } else if has("BACON_RALLY") {
+        Some("resources/minion/rally.png")
+    } else if has("VENOMOUS") {
+        Some("resources/minion/venomous.png")
+    } else if has("POISONOUS") {
+        Some("resources/minion/poisonous.png")
+    } else if ["TRIGGER_VISUAL", "END_OF_TURN_TRIGGER", "AVENGE", "START_OF_COMBAT"].iter().any(|m| has(m)) {
+        Some("resources/minion/trigger.png")
+    } else {
+        None
+    };
+    if let Some(mark) = mark {
+        layer(mark);
+    }
+    if card.elite {
+        layer("resources/minion/legendary.png");
+    }
+    if has("DIVINE_SHIELD") {
+        layer("resources/minion/divine-shield.png");
+    }
+    if has("REBORN") {
+        layer("resources/minion/reborn.png");
+    }
+    let font = card_font(0.105 * r.height());
+    outlined_glyphs_centered(p, at(90.0, 242.0), &card.attack.unwrap_or(0).to_string(), font.clone(), Color32::WHITE);
+    outlined_glyphs_centered(p, at(207.5, 251.0), &card.health.unwrap_or(0).to_string(), font, Color32::WHITE);
+    // The tier's shield, sitting on the top of the frame.
+    let badge = Rect::from_center_size(at(150.0, 40.0), vec2(0.24 * r.width(), 0.24 * r.width() * 111.0 / 103.0));
+    if let Some(t) = images.hdt_embedded(TIER_PICTURES[(tier.clamp(1, 7) - 1) as usize]) {
+        p.image(t, badge, full, Color32::WHITE);
+    } else {
+        outlined_glyphs_centered(p, badge.center(), &tier.to_string(), card_font(badge.height() * 0.6), Color32::from_rgb(240, 195, 72));
+    }
+}
+
+/// A picture in an ellipse: `uv` of the texture stretched over the ellipse's box.
+fn textured_ellipse(p: &Painter, texture: egui::TextureId, centre: Pos2, radii: Vec2, uv: Rect) {
+    let mut mesh = egui::epaint::Mesh::with_texture(texture);
+    mesh.vertices.push(egui::epaint::Vertex { pos: centre, uv: uv.center(), color: Color32::WHITE });
+    const STEPS: u32 = 48;
+    for i in 0..=STEPS {
+        let (sin, cos) = (i as f32 / STEPS as f32 * std::f32::consts::TAU).sin_cos();
+        mesh.vertices.push(egui::epaint::Vertex {
+            pos: centre + vec2(cos * radii.x, sin * radii.y),
+            uv: uv.center() + vec2(cos * uv.width() / 2.0, sin * uv.height() / 2.0),
+            color: Color32::WHITE,
+        });
+    }
+    for i in 1..=STEPS {
+        mesh.add_triangle(0, i, i + 1);
+    }
+    p.add(egui::Shape::mesh(mesh));
+}
+
+/// `a` to `b`, `t` of the way (0-1).
+fn mix_rgb(a: [u8; 3], b: [u8; 3], t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let c = |i: usize| (f32::from(a[i]) + (f32::from(b[i]) - f32::from(a[i])) * t).round() as u8;
+    Color32::from_rgb(c(0), c(1), c(2))
+}
+
+/// The book button drawn, for when the game's own hasn't been saved: an open book in a
+/// metal frame, in the style of the game's.
+fn book_button(p: &Painter, r: Rect, k: f32, lit: bool) {
+    // The rim: brushed metal, light along the top, dark along the bottom; warmer when open.
+    let (light, dark) = if lit { ([240, 226, 186], [150, 128, 86]) } else { ([206, 202, 194], [92, 90, 86]) };
+    let round = r.height() * 0.34;
+    p.rect_filled(r.expand(1.0 * k), round + 1.0 * k, Color32::from_black_alpha(170));
+    gradient_rounded_rect(p, r, round, |pos| mix_rgb(light, dark, (pos.y - r.top()) / r.height()));
+    let inner = r.shrink(3.5 * k);
+    let inner_round = (round - 3.5 * k).max(2.0 * k);
+    p.rect_filled(inner, inner_round, Color32::from_rgb(20, 20, 22));
+    p.rect_stroke(inner, inner_round, Stroke::new(1.0 * k, Color32::from_black_alpha(220)), StrokeKind::Outside);
+    // The open book: a dark cover under two pages that rise away from the spine.
+    let c = inner.center() + vec2(0.0, 1.0 * k);
+    let (w, h) = (inner.height() * 0.62, inner.height() * 0.66);
+    let page = |side: f32, drop: f32, grow: f32| {
+        vec![
+            pos2(c.x + side * (w + grow), c.y - h / 2.0 + drop),
+            pos2(c.x + side * 0.8 * k, c.y - h / 2.0 + 3.0 * k + drop),
+            pos2(c.x + side * 0.8 * k, c.y + h / 2.0 + drop),
+            pos2(c.x + side * (w + grow), c.y + h / 2.0 - 3.0 * k + drop),
+        ]
+    };
+    let cover = Color32::from_rgb(78, 78, 80);
+    let paper = if lit { Color32::from_rgb(236, 230, 214) } else { Color32::from_rgb(214, 214, 210) };
+    for side in [-1.0, 1.0] {
+        p.add(egui::Shape::convex_polygon(page(side, 2.2 * k, 1.2 * k), cover, Stroke::NONE));
+        p.add(egui::Shape::convex_polygon(page(side, 0.0, 0.0), paper, Stroke::new(0.8 * k, Color32::from_rgb(70, 70, 72))));
+        // Lines of text, following the page's slope.
+        for i in 1..=3 {
+            let y = c.y - h / 2.0 + 1.5 * k + i as f32 * h * 0.2;
+            let near = pos2(c.x + side * 2.5 * k, y + 2.5 * k);
+            let far = pos2(c.x + side * (w - 2.5 * k), y + 0.3 * k);
+            p.line_segment([near, far], Stroke::new(0.9 * k, Color32::from_black_alpha(90)));
+        }
+    }
+    // The spine's shadow.
+    p.line_segment([pos2(c.x, c.y - h / 2.0 + 3.0 * k), pos2(c.x, c.y + h / 2.0)], Stroke::new(1.2 * k, Color32::from_rgb(90, 90, 92)));
 }
 
 /// Battlegrounds, as HDT does: hovering an opponent's portrait in the leaderboard (8
 /// squares down the left of the board, from 15% of the height, each 69%/8 tall) shows
 /// their board when you last fought them, and how long ago that was.
 fn bg_opponent_board(ui: &Ui, f: &Frame, images: &Images, win: Vec2) -> Option<Hover> {
+    // Fetch the minions' art as soon as a board is remembered, so it's there on the
+    // first hover (each call after the first is a lookup).
+    for m in f.view.bg_players.iter().filter_map(|p| p.board.as_ref()).flat_map(|(b, _)| &b.minions) {
+        images.portrait(&m.card_id);
+    }
     let cursor = f.cursor?;
     let h = win.y;
     let tile = 0.69 * h / 8.0;
@@ -1370,7 +1856,7 @@ fn bg_opponent_board(ui: &Ui, f: &Frame, images: &Images, win: Vec2) -> Option<H
     };
     let minions = player.board.as_ref().map(|(b, _)| b.minions.as_slice()).unwrap_or_default();
     let size = 0.075 * h;
-    let gap = 8.0 * k;
+    let gap = 16.0 * k;
     let title_galley = p.layout_no_wrap(title, card_font(16.0 * k), Color32::WHITE);
     let width = (minions.len() as f32 * (size + gap) - gap).max(title_galley.size().x) + 24.0 * k;
     let height = 12.0 * k + title_galley.size().y + if minions.is_empty() { 8.0 * k } else { 10.0 * k + size + 14.0 * k };
@@ -1417,14 +1903,14 @@ fn bg_minion(p: &Painter, images: &Images, r: Rect, m: &crate::game::BgMinion, k
     if m.reborn {
         p.circle_stroke(c, radius - 4.0 * k, Stroke::new(2.0 * k, Color32::from_rgba_unmultiplied(140, 220, 255, 200)));
     }
-    let badge = 11.0 * k;
+    let badge = 12.0 * k;
     let stat = |at: Pos2, fill: Color32, value: i64| {
         p.circle_filled(at, badge, fill);
         p.circle_stroke(at, badge, Stroke::new(1.5 * k, Color32::BLACK));
         outlined_glyphs_centered(p, at, &value.to_string(), card_font(15.0 * k), Color32::WHITE);
     };
-    stat(pos2(r.left() + badge * 0.6, r.bottom()), Color32::from_rgb(200, 150, 30), m.attack);
-    stat(pos2(r.right() - badge * 0.6, r.bottom()), Color32::from_rgb(190, 40, 30), m.health);
+    stat(pos2(r.left() + badge * 0.9, r.bottom() - badge * 0.3), Color32::from_rgb(200, 150, 30), m.attack);
+    stat(pos2(r.right() - badge * 0.9, r.bottom() - badge * 0.3), Color32::from_rgb(190, 40, 30), m.health);
     let mut marks = Vec::new();
     if m.venomous {
         marks.push(("V", Color32::from_rgb(90, 200, 90)));

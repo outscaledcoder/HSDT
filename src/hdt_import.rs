@@ -124,11 +124,13 @@ fn apply_overlay_settings(xml: &str, set: &mut crate::settings::Settings) {
     if let Some(v) = percent("TimersVerticalPosition") { t.y = v }
     if let Some(v) = flag("HideTimers") { t.show = !v }
     if let Some(v) = flag("ShowBoardEntryOrder") { set.board_entry_order = v }
+    // HDT keeps its Battlegrounds bar at the top right.
+    set.battlegrounds = crate::settings::Placement { anchor: Anchor::Right, x: 0.005, y: 0.01, ..set.battlegrounds };
 }
 
 /// Bumped when `copy_overlay_settings` learns more of HDT's settings, so they're
 /// copied once more.
-pub const OVERLAY_SETTINGS_VERSION: u32 = 2;
+pub const OVERLAY_SETTINGS_VERSION: u32 = 3;
 
 pub fn import(shared: &mut Shared) -> Result<ImportSummary, String> {
     if shared.db.is_empty() {
