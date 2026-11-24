@@ -79,7 +79,12 @@ impl App {
         widgets::load_card_font(&cc.egui_ctx);
         cc.egui_ctx.set_theme(egui::Theme::Dark);
 
-        let settings = Settings::load();
+        let mut settings = Settings::load();
+        // Once: take HDT's overlay settings, so the lists start out as they are in HDT.
+        if !settings.hdt_overlay_copied && crate::hdt_import::copy_overlay_settings(&mut settings) {
+            settings.hdt_overlay_copied = true;
+            let _ = settings.save();
+        }
         let mut shared = Shared::new(settings.clone(), Store::load());
         restore_deck(&mut shared, deck_code);
         let shared = Arc::new(Mutex::new(shared));

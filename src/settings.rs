@@ -156,10 +156,19 @@ pub struct Settings {
     pub battlegrounds: Placement,
     pub battery: Placement,
     pub theme: CardTheme,
-    /// Cost gems coloured by rarity (common, rare, epic, legendary) instead of blue.
-    /// Tint the mana crystal on each bar by the card's rarity (common, rare, epic,
-    /// legendary) instead of mana blue.
+    /// Show each card's cost on a mana crystal instead of HDT's cost box.
+    pub mana_crystal: bool,
+    /// Tint that mana crystal by the card's rarity (common, rare, epic, legendary)
+    /// instead of mana blue.
     pub rarity_mana: bool,
+    /// HDT's card animations: new cards grow into the lists, changed counts flash.
+    pub card_animations: bool,
+    /// The most of the window's height each list may take before its rows shrink
+    /// (HDT: 88% and 72%).
+    pub player_deck_height: f32,
+    pub opponent_deck_height: f32,
+    /// HDT's overlay settings have been copied once (see `hdt_import`).
+    pub hdt_overlay_copied: bool,
     pub remove_drawn_cards: bool,
     pub highlight_in_hand: bool,
     pub highlight_last_drawn: bool,
@@ -214,8 +223,10 @@ impl Default for Settings {
             hide_in_background: true,
             hide_in_menus: false,
             hide_in_spectator: false,
-            player_deck: Placement::at(Anchor::Right, 0.004, 0.035),
-            opponent_deck: Placement::at(Anchor::Left, 0.004, 0.035),
+            // HDT's defaults: yours with its right edge at 99.5% of the width, 2% down;
+            // theirs 0.5% from the left, 12.5% down.
+            player_deck: Placement::at(Anchor::Right, 0.005, 0.02),
+            opponent_deck: Placement::at(Anchor::Left, 0.005, 0.125),
             secrets: Placement::at(Anchor::Left, 0.145, 0.035),
             timers: Placement::at(Anchor::Center, 0.56, 0.535),
             player_counters: Placement::at(Anchor::Center, 0.24, 0.70),
@@ -223,7 +234,12 @@ impl Default for Settings {
             battlegrounds: Placement::at(Anchor::Left, 0.004, 0.035),
             battery: Placement { show: false, ..Placement::at(Anchor::Center, 0.0, 0.003) },
             theme: CardTheme::Framed,
+            mana_crystal: false,
             rarity_mana: false,
+            card_animations: true,
+            player_deck_height: 0.88,
+            opponent_deck_height: 0.72,
+            hdt_overlay_copied: false,
             remove_drawn_cards: false,
             highlight_in_hand: true,
             highlight_last_drawn: true,

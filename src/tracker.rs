@@ -36,6 +36,9 @@ pub struct Row {
     pub last_drawn: bool,
     /// Copies of this card you discarded.
     pub discarded: u32,
+    /// Not in the original deck (shuffled in, generated, given): HDT marks these
+    /// with a gift icon.
+    pub created: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -387,6 +390,7 @@ pub fn player_view_with(game: &Game, db: &CardDb, deck: Option<&ActiveDeck>, opt
     }
     sort(&mut view.rows);
     sort(&mut view.created_rows);
+    view.created_rows.iter_mut().for_each(|r| r.created = true);
     if let Some(pid) = local.filter(|_| opts.deck_positions) {
         // In deck order, not sorted: the top row is the next draw.
         let rows = |known: Option<&Vec<(u32, String)>>| {
@@ -513,7 +517,7 @@ pub fn opponent_view_with(game: &Game, db: &CardDb, linked: Option<&DeckCode>, o
         None => view.rows = from_deck.iter().map(|(id, &n)| make_row(db, id, n)).collect(),
     }
     if opts.opponent_created {
-        view.created_rows = created.iter().map(|(id, &n)| make_row(db, id, n)).collect();
+        view.created_rows = created.iter().map(|(id, &n)| Row { created: true, ..make_row(db, id, n) }).collect();
     }
     if opts.opponent_known_in_deck {
         view.known_in_deck = known.iter().map(|(id, &n)| make_row(db, id, n)).collect();
@@ -696,6 +700,7 @@ fn blank_row() -> Row {
         in_hand: 0,
         last_drawn: false,
         discarded: 0,
+        created: false,
     }
 }
 

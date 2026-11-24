@@ -47,10 +47,19 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
         highlight_drawn: settings.highlight_last_drawn,
         highlight_discarded: settings.highlight_discarded,
         rarity_mana: settings.rarity_mana,
+        mana_crystal: settings.mana_crystal,
+    };
+    let framed = settings.theme == CardTheme::Framed;
+    // HDT keeps created cards in the main list, marked with a gift, sorted in by cost.
+    let merged = |rows: &[Row], created: &[Row]| -> Vec<Row> {
+        let mut all: Vec<Row> = rows.iter().chain(created).cloned().collect();
+        all.sort_by(|a, b| (a.unknown, a.cost, &a.name).cmp(&(b.unknown, b.cost, &b.name)));
+        all
     };
 
     if settings.player_deck.show && (constructed || f.edit) {
         let v = &f.view.player;
+        let player_rows = if framed { merged(&v.rows, &v.created_rows) } else { v.rows.clone() };
         let record = f.record.filter(|(w, l)| settings.deck_record && w + l > 0).map(|(w, l)| format!("{w}–{l}"));
         let with_record = |text: &str| match &record {
             Some(r) if text.is_empty() => r.clone(),
@@ -58,13 +67,13 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
             None => text.to_string(),
         };
         let subtitle = with_record(&v.subtitle);
-        let status = with_record(if v.counts.is_some() { &v.status } else { &v.subtitle });
         let title = if settings.deck_title { v.title.as_str() } else { "" };
+        let created: &[Row] = if framed { &[] } else { &v.created_rows };
         let mut sections = vec![
-            (Some("On top of your deck"), v.top_rows.as_slice()),
-            (None, v.rows.as_slice()),
-            (Some("At the bottom of your deck"), v.bottom_rows.as_slice()),
-            (Some("Created"), v.created_rows.as_slice()),
+            (Some("On top"), v.top_rows.as_slice()),
+            (None, player_rows.as_slice()),
+            (Some("On bottom"), v.bottom_rows.as_slice()),
+            (Some("Created"), created),
         ];
         sections.extend(v.sideboards.iter().map(|(label, rows)| (Some(label.as_str()), rows.as_slice())));
         let panel = Panel {
@@ -72,21 +81,25 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
             label: "Your deck",
             title,
             subtitle: &subtitle,
-            status: &status,
             counts: v.counts,
             sections: &sections,
             warning: v.warning.as_deref(),
             hand: None,
             images_left: true,
+            max_height: settings.player_deck_height,
+            animate: settings.card_animations,
         };
         hover = hover.or(deck_panel(ui, images, f, &style, &mut settings.player_deck, &panel, win));
     }
 
     if settings.opponent_deck.show && (constructed && f.view.active || f.edit) {
+        let o = &f.view.opponent;
+        let opponent_rows = if framed { merged(&o.rows, &o.created_rows) } else { o.rows.clone() };
+        let created: &[Row] = if framed { &[] } else { &o.created_rows };
         let sections = [
-            (None, f.view.opponent.rows.as_slice()),
-            (Some("Created"), f.view.opponent.created_rows.as_slice()),
-            (Some("Known to be in their deck"), f.view.opponent.known_in_deck.as_slice()),
+            (None, opponent_rows.as_slice()),
+            (Some("Created"), created),
+            (Some("Known to be in their deck"), o.known_in_deck.as_slice()),
         ];
         let in_panel = settings.opponent_hand && !settings.opponent_hand_on_cards;
         let hand = (in_panel && !f.view.opponent_hand.is_empty()).then_some(f.view.opponent_hand.as_slice());
@@ -95,14 +108,16 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
         let panel = Panel {
             key: "opponent",
             label: "Opponent",
-            title: &v.title,
+            // HDT shows no title over the opponent's list.
+            title: if framed { "" } else { &v.title },
             subtitle: &v.subtitle,
-            status: if v.counts.is_some() { &v.status } else { &v.subtitle },
             counts: v.counts,
             sections: &sections,
             warning: f.view.opponent.warning.as_deref(),
             hand,
             images_left: false,
+            max_height: settings.opponent_deck_height,
+            animate: settings.card_animations,
         };
         hover = hover.or(deck_panel(ui, images, f, &opp_style, &mut settings.opponent_deck, &panel, win));
     }
@@ -209,14 +224,63 @@ struct Panel<'a> {
     label: &'a str,
     title: &'a str,
     subtitle: &'a str,
-    /// The Framed theme's shorter header line: the counts go in the bar underneath.
-    status: &'a str,
     /// Cards in hand and in the deck.
     counts: Option<(usize, usize)>,
     sections: &'a [(Option<&'a str>, &'a [Row])],
     warning: Option<&'a str>,
     hand: Option<&'a [HandCard]>,
     images_left: bool,
+    /// The most of the window's height the list may take (HDT: 88% for yours, 72%
+    /// for the opponent's); longer lists shrink their rows.
+    max_height: f32,
+    /// HDT's card animations: new rows grow in, changed counts flash.
+    animate: bool,
+}
+
+/// One row's animation state, kept between frames.
+#[derive(Clone, Copy)]
+struct RowAnim {
+    count: u32,
+    /// When it appeared (it grows in over 0.5 s and fades in over 1 s).
+    born: f64,
+    /// When its count last changed (HDT's highlight flashes over 1 s).
+    flash: f64,
+}
+
+/// HDT's list animations for these rows: how far each has grown in (0..1), how
+/// opaque it is, and how bright the highlight over it is. A whole new list (the
+/// start of a game) appears at once, as in HDT.
+fn row_animations(ui: &Ui, key: &str, rows: &[&Row], on: bool) -> Vec<(f32, f32, f32)> {
+    let now = ui.input(|i| i.time);
+    let id = egui::Id::unique(("row-anims", key));
+    let old: std::collections::HashMap<String, RowAnim> = ui.ctx().data_mut(|d| d.get_temp(id)).unwrap_or_default();
+    let row_key = |r: &Row| format!("{}|{}|{}", r.card_id, r.name, r.created);
+    let newcomers = rows.iter().filter(|r| !old.contains_key(&row_key(r))).count();
+    let reset = old.is_empty() || newcomers > 4;
+    let mut next = std::collections::HashMap::new();
+    let mut out = Vec::with_capacity(rows.len());
+    let mut moving = false;
+    for r in rows {
+        let a = match old.get(&row_key(r)) {
+            Some(p) => RowAnim { count: r.count, born: p.born, flash: if p.count != r.count { now } else { p.flash } },
+            None => RowAnim { count: r.count, born: if reset { f64::MIN } else { now }, flash: f64::MIN },
+        };
+        next.insert(row_key(r), a);
+        if !on {
+            out.push((1.0, 1.0, 0.0));
+            continue;
+        }
+        let age = (now - a.born) as f32;
+        let since = (now - a.flash) as f32;
+        let flash = if since < 0.5 { since / 0.5 } else if since < 1.0 { (1.0 - since) / 0.5 } else { 0.0 };
+        moving |= age < 1.0 || since < 1.0;
+        out.push(((age / 0.5).clamp(0.0, 1.0), age.clamp(0.0, 1.0), flash));
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(id, next));
+    if moving {
+        ui.ctx().request_repaint();
+    }
+    out
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -237,18 +301,17 @@ fn deck_panel(
     let scale = placement.scale.clamp(0.3, 3.0);
     let s = scale * BAR_PITCH / (ROW_H + gap_unit);
     let pad = 7.0 * s;
-    // Framed: a solid gray table. The bars sit inside a thin frame with a line
-    // between each; a title bar on top (only when there's a title), counts below.
-    let edge = if framed { 3.0 * s } else { pad };
+    // Framed: HDT's stack. The bars on their own (no table around them), the deck's
+    // name above them when it's shown, and HDT's counter box (218 x 40) 2 below.
+    let edge = if framed { 0.0 } else { pad };
     let w = BAR_W * scale + 2.0 * edge;
     let header = match (framed, panel.title.is_empty()) {
         (true, true) => 0.0,
-        // The bar plus the line under it.
-        (true, false) => 27.0 * s,
+        (true, false) => 24.0 * scale,
         (false, true) => 22.0 * s,
         (false, false) => 40.0 * s,
     };
-    let footer = if framed && panel.counts.is_some() { 30.0 * s } else { 0.0 };
+    let footer = if framed && panel.counts.is_some() { 44.0 * scale } else { 0.0 };
     let label_h = 17.0 * s;
     let chip_w = 25.0 * s;
     let chip_h = 30.0 * s;
@@ -265,38 +328,33 @@ fn deck_panel(
     let warn_h = warning.as_ref().map_or(0.0, |g| g.size().y + 4.0 * s);
 
     // Space above the first bar and below the last.
-    let pad_v = if framed { 3.0 * s } else { pad };
+    let pad_v = if framed { 0.0 } else { pad };
+    let all_rows: Vec<&Row> = sections.iter().flat_map(|(_, rows)| rows.iter()).collect();
+    let anims = row_animations(ui, panel.key, &all_rows, panel.animate && !f.edit);
+    let grown: f32 = anims.iter().map(|a| a.0).sum();
 
-    // Shrink the rows to fit the screen if the list is long.
+    // Shrink the rows to fit if the list is long: within the window, and within the
+    // share of its height the list may take.
     let fixed = 2.0 * pad_v + header + hand_h + n_labels as f32 * label_h + warn_h + footer;
     let row_full = (ROW_H + gap_unit) * s;
-    let avail = win.y - placement.y * win.y - 4.0;
-    let fit = if n_rows == 0 { 1.0 } else { ((avail - fixed) / (n_rows as f32 * row_full)).clamp(0.55, 1.0) };
+    let avail = (win.y - placement.y * win.y - 4.0).min(win.y * panel.max_height);
+    let fit = if n_rows == 0 { 1.0 } else { ((avail - fixed) / (grown.max(1.0) * row_full)).clamp(0.55, 1.0) };
     let row_h = ROW_H * s * fit;
     let gap = gap_unit * s * fit;
-    let size = vec2(w, fixed + n_rows as f32 * (row_h + gap));
+    let size = vec2(w, fixed + grown * (row_h + gap));
 
     let rect = place(ui, panel.key, panel.label, placement, win, size, f.edit);
     let p = painter(ui, placement.opacity);
     let mut y;
     if framed {
-        // Opaque: nothing of the game shows through between or around the bars.
-        p.rect_filled(rect, 0.0, TABLE_BG);
-        p.rect_stroke(rect, 0.0, Stroke::new(1.0, Color32::from_black_alpha(200)), StrokeKind::Inside);
-        y = rect.top() + pad_v;
+        // HDT's deck title: centred, in its font, straight on the game.
+        y = rect.top();
         if header > 0.0 {
-            let bar = Rect::from_min_size(pos2(rect.left() + edge, y), vec2(w - 2.0 * edge, header - gap_unit * s));
-            p.rect_filled(bar, 0.0, BAR_BG);
-            // The status goes on the right; the title gets what's left.
-            let status = p.layout_no_wrap(panel.status.to_string(), FontId::proportional(11.5 * s), MUTED);
-            let status_w = status.size().x;
-            p.galley(pos2(bar.right() - pad - status_w, bar.center().y - status.size().y / 2.0), status, MUTED);
-            // Shrink a long title to fit next to the status rather than cutting it off.
-            let room = bar.width() - 2.0 * pad - status_w - 6.0 * s;
-            let full = p.layout_no_wrap(panel.title.to_string(), card_font(14.5 * s), Color32::WHITE).size().x;
-            let size = if full > room && full > 0.0 { (14.5 * s * room / full).max(10.5 * s) } else { 14.5 * s };
-            let title_clip = Rect::from_min_max(bar.min, pos2(bar.left() + pad + room, bar.bottom()));
-            outlined_text_font(&p.with_clip_rect(title_clip), pos2(bar.left() + pad, bar.center().y), Align2::LEFT_CENTER, panel.title, card_font(size), Color32::WHITE);
+            let full = p.layout_no_wrap(panel.title.to_string(), card_font(16.0 * scale), Color32::WHITE).size().x;
+            let room = 200.0 * scale;
+            let size = if full > room { (16.0 * scale * room / full).max(11.0 * scale) } else { 16.0 * scale };
+            let at = pos2(rect.center().x, y + header / 2.0);
+            outlined_text_font(&p, at, Align2::CENTER_CENTER, panel.title, card_font(size), Color32::WHITE);
             y += header;
         }
     } else {
@@ -336,27 +394,46 @@ fn deck_panel(
         }
     }
 
+    let mut anim = anims.iter();
     for (label, rows) in &sections {
         if let Some(label) = label {
             if framed {
-                let strip = Rect::from_min_size(pos2(rect.left() + edge, y), vec2(w - 2.0 * edge, label_h - gap));
-                p.rect_filled(strip, 0.0, BAR_BG);
+                // Like HDT's deck lenses: a label in its font over the cards.
+                outlined_text_font(&p, pos2(rect.center().x, y + label_h * 0.5), Align2::CENTER_CENTER, label, card_font(13.0 * scale), Color32::WHITE);
+            } else {
+                p.text(pos2(rect.left() + pad, y + label_h * 0.5), Align2::LEFT_CENTER, *label, FontId::proportional(11.0 * s), MUTED);
             }
-            p.text(pos2(rect.left() + pad, y + label_h * 0.5), Align2::LEFT_CENTER, *label, FontId::proportional(11.0 * s), MUTED);
             y += label_h;
         }
         for row in *rows {
-            let r = Rect::from_min_size(pos2(rect.left() + edge, y), vec2(w - 2.0 * edge, row_h));
+            let (grow, opacity, flash) = anim.next().copied().unwrap_or((1.0, 1.0, 0.0));
+            let r = Rect::from_min_size(pos2(rect.left() + edge, y), vec2(w - 2.0 * edge, row_h * grow));
+            y += (row_h + gap) * grow;
+            if grow <= 0.0 {
+                continue;
+            }
             let hovered = f.cursor.is_some_and(|c| r.contains(c));
-            card_row(&p, images, r, row, style, hovered);
+            let mut rp = p.clone();
+            rp.multiply_opacity(opacity);
+            card_row(&rp, images, r, row, style, hovered);
+            if flash > 0.0 {
+                match images.hdt("Bars/dark/highlight.png") {
+                    Some(t) => {
+                        rp.image(t, r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE.gamma_multiply(flash));
+                    }
+                    None => {
+                        rp.rect_filled(r, 0.0, Color32::from_white_alpha((90.0 * flash) as u8));
+                    }
+                }
+            }
             if hovered && !row.card_id.is_empty() {
                 hover = Some(Hover { card_id: row.card_id.clone(), near: rect, left: panel.images_left });
             }
-            y += row_h + gap;
         }
     }
     if let Some((hand, deck)) = panel.counts.filter(|_| framed) {
-        counts_bar(&p, Rect::from_min_size(pos2(rect.left() + edge, y + 2.0 * s), vec2(w - 2.0 * edge, footer - 2.0 * s)), hand, deck, s);
+        let frame = Rect::from_min_size(pos2(rect.left(), y + 2.0 * scale), vec2(218.0, 40.0) * scale);
+        counts_bar(&p, images, frame, hand, deck, scale * BAR_PITCH / ROW_H);
         y += footer;
     }
     if let Some(g) = warning {

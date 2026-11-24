@@ -23,6 +23,70 @@ pub fn hdt_data_dir() -> Option<PathBuf> {
     dir.join("PlayerDecks.xml").exists().then_some(dir)
 }
 
+/// Copies HDT's overlay settings (what its deck lists show, where they sit, how big
+/// and how see-through they are) from its config.xml, so the lists look as they do in
+/// HDT. Returns false when HDT's settings weren't found.
+pub fn copy_overlay_settings(set: &mut crate::settings::Settings) -> bool {
+    let Some(path) = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("HearthstoneDeckTracker").join("config.xml")) else {
+        return false;
+    };
+    let Ok(xml) = std::fs::read_to_string(path) else { return false };
+    apply_overlay_settings(&xml, set);
+    true
+}
+
+/// `copy_overlay_settings` on the text of HDT's config.xml.
+fn apply_overlay_settings(xml: &str, set: &mut crate::settings::Settings) {
+    use crate::settings::{Anchor, CardTheme};
+    // config.xml is flat: <Name>value</Name> per setting.
+    let value = |tag: &str| {
+        let start = xml.find(&format!("<{tag}>"))? + tag.len() + 2;
+        let end = start + xml[start..].find(&format!("</{tag}>"))?;
+        Some(xml[start..end].trim().to_string())
+    };
+    let flag = |tag: &str| value(tag).map(|v| v.eq_ignore_ascii_case("true"));
+    let percent = |tag: &str| value(tag).and_then(|v| v.parse::<f32>().ok()).map(|v| v / 100.0);
+
+    set.theme = CardTheme::Framed;
+    set.mana_crystal = false;
+    let flags: [(&str, &mut bool, bool); 6] = [
+        ("HighlightCardsInHand", &mut set.highlight_in_hand, false),
+        ("HighlightDiscarded", &mut set.highlight_discarded, false),
+        ("HighlightLastDrawn", &mut set.highlight_last_drawn, false),
+        ("RemoveCardsFromDeck", &mut set.remove_drawn_cards, false),
+        ("ShowDeckTitle", &mut set.deck_title, false),
+        ("ShowDeckWins", &mut set.deck_record, false),
+    ];
+    for (tag, field, invert) in flags {
+        if let Some(v) = flag(tag) {
+            *field = v != invert;
+        }
+    }
+    if let Some(v) = flag("OverlayCardAnimations") {
+        set.card_animations = v;
+    }
+    if let (Some(age), Some(marks)) = (flag("HideOpponentCardAge"), flag("HideOpponentCardMarks")) {
+        set.opponent_hand = !(age && marks);
+    }
+    // Yours: its right edge at PlayerDeckLeft% of the width. Theirs: its left edge.
+    let p = &mut set.player_deck;
+    p.anchor = Anchor::Right;
+    if let Some(v) = percent("PlayerDeckLeft") { p.x = (1.0 - v).max(0.0) }
+    if let Some(v) = percent("PlayerDeckTop") { p.y = v }
+    if let Some(v) = percent("OverlayPlayerScaling") { p.scale = v }
+    if let Some(v) = percent("PlayerOpacity") { p.opacity = v }
+    if let Some(v) = flag("HidePlayerCards") { p.show = !v }
+    let o = &mut set.opponent_deck;
+    o.anchor = Anchor::Left;
+    if let Some(v) = percent("OpponentDeckLeft") { o.x = v }
+    if let Some(v) = percent("OpponentDeckTop") { o.y = v }
+    if let Some(v) = percent("OverlayOpponentScaling") { o.scale = v }
+    if let Some(v) = percent("OpponentOpacity") { o.opacity = v }
+    if let Some(v) = flag("HideOpponentCards") { o.show = !v }
+    if let Some(v) = percent("PlayerDeckHeight") { set.player_deck_height = v }
+    if let Some(v) = percent("OpponentDeckHeight") { set.opponent_deck_height = v }
+}
+
 pub fn import(shared: &mut Shared) -> Result<ImportSummary, String> {
     if shared.db.is_empty() {
         return Err("Card data hasn't loaded yet. Try again in a moment.".into());
@@ -260,6 +324,23 @@ fn parse(xml: &str) -> Result<Node, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copies_hdt_overlay_settings() {
+        use crate::settings::{Anchor, CardTheme, Settings};
+        let xml = "<Config>\n  <CardBarTheme>dark</CardBarTheme>\n  <HighlightCardsInHand>false</HighlightCardsInHand>\n  <ShowDeckWins>false</ShowDeckWins>\n  <PlayerDeckLeft>99.5</PlayerDeckLeft>\n  <PlayerDeckTop>2</PlayerDeckTop>\n  <PlayerDeckHeight>88</PlayerDeckHeight>\n  <OpponentDeckLeft>0.5</OpponentDeckLeft>\n  <OpponentDeckTop>12.5</OpponentDeckTop>\n  <OverlayOpponentScaling>90</OverlayOpponentScaling>\n  <OpponentOpacity>80</OpponentOpacity>\n</Config>";
+        let mut set = Settings { mana_crystal: true, highlight_in_hand: true, deck_record: true, ..Settings::default() };
+        apply_overlay_settings(xml, &mut set);
+        assert_eq!(set.theme, CardTheme::Framed);
+        assert!(!set.mana_crystal && !set.highlight_in_hand && !set.deck_record);
+        // Yours: right edge at 99.5% of the width; theirs: left edge at 0.5%.
+        assert_eq!(set.player_deck.anchor, Anchor::Right);
+        assert!((set.player_deck.x - 0.005).abs() < 1e-6 && (set.player_deck.y - 0.02).abs() < 1e-6);
+        assert!((set.player_deck_height - 0.88).abs() < 1e-6);
+        assert_eq!(set.opponent_deck.anchor, Anchor::Left);
+        assert!((set.opponent_deck.y - 0.125).abs() < 1e-6);
+        assert!((set.opponent_deck.scale - 0.9).abs() < 1e-6 && (set.opponent_deck.opacity - 0.8).abs() < 1e-6);
+    }
 
     #[test]
     fn reads_hdt_style_xml() {

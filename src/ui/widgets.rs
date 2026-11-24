@@ -16,21 +16,23 @@ static CARD_FONT: AtomicBool = AtomicBool::new(false);
 /// game's own lettering: Bookman Old Style (comes with Office), else Georgia (comes
 /// with Windows). Without either, card names use the normal UI font.
 pub fn load_card_font(ctx: &egui::Context) {
+    // Chunkfive, the slab serif HDT writes its bars in (SIL Open Font License, see
+    // assets/fonts/ChunkFive-OFL.md). Bookman or Georgia cover the characters it
+    // lacks (accented letters in some languages).
+    const CHUNKFIVE: &[u8] = include_bytes!("../../assets/fonts/ChunkFive-Regular.ttf");
+    let add = |name: &str, data: egui::FontData, priority: egui::FontPriority| {
+        ctx.add_font(egui::FontInsert {
+            name: name.into(),
+            data,
+            families: vec![egui::InsertFontFamily { family: FontFamily::Name("cards".into()), priority }],
+        });
+    };
+    add("chunkfive", egui::FontData::from_static(CHUNKFIVE), egui::FontPriority::Highest);
     let dir = std::env::var_os("WINDIR").map_or_else(|| std::path::PathBuf::from(r"C:\Windows"), std::path::PathBuf::from).join("Fonts");
-    for file in ["BOOKOSB.TTF", "georgiab.ttf"] {
-        if let Ok(bytes) = std::fs::read(dir.join(file)) {
-            ctx.add_font(egui::FontInsert {
-                name: "card-names".into(),
-                data: egui::FontData::from_owned(bytes),
-                families: vec![egui::InsertFontFamily {
-                    family: FontFamily::Name("cards".into()),
-                    priority: egui::FontPriority::Highest,
-                }],
-            });
-            CARD_FONT.store(true, Ordering::Relaxed);
-            return;
-        }
+    if let Some(bytes) = ["BOOKOSB.TTF", "georgiab.ttf"].iter().find_map(|f| std::fs::read(dir.join(f)).ok()) {
+        add("card-names-fallback", egui::FontData::from_owned(bytes), egui::FontPriority::Lowest);
     }
+    CARD_FONT.store(true, Ordering::Relaxed);
 }
 
 /// The card-name font at `size`. (Asking egui for a family it doesn't have panics,
@@ -65,6 +67,8 @@ pub struct RowStyle {
     pub highlight_discarded: bool,
     /// Tint the mana crystal by the card's rarity instead of mana blue.
     pub rarity_mana: bool,
+    /// Show the cost on a mana crystal instead of HDT's cost box (Framed bars).
+    pub mana_crystal: bool,
 }
 
 /// Hearthstone's mana crystal in `rect`: a cut gem turned 15° off upright, with a
@@ -158,7 +162,6 @@ fn crystal_color(row: &Row, style: &RowStyle) -> Color32 {
 
 /// The Framed theme's grays: the table around and between the bars, the title,
 /// label and counter bars, and the card bars themselves.
-pub const TABLE_BG: Color32 = Color32::from_rgb(78, 81, 89);
 pub const BAR_BG: Color32 = Color32::from_rgb(46, 48, 55);
 /// HDT's dark bars are this neutral gray.
 pub const FRAME_BG: Color32 = Color32::from_rgb(49, 49, 49);
@@ -236,12 +239,81 @@ fn tile_uv() -> Rect {
     Rect::from_min_max(pos2(0.0, 0.0), pos2(TILE_SHOWN / 256.0, 1.0))
 }
 
-/// The Framed theme's bar, laid out like HDT's dark bars (on their 217 x 34 grid): the
-/// art squeezed into the right 134, under a fade that stays solid up to 112 and is
-/// clear by 184, so the name sits on plain gray; and a count box whose 1-px black edge
-/// covers the end of the art. With a count box, art and fade move 23 to the left.
-/// Bars sit flush, each with its own black edge.
+/// HDT's text colours on a bar: yellow-green for a card in your hand and red for one
+/// you discarded (when those highlights are on), white otherwise.
+fn hdt_text_color(row: &Row, style: &RowStyle) -> Color32 {
+    if style.highlight_hand && row.in_hand > 0 {
+        Color32::from_rgb(173, 255, 47)
+    } else if style.highlight_discarded && row.discarded > 0 {
+        Color32::from_rgb(205, 92, 92)
+    } else {
+        Color32::WHITE
+    }
+}
+
+/// The Framed theme: HDT's dark bars, drawn from HDT's own pictures when it's
+/// installed, in the order and places its dark-theme bar builder uses (on a 217 x 34
+/// grid): the card's art in the right 134, HDT's fade over it, the count box, the
+/// created and legendary icons, the frame, the cost box, the cost and the name in
+/// Chunkfive, and HDT's darkening over a used-up card. With a count box (two or more
+/// copies, or a legendary) the art and fade move 23 to the left. Without HDT, a drawn
+/// copy of the same.
 fn framed_row(p: &Painter, images: &Images, rect: Rect, row: &Row, style: &RowStyle, hovered: bool) {
+    let Some(frame) = images.hdt("Bars/dark/frame.png") else {
+        return drawn_framed_row(p, images, rect, row, style, hovered);
+    };
+    let (kx, ky) = (rect.width() / BAR_W, rect.height() / 34.0);
+    let grid = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(pos2(rect.left() + x * kx, rect.top() + y * ky), vec2(w * kx, h * ky));
+    let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    let p = p.with_clip_rect(rect.intersect(p.clip_rect()));
+    let picture = |path: &'static str, at: Rect| {
+        if let Some(t) = images.hdt(path) {
+            p.image(t, at, whole, Color32::WHITE);
+        }
+    };
+    let legendary = row.rarity == Rarity::Legendary;
+    let count_box = row.count > 1 || legendary;
+    let shift = if count_box { -23.0 } else { 0.0 };
+
+    if let Some(t) = images.tile(&row.card_id).filter(|_| !row.card_id.is_empty()) {
+        p.image(t, grid(83.0 + shift, 0.0, 134.0, 34.0), whole, Color32::WHITE);
+    }
+    picture("Bars/dark/fade.png", grid(34.0 + shift, 0.0, 183.0, 34.0));
+    if count_box {
+        picture("Bars/dark/countbox.png", grid(183.0, 0.0, 34.0, 34.0));
+        if row.count > 1 {
+            let at = grid(198.0, 0.0, 14.0, 34.0).center();
+            outlined_text_font(&p, at, Align2::CENTER_CENTER, &row.count.to_string(), card_font(17.0 * ky), Color32::from_rgb(240, 195, 72));
+        }
+    }
+    if row.created {
+        picture("Bars/dark/icon_created.png", grid(183.0 + shift, 0.0, 34.0, 34.0));
+    }
+    if row.count <= 1 && legendary {
+        picture("Bars/dark/icon_legendary.png", grid(183.0, 0.0, 34.0, 34.0));
+    }
+    p.image(frame, rect, whole, Color32::WHITE);
+    let cost_box = grid(0.0, 0.0, 34.0, 34.0);
+    if style.mana_crystal {
+        mana_crystal(&p, cost_box.shrink(1.0), crystal_color(row, style), crystal_glows(row, style));
+    } else {
+        picture("Bars/dark/gem.png", cost_box);
+    }
+    let color = hdt_text_color(row, style);
+    let cost = if row.unknown { "?".to_string() } else { row.cost.to_string() };
+    outlined_text_font(&p, cost_box.center(), Align2::CENTER_CENTER, &cost, card_font(20.0 * ky), color);
+    let name = grid(38.0, 0.0, BAR_W - 34.0 - 38.0, 34.0);
+    outlined_text_font(&p.with_clip_rect(name.intersect(p.clip_rect())), pos2(name.left(), name.center().y), Align2::LEFT_CENTER, &row.name, card_font(13.0 * ky), color);
+    if row.count == 0 || row.dimmed {
+        picture("Bars/dark/dark.png", rect);
+    }
+    if hovered && style.show_chance {
+        draw_chance(&p, row, grid(183.0 + shift, 0.0, 0.0, 34.0).left() - 3.0, rect, ky * 34.0 / ROW_H);
+    }
+}
+
+/// The Framed bar drawn without HDT's pictures (HDT isn't installed): the same layout.
+fn drawn_framed_row(p: &Painter, images: &Images, rect: Rect, row: &Row, style: &RowStyle, hovered: bool) {
     let s = rect.height() / ROW_H;
     let h = rect.height();
     let grid = |u: f32| rect.left() + u * rect.width() / BAR_W;
@@ -267,10 +339,15 @@ fn framed_row(p: &Painter, images: &Images, rect: Rect, row: &Row, style: &RowSt
     }
 
     let cost_box = Rect::from_min_size(rect.min, vec2(h, h));
-    v_gradient(&p, cost_box, Color32::from_gray(60), Color32::from_gray(38));
-    mana_crystal(&p, cost_box, crystal_color(row, style), crystal_glows(row, style));
+    if style.mana_crystal {
+        v_gradient(&p, cost_box, Color32::from_gray(60), Color32::from_gray(38));
+        mana_crystal(&p, cost_box, crystal_color(row, style), crystal_glows(row, style));
+    } else {
+        // HDT's dark cost box: flat slate blue.
+        p.rect_filled(cost_box, 0.0, Color32::from_rgb(44, 72, 106));
+    }
     p.line_segment([cost_box.right_top(), cost_box.right_bottom()], Stroke::new(1.0, Color32::from_black_alpha(220)));
-    let text_color = if row.dimmed { Color32::from_gray(128) } else { Color32::WHITE };
+    let text_color = if row.dimmed { Color32::from_gray(128) } else { hdt_text_color(row, style) };
     let cost = if row.unknown { "?".to_string() } else { row.cost.to_string() };
     outlined_text_font(&p, cost_box.center(), Align2::CENTER_CENTER, &cost, card_font(h * 0.52), text_color);
 
@@ -300,7 +377,6 @@ fn framed_row(p: &Painter, images: &Images, rect: Rect, row: &Row, style: &RowSt
         draw_chance(&p, row, body_right - 3.0 * s, rect, s);
     }
     p.rect_stroke(rect, 0.0, Stroke::new(1.0, Color32::from_black_alpha(255)), StrokeKind::Inside);
-    highlights(&p, rect, row, style, s, 0.0);
 }
 
 /// The chance of drawing this card next, in a pill ending at `right`.
@@ -328,7 +404,17 @@ fn highlights(p: &Painter, rect: Rect, row: &Row, style: &RowStyle, s: f32, roun
 }
 
 /// The bar under a Framed list: cards in hand and cards left in the deck.
-pub fn counts_bar(p: &Painter, rect: Rect, hand: usize, deck: usize, s: f32) {
+pub fn counts_bar(p: &Painter, images: &Images, rect: Rect, hand: usize, deck: usize, s: f32) {
+    // HDT's counter box (218 x 40) from its install, with the counts in its two boxes.
+    if let Some(frame) = images.hdt("Overlay/default/card-counter-frame.png") {
+        p.image(frame, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        let (kx, ky) = (rect.width() / 218.0, rect.height() / 40.0);
+        for (n, left) in [(hand, 57.0), (deck, 152.0)] {
+            let at = pos2(rect.left() + (left + 28.0) * kx, rect.top() + (8.0 + 12.5) * ky);
+            outlined_text_font(p, at, Align2::CENTER_CENTER, &n.to_string(), card_font(16.0 * ky), Color32::WHITE);
+        }
+        return;
+    }
     p.rect_filled(rect, 0.0, BAR_BG);
     let half = rect.width() / 2.0;
     for (i, n) in [hand, deck].into_iter().enumerate() {

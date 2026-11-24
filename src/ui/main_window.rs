@@ -548,6 +548,7 @@ fn deck_details(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env, id: 
                     in_hand: 0,
                     last_drawn: false,
                     discarded: 0,
+                    created: false,
                 })
             })
             .collect();
@@ -562,6 +563,7 @@ fn deck_details(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env, id: 
                 highlight_drawn: false,
                 highlight_discarded: false,
                 rarity_mana: s.settings.rarity_mana,
+                mana_crystal: s.settings.mana_crystal,
             };
             let draw_rows = |ui: &mut Ui, rows: &[Row]| {
                 for row in rows {
@@ -1011,18 +1013,28 @@ fn settings(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
             ui.label("Card bars");
             egui::ComboBox::from_id_salt("theme")
                 .selected_text(match set.theme {
-                    CardTheme::Framed => "Framed",
+                    CardTheme::Framed => "Framed (HDT)",
                     CardTheme::Dark => "Dark",
                     CardTheme::Classic => "Classic",
                     CardTheme::Minimal => "Minimal",
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut set.theme, CardTheme::Framed, "Framed");
+                    ui.selectable_value(&mut set.theme, CardTheme::Framed, "Framed (HDT)");
                     ui.selectable_value(&mut set.theme, CardTheme::Dark, "Dark");
                     ui.selectable_value(&mut set.theme, CardTheme::Classic, "Classic");
                     ui.selectable_value(&mut set.theme, CardTheme::Minimal, "Minimal");
                 });
-            ui.checkbox(&mut set.rarity_mana, "Colour the mana crystal by rarity");
+            ui.checkbox(&mut set.card_animations, "Card animations");
+        });
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut set.mana_crystal, "Mana crystal instead of HDT's cost box");
+            ui.add_enabled_ui(set.mana_crystal, |ui| ui.checkbox(&mut set.rarity_mana, "coloured by rarity"));
+        });
+        ui.horizontal(|ui| {
+            if ui.button("Copy HDT's overlay settings").on_hover_text("Where HDT's deck lists sit, their size, and what they show").clicked() {
+                crate::hdt_import::copy_overlay_settings(set);
+            }
+            ui.label(RichText::new("Framed bars use your HDT's own pictures when it's installed.").color(widgets::MUTED));
         });
         ui.columns(2, |cols| {
             let ui = &mut cols[0];

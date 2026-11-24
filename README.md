@@ -38,10 +38,16 @@ long list shrinks to fit). Every part can be dragged elsewhere, resized, faded o
 - **Battlegrounds:** your tavern tier and turn, and the minions of each tier by tribe.
 - A message with the result when a game ends, and optionally your battery level.
 
-The card bars show each card's art, its cost on a **mana crystal** (which can be tinted
-by rarity in Settings), and a gold count or ★. There are
-four bar styles: Framed (the default: a solid gray table), Dark, Classic and Minimal.
-The deck's name can be shown above your list (Settings → *Deck name*).
+The default bar style, **Framed (HDT)**, is HDT's dark theme: if HDT is installed, the
+bars and the hand/deck counter box are drawn from **HDT's own pictures** in its install
+folder (read while running, never copied into this project), laid out as HDT lays them
+out, in HDT's font (Chunkfive, bundled under the SIL Open Font License, see
+`assets/fonts`). Created cards sit in the list with HDT's gift icon, new cards grow in
+and changed counts flash, as in HDT. Without HDT, the tracker draws a copy of the same.
+On first start it copies HDT's overlay settings (where the lists sit, their size, what
+they show); Settings → *Copy HDT's overlay settings* does it again. A **mana crystal**
+(optionally tinted by rarity) can replace HDT's cost box. The other bar styles are Dark,
+Classic and Minimal. The deck's name can be shown above your list (Settings → *Deck name*).
 
 ### The tracker window
 

@@ -26,6 +26,32 @@ struct Job {
 pub struct Images {
     slots: Mutex<HashMap<String, Slot>>,
     queue: Sender<Job>,
+    ctx: egui::Context,
+    /// HDT's theme pictures, by path under its Images\Themes folder.
+    hdt: Mutex<HashMap<&'static str, Option<TextureHandle>>>,
+}
+
+/// HDT's theme folder in the user's own HDT install, if there is one. The Framed
+/// bars and the counter box are drawn from its pictures, so they look exactly like
+/// HDT's; none of them are copied into this project.
+fn hdt_themes_dir() -> Option<&'static PathBuf> {
+    static DIR: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let root = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("HearthstoneDeckTracker");
+        let themes = |app: PathBuf| Some(app.join("Images").join("Themes")).filter(|d| d.join("Bars").is_dir());
+        // Squirrel installs: "current", or else the newest "app-x.y.z".
+        themes(root.join("current")).or_else(|| {
+            let mut apps: Vec<PathBuf> = std::fs::read_dir(&root)
+                .ok()?
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("app-")))
+                .collect();
+            apps.sort();
+            apps.into_iter().rev().find_map(themes)
+        })
+    })
+    .as_ref()
 }
 
 impl Images {
@@ -34,6 +60,8 @@ impl Images {
         let this = Arc::new(Images {
             slots: Mutex::new(HashMap::new()),
             queue,
+            ctx: ctx.clone(),
+            hdt: Mutex::new(HashMap::new()),
         });
         let rx = Arc::new(Mutex::new(rx));
         for _ in 0..WORKERS {
@@ -77,6 +105,23 @@ impl Images {
             || cards::render_url(card_id, locale),
             || data_dir().join("renders").join(locale).join(format!("{card_id}.png")),
         )
+    }
+
+    /// One of HDT's theme pictures (`path` under Images\Themes, e.g. "Bars/dark/frame.png"),
+    /// if HDT is installed. Read once, the first time it's asked for.
+    pub fn hdt(&self, path: &'static str) -> Option<TextureId> {
+        let mut cache = self.hdt.lock().unwrap();
+        cache
+            .entry(path)
+            .or_insert_with(|| {
+                let bytes = std::fs::read(hdt_themes_dir()?.join(path)).ok()?;
+                let img = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png).ok()?.to_rgba8();
+                let size = [img.width() as usize, img.height() as usize];
+                let image = ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+                Some(self.ctx.load_texture(format!("hdt/{path}"), image, TextureOptions::LINEAR))
+            })
+            .as_ref()
+            .map(TextureHandle::id)
     }
 
     fn get(&self, key: String, url: impl FnOnce() -> String, file: impl FnOnce() -> PathBuf) -> Option<(TextureId, Vec2)> {
