@@ -41,6 +41,9 @@ pub struct Entity {
     pub returned: bool,
     /// The card whose effect drew it from the deck (not the turn's draw).
     pub drawn_by: Option<u32>,
+    /// When it last came into play, counting every card that does (HDT's board entry
+    /// order).
+    pub board_order: Option<u64>,
     /// Hearthstone's turn counter when it was played.
     pub played_turn: Option<u32>,
     /// Went from the hand to the graveyard without being played.
@@ -121,6 +124,29 @@ pub enum Event {
     Attack { turn: u32, attacker: u32, defender: u32 },
 }
 
+/// An opponent's board in Battlegrounds as it was when your last combat with them
+/// began (before the first attack).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BgBoard {
+    /// Hearthstone's turn counter then (combats are the even turns).
+    pub turn: u32,
+    pub minions: Vec<BgMinion>,
+}
+
+/// One minion on a remembered Battlegrounds board.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BgMinion {
+    pub card_id: String,
+    pub attack: i64,
+    pub health: i64,
+    pub golden: bool,
+    pub taunt: bool,
+    pub divine_shield: bool,
+    pub reborn: bool,
+    pub venomous: bool,
+    pub windfury: bool,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Game {
     /// Bumped on every CREATE_GAME.
@@ -191,6 +217,24 @@ pub struct Game {
     /// The top-level action being played out, judged against the enemy's secrets
     /// when it ends.
     action: Option<Action>,
+    /// Where cards are on screen (zone, place) while the screen hasn't caught up with
+    /// the game. Hearthstone plays the game's changes out in animations, up to 12 s
+    /// behind the GameState lines (measured), and prints them again as PowerTaskList
+    /// lines as they're shown (`apply_shown`). A card the game moves after the first
+    /// turn has begun is kept here where the screen still shows it, until the screen
+    /// moves it too.
+    shown: HashMap<u32, (String, i64)>,
+    shown_current: Option<u32>,
+    /// Log time of the last on-screen line.
+    shown_time: f64,
+    /// The next card to come into play gets this number.
+    next_board_order: u64,
+    /// The player without an account (an AI, or Battlegrounds' stand-in for opponents).
+    no_account_player: Option<u32>,
+    /// Battlegrounds: each opponent's board when you last fought them, by their hero.
+    pub bg_boards: HashMap<String, BgBoard>,
+    /// The turn the last board was remembered in (one per combat).
+    bg_board_turn: u32,
 }
 
 impl Game {
@@ -239,10 +283,13 @@ impl Game {
                 // Its tag lines are the game's state at creation (see TURN in set_tag).
                 self.current_is_birth = true;
             }
-            E::Player { id, player_id } => {
+            E::Player { id, player_id, no_account } => {
                 self.entity_mut(id);
                 if !self.players.iter().any(|p| p.player_id == player_id) {
                     self.players.push(Player { entity_id: id, player_id, name: None });
+                }
+                if no_account {
+                    self.no_account_player = Some(player_id);
                 }
                 self.current = Some(id);
             }
@@ -302,6 +349,11 @@ impl Game {
             }
             E::BlockStart { block_type, entity, target } => {
                 self.setup_done = true;
+                // Battlegrounds: the opponent's board as combat begins (the first attack).
+                if block_type == "ATTACK" && self.is_battlegrounds() && self.bg_board_turn != self.turn {
+                    self.bg_board_turn = self.turn;
+                    self.remember_bg_board();
+                }
                 if self.block_depth == 0 {
                     self.begin_action(&block_type, entity.as_ref(), target.as_ref());
                 }
@@ -320,7 +372,16 @@ impl Game {
                 }
             }
             E::PlayerName { player_id, name } => self.bind_name(player_id, name),
-            E::GameType(t) => self.game_type = Some(t),
+            E::GameType(t) => {
+                self.game_type = Some(t);
+                // Battlegrounds never shows your hand the way the tracker usually finds
+                // you; you're the player who isn't the account-less stand-in.
+                if self.is_battlegrounds() && self.local_player.is_none() {
+                    if let Some(bot) = self.no_account_player {
+                        self.local_player = self.players.iter().map(|p| p.player_id).find(|&id| id != bot);
+                    }
+                }
+            }
             E::FormatType(t) => self.format_type = Some(t),
             E::MulliganFor { name } => self.pending_choice_name = Some(name),
             E::ChoiceEntity { player_id } => {
@@ -426,6 +487,98 @@ impl Game {
         self.entities.entry(id).or_default()
     }
 
+    /// A line of the game as it's shown on screen (PowerTaskList): cards move there.
+    pub fn apply_shown(&mut self, event: PowerEvent) {
+        use PowerEvent as E;
+        self.shown_time = self.time;
+        match event {
+            E::FullEntity { id, .. } => self.shown_current = Some(id),
+            E::ShowEntity { entity, .. } | E::ChangeEntity { entity, .. } | E::UpdateEntity { entity, .. } => {
+                self.shown_current = self.peek(&entity);
+            }
+            E::Tag { tag, value } => {
+                if let Some(id) = self.shown_current {
+                    self.set_shown(id, &tag, &value);
+                }
+            }
+            E::TagChange { entity, tag, value } | E::HideEntity { entity, tag, value } => {
+                self.shown_current = None;
+                if let Some(id) = self.peek(&entity) {
+                    self.set_shown(id, &tag, &value);
+                }
+            }
+            _ => self.shown_current = None,
+        }
+    }
+
+    fn set_shown(&mut self, id: u32, tag: &str, value: &str) {
+        if !matches!(tag, "ZONE" | "ZONE_POSITION") {
+            return;
+        }
+        let game = self.entities.get(&id).map(|e| (e.tag("ZONE").unwrap_or_default().to_string(), e.int_tag("ZONE_POSITION")));
+        let Some(spot) = self.shown.get_mut(&id) else { return };
+        if tag == "ZONE" {
+            spot.0 = value.to_string();
+        } else {
+            spot.1 = value.parse().unwrap_or(0);
+        }
+        // Caught up: the game's own record holds again.
+        if game.as_ref() == Some(spot) {
+            self.shown.remove(&id);
+        }
+    }
+
+    /// The player's cards in hand as shown on screen, left to right. Falls back to
+    /// the game's own record when no on-screen lines have come for a while.
+    pub fn shown_hand(&self, player_id: u32) -> Vec<(u32, &Entity)> {
+        if self.time - self.shown_time > 20.0 {
+            return self.hand(player_id);
+        }
+        self.shown_zone(player_id, "HAND", |e| e.card_type() != "ENCHANTMENT")
+    }
+
+    /// The player's minions on the board as shown on screen, left to right.
+    pub fn shown_board(&self, player_id: u32) -> Vec<(u32, &Entity)> {
+        let minion = |e: &Entity| e.card_type() == "MINION";
+        if self.time - self.shown_time > 20.0 {
+            let mut board: Vec<_> = self.entities.iter().filter(|(_, e)| e.controller() == Some(player_id) && e.zone() == "PLAY" && minion(e)).map(|(&id, e)| (id, e)).collect();
+            board.sort_by_key(|(id, e)| (e.int_tag("ZONE_POSITION"), *id));
+            return board;
+        }
+        self.shown_zone(player_id, "PLAY", minion)
+    }
+
+    /// The player's weapon as shown on screen.
+    pub fn shown_weapon(&self, player_id: u32) -> Option<(u32, &Entity)> {
+        self.shown_zone(player_id, "PLAY", |e| e.card_type() == "WEAPON").into_iter().next()
+    }
+
+    /// The player's cards in `zone` on screen (where the screen still shows them, for
+    /// those it hasn't caught up on), in order.
+    fn shown_zone(&self, player_id: u32, zone: &str, keep: impl Fn(&Entity) -> bool) -> Vec<(u32, &Entity)> {
+        let spot = |id: u32, e: &Entity| {
+            self.shown.get(&id).map_or_else(|| (e.tag("ZONE").unwrap_or_default().to_string(), e.int_tag("ZONE_POSITION")), Clone::clone)
+        };
+        let mut cards: Vec<_> = self
+            .entities
+            .iter()
+            .filter(|(_, e)| e.controller() == Some(player_id) && keep(e))
+            .map(|(&id, e)| (spot(id, e), id, e))
+            .filter(|((z, _), _, _)| z == zone)
+            .collect();
+        cards.sort_by_key(|((_, pos), id, _)| (*pos, *id));
+        cards.into_iter().map(|(_, id, e)| (id, e)).collect()
+    }
+
+    /// Like `resolve`, without learning anything from the reference.
+    fn peek(&self, r: &EntityRef) -> Option<u32> {
+        match r {
+            EntityRef::Id(id) => Some(*id),
+            EntityRef::Game => (self.game_entity_id != 0).then_some(self.game_entity_id),
+            EntityRef::Name(name) => self.players.iter().find(|p| p.name.as_deref() == Some(name)).map(|p| p.entity_id),
+        }
+    }
+
     fn resolve(&mut self, r: &EntityRef) -> Option<u32> {
         match r {
             EntityRef::Id(id) => Some(*id),
@@ -468,6 +621,20 @@ impl Game {
         // Cards dealt before the first turn count as turn 0, the starting hand.
         let turn = if self.play_started { self.turn } else { 0 };
         let in_mulligan = !self.play_started && self.setup_done;
+        // Once play has begun, the screen lags the game: keep where it still shows a
+        // card the game is moving (nowhere, for a card just made), until it catches up.
+        // (Not for the cards a reconnect rebuilds: they're shown as they are.)
+        let is_card = id != self.game_entity_id && !self.players.iter().any(|p| p.entity_id == id);
+        // Every card coming into play takes the next number (HDT's board entry order).
+        if is_card && tag == "ZONE" && value == "PLAY" && self.entities.get(&id).and_then(|e| e.tag("ZONE")) != Some("PLAY") {
+            self.next_board_order += 1;
+            let order = self.next_board_order;
+            self.entity_mut(id).board_order = Some(order);
+        }
+        if is_card && matches!(tag, "ZONE" | "ZONE_POSITION") && self.play_started && !self.shown.contains_key(&id) && !(at_birth && self.reconnected) {
+            let before = self.entities.get(&id).and_then(|e| Some((e.tag("ZONE")?.to_string(), e.int_tag("ZONE_POSITION"))));
+            self.shown.insert(id, before.unwrap_or_default());
+        }
         // A card's effect running (not the game's or a player's, like the turn's draw).
         let effect_source = self
             .block_sources
@@ -763,6 +930,57 @@ impl Game {
         self.turn.div_ceil(2)
     }
 
+    /// Remembers the board of the opponent you're fighting: their hero and minions
+    /// in play (in combat they belong to a stand-in player, not the opponent's own).
+    fn remember_bg_board(&mut self) {
+        let Some(me) = self.local_player else { return };
+        let Some((theirs, hero)) = self
+            .entities
+            .values()
+            .find(|e| e.zone() == "PLAY" && e.card_type() == "HERO" && e.controller().is_some_and(|c| c != me))
+            .and_then(|e| Some((e.controller()?, e.card_id.clone()?)))
+        else {
+            return;
+        };
+        let mut minions: Vec<&Entity> = self.entities.values().filter(|e| e.zone() == "PLAY" && e.card_type() == "MINION" && e.controller() == Some(theirs)).collect();
+        minions.sort_by_key(|e| e.int_tag("ZONE_POSITION"));
+        let flag = |e: &Entity, tag: &str| e.int_tag(tag) > 0;
+        let minions = minions
+            .into_iter()
+            .map(|e| BgMinion {
+                card_id: e.card_id.clone().unwrap_or_default(),
+                attack: e.int_tag("ATK"),
+                health: e.int_tag("HEALTH") - e.int_tag("DAMAGE"),
+                golden: flag(e, "PREMIUM"),
+                taunt: flag(e, "TAUNT"),
+                divine_shield: flag(e, "DIVINE_SHIELD"),
+                reborn: flag(e, "REBORN"),
+                venomous: flag(e, "VENOMOUS") || flag(e, "POISONOUS"),
+                windfury: flag(e, "WINDFURY"),
+            })
+            .collect();
+        self.bg_boards.insert(hero, BgBoard { turn: self.turn, minions });
+    }
+
+    /// Battlegrounds' leaderboard: (place, hero card, the hero's entity), one per
+    /// player, from the heroes that carry a place.
+    pub fn bg_leaderboard(&self) -> Vec<(i64, String, &Entity)> {
+        let mut by_hero: HashMap<&str, (u32, &Entity)> = HashMap::new();
+        for (&id, e) in &self.entities {
+            if e.card_type() != "HERO" || e.int_tag("PLAYER_LEADERBOARD_PLACE") <= 0 {
+                continue;
+            }
+            let Some(card) = e.card_id.as_deref() else { continue };
+            // The latest copy of each hero has the current place.
+            if by_hero.get(card).is_none_or(|(seen, _)| id > *seen) {
+                by_hero.insert(card, (id, e));
+            }
+        }
+        let mut out: Vec<_> = by_hero.into_iter().map(|(card, (_, e))| (e.int_tag("PLAYER_LEADERBOARD_PLACE"), card.to_string(), e)).collect();
+        out.sort_by_key(|(place, ..)| *place);
+        out
+    }
+
     pub fn is_battlegrounds(&self) -> bool {
         self.game_type.as_deref().is_some_and(|t| t.contains("BATTLEGROUNDS"))
     }
@@ -1033,6 +1251,100 @@ mod tests {
         assert!(g.entities[&5].discarded);
     }
 
+    /// The hand as shown on screen changes when Hearthstone shows it (PowerTaskList),
+    /// not when the game says so, which can be seconds earlier.
+    #[test]
+    fn the_hand_on_screen_lags_the_game() {
+        let mut g = run(&log(&[
+            "CREATE_GAME",
+            "    GameEntity EntityID=1",
+            "    Player EntityID=2 PlayerID=1 GameAccountId=[hi=1 lo=1]",
+            "    Player EntityID=3 PlayerID=2 GameAccountId=[hi=1 lo=2]",
+            "    FULL_ENTITY - Creating ID=20 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=2",
+            "    FULL_ENTITY - Creating ID=21 CardID=",
+            "        tag=ZONE value=HAND",
+            "        tag=ZONE_POSITION value=1",
+            "        tag=CONTROLLER value=2",
+            "TAG_CHANGE Entity=GameEntity tag=STEP value=MAIN_READY",
+            // the game: they draw 20 and play 21
+            "TAG_CHANGE Entity=20 tag=ZONE value=HAND",
+            "TAG_CHANGE Entity=20 tag=ZONE_POSITION value=2",
+            "SHOW_ENTITY - Updating Entity=21 CardID=CS2_023",
+            "    tag=ZONE value=PLAY",
+        ]));
+        let shown = |g: &Game| g.shown_hand(2).into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+        assert_eq!(g.hand(2).iter().map(|(id, _)| *id).collect::<Vec<_>>(), vec![20], "the game");
+        assert_eq!(shown(&g), vec![21], "the screen hasn't shown either yet");
+        let screen = |l: &str| crate::power::parse_shown_line(&format!("D 00:00:01.0000000 PowerTaskList.DebugPrintPower() - {l}")).unwrap();
+        g.apply_shown(screen("    TAG_CHANGE Entity=20 tag=ZONE value=HAND"));
+        g.apply_shown(screen("    TAG_CHANGE Entity=20 tag=ZONE_POSITION value=2"));
+        assert_eq!(shown(&g), vec![21, 20], "drawn");
+        g.apply_shown(screen("SHOW_ENTITY - Updating Entity=21 CardID=CS2_023"));
+        g.apply_shown(screen("    tag=ZONE value=PLAY"));
+        assert_eq!(shown(&g), vec![20], "played");
+        assert!(g.shown.is_empty(), "caught up: the game's record holds again");
+    }
+
+    /// Battlegrounds: you're the player with an account; each opponent's board is
+    /// remembered as combat begins (before the first attack), by their hero.
+    #[test]
+    fn remembers_battlegrounds_boards() {
+        let power = |l: &str| format!("D 00:00:00.0 GameState.DebugPrintPower() - {l}");
+        let mut lines: Vec<String> = [
+            "CREATE_GAME",
+            "    GameEntity EntityID=1",
+            "    Player EntityID=2 PlayerID=3 GameAccountId=[hi=5 lo=6]",
+            "    Player EntityID=3 PlayerID=11 GameAccountId=[hi=0 lo=0]",
+        ]
+        .iter()
+        .map(|l| power(l))
+        .collect();
+        lines.push("D 00:00:00.0 GameState.DebugPrintGame() - GameType=GT_BATTLEGROUNDS".into());
+        lines.extend(
+            [
+                "FULL_ENTITY - Creating ID=50 CardID=HERO_A",
+                "    tag=CARDTYPE value=HERO",
+                "    tag=CONTROLLER value=3",
+                "    tag=ZONE value=PLAY",
+                "FULL_ENTITY - Creating ID=60 CardID=HERO_B",
+                "    tag=CARDTYPE value=HERO",
+                "    tag=CONTROLLER value=11",
+                "    tag=ZONE value=PLAY",
+                "FULL_ENTITY - Creating ID=61 CardID=MINION_X",
+                "    tag=CARDTYPE value=MINION",
+                "    tag=CONTROLLER value=11",
+                "    tag=ZONE value=PLAY",
+                "    tag=ZONE_POSITION value=1",
+                "    tag=ATK value=3",
+                "    tag=HEALTH value=4",
+                "    tag=DAMAGE value=1",
+                "    tag=PREMIUM value=1",
+                "    tag=TAUNT value=1",
+                "TAG_CHANGE Entity=GameEntity tag=TURN value=4",
+                "BLOCK_START BlockType=ATTACK Entity=61 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+                "    TAG_CHANGE Entity=61 tag=DAMAGE value=4",
+                "BLOCK_END",
+            ]
+            .iter()
+            .map(|l| power(l)),
+        );
+        let mut g = Game::default();
+        for l in &lines {
+            if let Some(ev) = parse_line(l) {
+                g.apply(ev);
+            }
+        }
+        assert_eq!(g.local_player, Some(3));
+        let board = &g.bg_boards["HERO_B"];
+        assert_eq!(board.turn, 4);
+        assert_eq!(board.minions.len(), 1);
+        let m = &board.minions[0];
+        assert_eq!((m.card_id.as_str(), m.attack, m.health, m.golden, m.taunt), ("MINION_X", 3, 3, true, true), "as combat began, not after");
+        assert!(!g.bg_boards.contains_key("HERO_A"), "not your own");
+    }
+
     /// HDT's "drawn by": a card's effect drawing from the deck, not the turn's draw.
     #[test]
     fn remembers_which_card_drew_a_card() {
@@ -1168,3 +1480,5 @@ mod tests {
         assert_eq!(g.entities[&5].entered_hand_turn, Some(3), "drawn again on turn 3");
     }
 }
+
+

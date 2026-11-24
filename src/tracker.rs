@@ -88,6 +88,8 @@ impl Default for ViewOptions {
 /// A card in the opponent's hand.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HandCard {
+    /// The card's entity in the game (its markers follow it as the hand moves).
+    pub entity: u32,
     /// The opponent's turn number it arrived on (0 = starting hand).
     pub turn: u32,
     pub marks: Vec<Mark>,
@@ -169,6 +171,66 @@ pub struct Timers {
 }
 
 /// Everything the overlay draws for one frame.
+/// The order the cards on both boards came into play, ranked together as HDT ranks
+/// them (1 = the earliest still there). Minions left to right as shown on screen.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BoardOrder {
+    pub player: Vec<u32>,
+    pub opponent: Vec<u32>,
+    pub player_weapon: Option<u32>,
+    pub opponent_weapon: Option<u32>,
+}
+
+pub fn board_order(game: &Game) -> BoardOrder {
+    let (Some(you), Some(them)) = (game.local_player, game.opponent_id()) else { return BoardOrder::default() };
+    let (your_board, their_board) = (game.shown_board(you), game.shown_board(them));
+    let (your_weapon, their_weapon) = (game.shown_weapon(you), game.shown_weapon(them));
+    let mut all: Vec<(u64, u32)> = your_board
+        .iter()
+        .chain(&their_board)
+        .chain(your_weapon.iter())
+        .chain(their_weapon.iter())
+        .filter_map(|(id, e)| Some((e.board_order?, *id)))
+        .collect();
+    all.sort();
+    let rank = |id: u32| all.iter().position(|(_, x)| *x == id).map_or(0, |i| i as u32 + 1);
+    BoardOrder {
+        player: your_board.iter().map(|(id, _)| rank(*id)).collect(),
+        opponent: their_board.iter().map(|(id, _)| rank(*id)).collect(),
+        player_weapon: your_weapon.map(|(id, _)| rank(id)),
+        opponent_weapon: their_weapon.map(|(id, _)| rank(id)),
+    }
+}
+
+/// A Battlegrounds player on the leaderboard.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BgPlayer {
+    pub place: i64,
+    pub hero: String,
+    pub name: String,
+    pub tier: i64,
+    pub you: bool,
+    /// Their board when you last fought them, and how many turns ago that was.
+    pub board: Option<(crate::game::BgBoard, u32)>,
+}
+
+pub fn bg_players(game: &Game, db: &CardDb) -> Vec<BgPlayer> {
+    if !game.is_battlegrounds() {
+        return Vec::new();
+    }
+    game.bg_leaderboard()
+        .into_iter()
+        .map(|(place, hero, e)| BgPlayer {
+            place,
+            name: db.name(&hero).to_string(),
+            tier: e.int_tag("PLAYER_TECH_LEVEL"),
+            you: e.controller().is_some() && e.controller() == game.local_player,
+            board: game.bg_boards.get(&hero).map(|b| (b.clone(), game.turn.saturating_sub(b.turn) / 2)),
+            hero,
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Overlay {
     /// A game is being played right now.
@@ -182,6 +244,10 @@ pub struct Overlay {
     pub opponent: PanelView,
     /// The opponent's hand, left to right as it shows on screen.
     pub opponent_hand: Vec<HandCard>,
+    /// HDT's board entry order: the order each minion and weapon came into play.
+    pub board_order: BoardOrder,
+    /// Battlegrounds: the leaderboard, with each opponent's board when last fought.
+    pub bg_players: Vec<BgPlayer>,
     pub secrets: Vec<SecretGroup>,
     pub player_status: Status,
     pub opponent_status: Status,
@@ -215,6 +281,8 @@ pub fn overlay(
         return out;
     }
     out.opponent_hand = opponent_hand(game, db);
+    out.board_order = board_order(game);
+    out.bg_players = bg_players(game, db);
     out.secrets = secret_groups(game, db);
 
     let mut ours: Vec<&str> = deck
@@ -534,9 +602,10 @@ pub fn opponent_view_with(game: &Game, db: &CardDb, linked: Option<&DeckCode>, o
 
 pub fn opponent_hand(game: &Game, db: &CardDb) -> Vec<HandCard> {
     let Some(opp) = game.opponent_id() else { return Vec::new() };
-    game.hand(opp)
+    // As shown on screen: the markers change when the cards do, not seconds before.
+    game.shown_hand(opp)
         .into_iter()
-        .map(|(_, e)| {
+        .map(|(entity, e)| {
             let mut marks = Vec::new();
             let created = !e.is_coin() && e.generated_at_birth && e.creator().is_some();
             if e.is_coin() {
@@ -565,11 +634,13 @@ pub fn opponent_hand(game: &Game, db: &CardDb) -> Vec<HandCard> {
             if turn == 0 && marks.is_empty() {
                 marks.push(Mark::Kept);
             }
-            let card_id = e.card_id.clone().filter(|_| !e.is_coin());
+            // Known while it's still in their hand in the game: one the game has already
+            // played stays face down here until the screen shows it played.
+            let card_id = e.card_id.clone().filter(|_| !e.is_coin() && e.zone() == "HAND");
             // HDT pictures the card itself when it's known, else what created it, else
             // what drew it.
             let source = card_id.clone().or_else(|| if created { card_of(e.creator()) } else { None }).or(drawer);
-            HandCard { turn, marks, card_id, source }
+            HandCard { entity, turn, marks, card_id, source }
         })
         .collect()
 }
@@ -717,7 +788,7 @@ fn blank_row() -> Row {
     }
 }
 
-fn make_row(db: &CardDb, card_id: &str, count: u32) -> Row {
+pub fn make_row(db: &CardDb, card_id: &str, count: u32) -> Row {
     let card = db.get(card_id);
     Row {
         card_id: card_id.to_string(),
@@ -843,6 +914,44 @@ mod list_tests {
             }
         }
         game
+    }
+
+    /// HDT's board entry order: both boards (and weapons) ranked together by when each
+    /// card came into play, minions left to right.
+    #[test]
+    fn board_order_ranks_both_boards_together() {
+        let game = game(&[
+            "    FULL_ENTITY - Creating ID=4 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=1",
+            "    FULL_ENTITY - Creating ID=5 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=1",
+            "    FULL_ENTITY - Creating ID=6 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=2",
+            "BLOCK_START BlockType=TRIGGER Entity=GameEntity EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    SHOW_ENTITY - Updating Entity=6 CardID=B",
+            "        tag=ZONE value=HAND",
+            "BLOCK_END",
+            // theirs first, then ours, then theirs again to the left of the first
+            "SHOW_ENTITY - Updating Entity=4 CardID=A",
+            "    tag=CARDTYPE value=MINION",
+            "    tag=ZONE_POSITION value=1",
+            "    tag=ZONE value=PLAY",
+            "TAG_CHANGE Entity=6 tag=CARDTYPE value=MINION",
+            "TAG_CHANGE Entity=6 tag=ZONE value=PLAY",
+            "TAG_CHANGE Entity=6 tag=ZONE_POSITION value=1",
+            "SHOW_ENTITY - Updating Entity=5 CardID=C",
+            "    tag=CARDTYPE value=MINION",
+            "    tag=ZONE_POSITION value=1",
+            "    tag=ZONE value=PLAY",
+            "TAG_CHANGE Entity=4 tag=ZONE_POSITION value=2",
+        ]);
+        let order = board_order(&game);
+        assert_eq!(order.opponent, vec![3, 1], "the newest on the left, the first on the right");
+        assert_eq!(order.player, vec![2]);
+        assert_eq!(order.player_weapon, None);
     }
 
     #[test]

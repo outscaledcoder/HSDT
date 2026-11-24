@@ -32,10 +32,6 @@ pub struct Card {
     #[serde(default)]
     pub cost: i32,
     #[serde(default)]
-    pub attack: Option<i32>,
-    #[serde(default)]
-    pub health: Option<i32>,
-    #[serde(default)]
     pub rarity: Option<String>,
     #[serde(rename = "cardClass", default)]
     pub card_class: Option<String>,

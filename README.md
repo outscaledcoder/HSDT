@@ -26,16 +26,22 @@ long list shrinks to fit). Every part can be dragged elsewhere, resized, faded o
   and a picture of the card itself when it's known, else of the card that created or drew
   it, so you can tell what kind of card it is. Hover it to see that card. Paste their
   deck code to **link their deck** and see what's left of it.
-- **Secrets:** the enemy's face-down secrets and what each can still be. Secrets are
-  ruled out as you do things that would have set them off.
-- **Next to each hero:** board attack, fatigue, counters the deck cares about (corpses,
-  spells cast, Herald, spell schools, the next **Excavate** treasure, …), **max mana /
-  max health / hand size** when a card changes them, and **active effects** ("costs (3)
-  less", extra attack…). A counter shows the card that cares about it as a round icon;
-  hovering it opens a panel of its cards (for Excavate, the treasures the next dig can
-  give). Hover an effect to see the card behind it.
-- **Turn timer** with each player's total time, turning red near the end of your turn.
-- **Battlegrounds:** your tavern tier and turn, and the minions of each tier by tribe.
+- **Secrets:** HDT's list of card bars for what the enemy's face-down secrets can still
+  be. Secrets are ruled out (darkened, or left out) as you do things that would have set
+  them off.
+- **By each hero, as in HDT** (same look, same places, scaled with the window):
+  **counters** the deck cares about (corpses, spells cast, Herald, spell schools, the
+  next **Excavate** treasure, …) as pills with the card's art, hovering one shows its
+  cards; **active effects** ("costs (3) less", extra attack…) as framed squares with the
+  card behind each; **max mana / max health / hand size** when a card changes them, with
+  HDT's icons; the **board's attack**; and fatigue.
+- **Board entry order** (off unless turned on, like HDT): a number on each minion and
+  weapon for the order it came into play.
+- **Turn timer** (HDT's): the time left in the turn and each player's total.
+- **Battlegrounds:** your tavern tier and turn; hovering a tier lists its minions as card
+  bars by tribe. Hovering an opponent in the leaderboard shows **their board when you last
+  fought them** (each minion's art, attack and health, golden, taunt, divine shield,
+  reborn, venomous, windfury) and how many turns ago that was.
 - A message with the result when a game ends, and optionally your battery level.
 
 The default bar style, **Framed (HDT)**, is HDT's dark theme: if HDT is installed, the
@@ -63,8 +69,25 @@ Classic and Minimal. The deck's name can be shown above your list (Settings → 
 - **Stats:** win rates overall, going first or with the Coin, by opponent class and by
   deck; Arena runs; Battlegrounds placements.
 - **Settings:** everything above can be turned on or off. Also: which modes to record,
-  card language (14 languages), start with Windows, close with Hearthstone, hotkeys, and
-  importing your decks and games from HDT.
+  card language (14 languages), the **window's language** (the same 14; it follows the
+  card language unless you pick one), start with Windows, close with Hearthstone,
+  hotkeys, **updates**, and importing your decks and games from HDT.
+
+### Updates
+
+The tracker updates itself from **GitHub Releases**: set the repository ("owner/name") in
+Settings → Updates. At each start (or *Check now*) it looks at the latest release; if its
+version is newer, *Install and restart* downloads the release's `.exe`, swaps it in for
+the running one (which is deleted at the next start) and restarts. To publish a version:
+raise `version` in `Cargo.toml`, `cargo build --release`, and create a release tagged
+`v<version>` with `target\release\hs-tracker.exe` attached.
+
+### Translations
+
+The window's text is in `assets/i18n/`: `keys.txt` lists every English phrase, and
+`<locale>.json` maps each to that language (`{}` marks a blank filled in when shown).
+A phrase missing from a table shows in English; `cargo test` checks that every table
+covers every phrase and keeps its blanks.
 
 ## Getting started
 
@@ -193,5 +216,5 @@ games.
   is known to write). **Arena:** the draft isn't logged, so there's no deck list (the
   overlay shows what you've drawn), and runs are worked out from your games (same class
   until 3 losses or 12 wins).
-- **Still to do:** Battlegrounds opponents' last-seen boards, HDT's Outfinder,
-  related cards and synergy highlighting, auto-update, and translations of the window.
+- **Still to do:** HDT's Outfinder, and related cards and synergy highlighting (HDT
+  writes a rule for each card; ours would have to be worked out from the card data).

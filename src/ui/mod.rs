@@ -3,11 +3,13 @@
 //! when there's nothing to show). The main window and the note prompt are separate
 //! windows next to it.
 
+mod i18n;
 mod images;
 mod main_window;
 mod overlay;
 mod widgets;
 
+use i18n::tr;
 use crate::deckstring;
 use crate::platform::{self, HsWindow};
 use crate::settings::Settings;
@@ -81,8 +83,8 @@ impl App {
 
         let mut settings = Settings::load();
         // Once: take HDT's overlay settings, so the lists start out as they are in HDT.
-        if !settings.hdt_overlay_copied && crate::hdt_import::copy_overlay_settings(&mut settings) {
-            settings.hdt_overlay_copied = true;
+        if settings.hdt_overlay_version < crate::hdt_import::OVERLAY_SETTINGS_VERSION && crate::hdt_import::copy_overlay_settings(&mut settings) {
+            settings.hdt_overlay_version = crate::hdt_import::OVERLAY_SETTINGS_VERSION;
             let _ = settings.save();
         }
         let mut shared = Shared::new(settings.clone(), Store::load());
@@ -92,6 +94,10 @@ impl App {
         let ctx = cc.egui_ctx.clone();
         let repaint = move || ctx.request_repaint();
         watcher::load_cards(shared.clone(), false, repaint.clone());
+        if settings.check_updates {
+            let ctx = cc.egui_ctx.clone();
+            crate::update::check(&settings.update_repo, move || ctx.request_repaint());
+        }
         watcher::spawn(shared.clone(), opts, repaint);
 
         let mut app = App {
@@ -127,7 +133,7 @@ impl App {
             match platform::parse_hotkey(name) {
                 Some(k) => parsed.push(k),
                 None => {
-                    problems.push(format!("\"{name}\" isn't a hotkey (try e.g. Ctrl+Shift+O)"));
+                    problems.push(i18n::trf("\"{}\" isn't a hotkey (try e.g. Ctrl+Shift+O)", &[&name]));
                     parsed.push((0, 0));
                 }
             }
@@ -140,10 +146,10 @@ impl App {
         });
         for i in failed {
             if platform::parse_hotkey(&names[i]).is_some() {
-                problems.push(format!("{} is taken by another program", names[i]));
+                problems.push(i18n::trf("{} is taken by another program", &[&names[i]]));
             }
         }
-        self.main.hotkey_msg = Some(if problems.is_empty() { "Hotkeys are active.".into() } else { problems.join("; ") });
+        self.main.hotkey_msg = Some(if problems.is_empty() { tr("Hotkeys are active.").into() } else { problems.join("; ") });
         self.hotkeys = Some(Hotkeys { thread, presses });
     }
 
@@ -264,7 +270,7 @@ impl App {
     fn note_window(&mut self, ctx: &egui::Context) {
         let Some(game_id) = self.shared.lock().unwrap().note_prompt else { return };
         let builder = ViewportBuilder::default()
-            .with_title("Note for this game")
+            .with_title(tr("Note for this game"))
             .with_inner_size([380.0, 170.0])
             .with_always_on_top()
             .with_resizable(false);
@@ -273,10 +279,10 @@ impl App {
         ctx.show_viewport_immediate(ViewportId::from_hash_of("note"), builder, |ui, _| {
             let mut done = ui.ctx().input(|i| i.viewport().close_requested());
             egui::CentralPanel::default().show(ui, |ui| {
-                ui.label("Anything to remember about that game?");
+                ui.label(tr("Anything to remember about that game?"));
                 ui.add(TextEdit::multiline(note).desired_rows(3).desired_width(f32::INFINITY));
                 ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
+                    if ui.button(tr("Save")).clicked() {
                         let mut s = shared.lock().unwrap();
                         if let Some(g) = s.store.game_mut(game_id) {
                             g.note = note.trim().to_string();
@@ -284,7 +290,7 @@ impl App {
                         let _ = s.store.save_games();
                         done = true;
                     }
-                    if ui.button("Skip").clicked() {
+                    if ui.button(tr("Skip")).clicked() {
                         done = true;
                     }
                 });
@@ -300,6 +306,11 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        {
+            let s = self.shared.lock().unwrap();
+            let lang = if s.settings.window_language.is_empty() { &s.settings.language } else { &s.settings.window_language };
+            i18n::set_language(lang);
+        }
         self.handle_hotkeys(&ctx);
         self.check_hearthstone(&ctx);
         self.handle_requests(&ctx);
@@ -403,11 +414,11 @@ fn restore_deck(s: &mut Shared, deck_code: Option<String>) {
     if let Some(text) = pasted {
         match deckstring::parse_pasted(&text) {
             Ok((name, code, deck)) => {
-                let id = s.import_deck(name.unwrap_or_else(|| "My deck".into()), code, &deck, None, "pasted");
+                let id = s.import_deck(name.unwrap_or_else(|| tr("My deck").into()), code, &deck, None, "pasted");
                 s.use_deck(id);
                 return;
             }
-            Err(e) => s.notes.push(format!("Couldn't read that deck code: {e}")),
+            Err(e) => s.notes.push(i18n::trf("Couldn't read that deck code: {}", &[&e])),
         }
     }
     if let Some(id) = s.settings.active_deck {

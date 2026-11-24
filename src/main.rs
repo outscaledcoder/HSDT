@@ -16,6 +16,7 @@ mod settings;
 mod store;
 mod tracker;
 mod ui;
+mod update;
 mod watcher;
 
 use std::path::PathBuf;
@@ -68,6 +69,8 @@ fn main() {
         eprintln!("{e}");
         std::process::exit(2);
     });
+
+    update::clean_up();
 
     if let Some(path) = &args.replay {
         if let Err(e) = replay::run(path, args.deck.as_deref()) {

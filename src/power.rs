@@ -27,7 +27,8 @@ pub enum EntityRef {
 pub enum PowerEvent {
     CreateGame,
     GameEntity { id: u32 },
-    Player { id: u32, player_id: u32 },
+    /// `no_account`: GameAccountId=[hi=0 lo=0], an AI or Battlegrounds' stand-in player.
+    Player { id: u32, player_id: u32, no_account: bool },
     /// `FULL_ENTITY - Creating`. Tag lines that follow belong to this entity.
     FullEntity { id: u32, card_id: String },
     /// `FULL_ENTITY - Updating`.
@@ -76,7 +77,7 @@ static CHANGE: LazyLock<Regex> =
 static HIDE: LazyLock<Regex> =
     LazyLock::new(|| re(r"^HIDE_ENTITY - Entity=(.+) tag=(\S+) value=(\S+)"));
 static GAME_ENTITY: LazyLock<Regex> = LazyLock::new(|| re(r"^GameEntity EntityID=(\d+)"));
-static PLAYER: LazyLock<Regex> = LazyLock::new(|| re(r"^Player EntityID=(\d+) PlayerID=(\d+)"));
+static PLAYER: LazyLock<Regex> = LazyLock::new(|| re(r"^Player EntityID=(\d+) PlayerID=(\d+)(?: GameAccountId=\[hi=(\d+) lo=(\d+)\])?"));
 static PLAYER_NAME: LazyLock<Regex> = LazyLock::new(|| re(r"^PlayerID=(\d+), PlayerName=(.+)$"));
 static BRACKET_ID: LazyLock<Regex> = LazyLock::new(|| re(r" id=(\d+)"));
 static BRACKET_PLAYER: LazyLock<Regex> = LazyLock::new(|| re(r" player=(\d+)\]"));
@@ -119,6 +120,16 @@ pub fn parse_line(line: &str) -> Option<PowerEvent> {
         "GameState.DebugPrintEntityChoices()" => parse_choices(body),
         _ => None,
     }
+}
+
+/// Parses a `PowerTaskList.DebugPrintPower()` line: the game's changes printed again
+/// as Hearthstone shows them on screen (the same powers, seconds later). `None` for
+/// other lines.
+pub fn parse_shown_line(line: &str) -> Option<PowerEvent> {
+    let rest = line.trim_end().get(2..)?;
+    let (_time, rest) = rest.split_once(' ')?;
+    let (method, body) = rest.split_once(" - ")?;
+    (method == "PowerTaskList.DebugPrintPower()").then(|| parse_power(body.trim()))
 }
 
 fn parse_power(b: &str) -> PowerEvent {
@@ -172,7 +183,8 @@ fn parse_power(b: &str) -> PowerEvent {
     } else if let Some(c) = GAME_ENTITY.captures(b) {
         return E::GameEntity { id: n(&c, 1) };
     } else if let Some(c) = PLAYER.captures(b) {
-        return E::Player { id: n(&c, 1), player_id: n(&c, 2) };
+        let no_account = c.get(3).is_some_and(|hi| hi.as_str() == "0") && c.get(4).is_some_and(|lo| lo.as_str() == "0");
+        return E::Player { id: n(&c, 1), player_id: n(&c, 2), no_account };
     }
     E::Other
 }

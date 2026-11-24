@@ -7,7 +7,7 @@ use super::images::Images;
 use super::widgets::*;
 use crate::cards::{CardDb, class_name};
 use crate::settings::{CardTheme, Placement, Settings};
-use crate::tracker::{HandCard, Mark, Overlay, Row, SecretGroup, Status, Timers};
+use crate::tracker::{Effect, HandCard, Mark, Overlay, Row, Status, Timers};
 use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Painter, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
 /// Hearthstone gives each turn 75 seconds.
@@ -135,34 +135,58 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
 
     if settings.secrets.show && (!f.view.secrets.is_empty() || f.edit) {
         let remove = settings.remove_eliminated_secrets;
-        hover = hover.or(secrets_panel(ui, f, &mut settings.secrets, remove, win, base));
+        hover = hover.or(secrets_panel(ui, f, images, &style, &mut settings.secrets, remove, win));
     }
 
     if settings.timers.show && (f.view.timers.is_some() || f.edit) {
-        timers_panel(ui, f, &mut settings.timers, settings.timer_alert_seconds, win, base);
+        timers_panel(ui, f, &mut settings.timers, settings.timer_alert_seconds, win);
     }
 
+    // HDT's widgets by each hero: counters, ongoing effects, changed max resources,
+    // and the board's attack (not in Battlegrounds, nor before the mulligan is done).
     if f.view.in_game || f.edit {
-        let shown = Shown {
-            attack: settings.show_attack,
-            fatigue: settings.show_fatigue,
-            max: settings.show_max_resources,
-            effects: settings.show_active_effects,
-        };
+        let (you, them) = (&f.view.player_status, &f.view.opponent_status);
         if settings.player_counters.show {
-            let (card, cards) = status_row(ui, f, "player_counters", "Your counters", &mut settings.player_counters, &f.view.player_status, shown, images, win, base);
-            hover = hover.or(card);
-            related = related.or(cards);
+            related = related.or(counters_panel(ui, f, images, "player_counters", "Your counters", &mut settings.player_counters, you, settings.show_fatigue, win));
         }
-        if settings.opponent_counters.show {
-            let (card, cards) = status_row(ui, f, "opponent_counters", "Opponent counters", &mut settings.opponent_counters, &f.view.opponent_status, shown, images, win, base);
-            hover = hover.or(card);
-            related = related.or(cards);
+        if settings.opponent_counters.show && !f.view.battlegrounds {
+            related = related.or(counters_panel(ui, f, images, "opponent_counters", "Opponent counters", &mut settings.opponent_counters, them, settings.show_fatigue, win));
         }
+        if settings.show_active_effects {
+            if settings.player_effects.show {
+                hover = hover.or(effects_panel(ui, f, images, "player_effects", "Your effects", &mut settings.player_effects, &you.effects, true, win));
+            }
+            if settings.opponent_effects.show {
+                hover = hover.or(effects_panel(ui, f, images, "opponent_effects", "Opponent effects", &mut settings.opponent_effects, &them.effects, false, win));
+            }
+        }
+        if settings.show_max_resources {
+            if settings.player_resources.show {
+                resources_panel(ui, f, images, "player_resources", "Your max resources", &mut settings.player_resources, you, win);
+            }
+            if settings.opponent_resources.show {
+                resources_panel(ui, f, images, "opponent_resources", "Opponent max resources", &mut settings.opponent_resources, them, win);
+            }
+        }
+        if settings.show_attack && ((f.view.play_started && !f.view.battlegrounds) || f.edit) {
+            if settings.player_attack.show {
+                attack_panel(ui, f, images, "player_attack", "Your attack", &mut settings.player_attack, you.attack, win);
+            }
+            if settings.opponent_attack.show {
+                attack_panel(ui, f, images, "opponent_attack", "Opponent attack", &mut settings.opponent_attack, them.attack, win);
+            }
+        }
+    }
+
+    if settings.board_entry_order && f.view.in_game && f.view.play_started && !f.view.battlegrounds {
+        board_order_badges(ui, &f.view.board_order, win);
     }
 
     if settings.battlegrounds.show && (f.view.battlegrounds && f.view.in_game || f.edit) {
-        battlegrounds_panel(ui, f, &mut settings.battlegrounds, win, base);
+        hover = hover.or(battlegrounds_panel(ui, f, images, &style, &mut settings.battlegrounds, win));
+    }
+    if f.view.battlegrounds && f.view.in_game && !f.edit {
+        hover = hover.or(bg_opponent_board(ui, f, images, win));
     }
 
     if settings.battery.show {
@@ -306,8 +330,9 @@ fn chance_box(p: &Painter, images: &Images, rect: Rect, chances: ChanceBox) {
     let (kx, ky) = (rect.width() / 218.0, rect.height() / height);
     for (row, texts) in chance_texts(chances).iter().enumerate() {
         for (text, right) in texts.iter().zip([124.0, 202.0]) {
-            let at = pos2(rect.left() + right * kx, rect.top() + (8.0 + 31.0 * row as f32) * ky);
-            outlined_text_font(p, at, Align2::RIGHT_TOP, text, card_font(16.0 * ky), Color32::WHITE);
+            // Right-aligned in HDT's box (25 tall from y = 8, then 31 lower), centred top to bottom.
+            let at = pos2(rect.left() + right * kx, rect.top() + (8.0 + 12.5 + 31.0 * row as f32) * ky);
+            outlined_glyphs(p, at, Align2::RIGHT_CENTER, text, card_font(16.0 * ky), Color32::WHITE);
         }
     }
 }
@@ -578,23 +603,25 @@ fn deck_panel(
 }
 
 /// Where to mark the opponent's card `i` of `n` (left to right) at the top of the
-/// board: the middle of its visible part. Measured in games at 1440p (sizes here are
-/// fractions of the window's height, as Hearthstone scales with it): the hand is
-/// centred, cards are 0.0972 wide and at most 0.098 apart, and the whole hand spans at
-/// most 0.285 (so from five cards on they overlap, each covering the right part of the
-/// one before). The marks follow an arc along the bottom of the cards, lowest just
-/// left of the middle (fitted on a 1024 x 768 frame, the 4:3 middle of the window).
+/// board: the gold curl at the bottom middle of the card, or as near as fits on what
+/// shows of it when the next card covers its right part. Measured in games at 1440p (sizes
+/// are fractions of the window's height, as Hearthstone scales with it): the hand is
+/// centred; cards are 0.0972 wide and 0.345/n apart, but never more than their width
+/// (so two or three sit side by side; 124, 100 and 83 points apart for 4, 5 and 6
+/// cards). The curls follow the fan's arc: 0.0535 down at its lowest, just left of the
+/// middle, rising 0.82 x (offset)^2 towards the ends (within 5 points of 5- and
+/// 6-card hands).
 fn hand_mark_pos(n: usize, i: usize, win: Vec2) -> Pos2 {
     const CARD_W: f32 = 0.0972;
     let h = win.y;
-    let spacing = if n < 2 { 0.0 } else { (0.285 / (n - 1) as f32).min(0.098) };
-    let centre = win.x / 2.0 + (spacing * (i as f32 - (n as f32 - 1.0) / 2.0)) * h;
+    let spacing = if n < 2 { 0.0 } else { (0.345 / n as f32).min(0.098) };
+    let offset = spacing * (i as f32 - (n as f32 - 1.0) / 2.0);
+    // On the curl, unless the next card covers it: then left just enough for the
+    // badge (radius 16 at 1440p) to sit on what shows.
     let visible = if i + 1 < n { spacing.min(CARD_W) } else { CARD_W };
-    let x = centre - (CARD_W - visible) / 2.0 * h;
-    let frame_w = h * 4.0 / 3.0;
-    let fx = (x - win.x / 2.0) / frame_w * 1024.0 + 512.0;
-    let y = 48.2 - 0.002028 * (fx - 502.7).powi(2);
-    pos2(x, y / 768.0 * h)
+    let u = offset - (CARD_W / 2.0 + 0.0111 - visible).max(0.0);
+    let y = 0.0535 - 0.82 * (u + 0.0194).powi(2);
+    pos2(win.x / 2.0 + u * h, y * h)
 }
 
 /// HDT's card markers on the opponent's hand: a round stone badge with the turn the
@@ -603,18 +630,38 @@ fn hand_mark_pos(n: usize, i: usize, win: Vec2) -> Pos2 {
 /// kind of card it is. Hovering one shows that card in full and explains the mark.
 /// Like HDT's, they're a fixed size (36 points at 100%) whatever the window's size.
 fn hand_marks(ui: &Ui, f: &Frame, images: &Images, hand: &[HandCard], placement: &Placement, win: Vec2) -> Option<Hover> {
-    let p = painter(ui, placement.opacity);
     let k = placement.scale.clamp(0.3, 3.0);
     let n = hand.len().min(10);
+    // Each marker follows its card: when the hand grows or shrinks the cards slide
+    // to their new places, and so do the markers (most of the way in about 0.2 s, as
+    // Hearthstone's cards do). A new card's marker fades in where its card lands.
+    let id = egui::Id::unique("hand-marker-spots");
+    let dt = ui.input(|i| i.stable_dt).min(0.1);
+    let follow = 1.0 - (-dt / 0.07).exp();
+    let old: std::collections::HashMap<u32, (Pos2, f32)> = ui.ctx().data_mut(|d| d.get_temp(id)).unwrap_or_default();
+    let mut spots = std::collections::HashMap::new();
+    let mut moving = false;
     let mut hovered = None;
     for (i, card) in hand.iter().take(n).enumerate() {
         let at = hand_mark_pos(n, i, win);
         // Mostly below the point, so it sits on the card rather than off screen.
-        let top_left = pos2(at.x - 18.0 * k, (at.y - 34.0 * k / 3.0).max(5.0));
-        let r = hand_marker(&p, images, top_left, card, k);
+        let target = pos2(at.x - 18.0 * k, (at.y - 34.0 * k / 3.0).max(5.0));
+        let (spot, shown) = match old.get(&card.entity) {
+            Some(&(was, shown)) => (was + (target - was) * follow, (shown + dt / 0.25).min(1.0)),
+            None => (target, 0.0),
+        };
+        moving |= (target - spot).length() > 0.5 || shown < 1.0;
+        spots.insert(card.entity, (spot, shown));
+        let mut p = painter(ui, placement.opacity);
+        p.multiply_opacity(shown);
+        let r = hand_marker(&p, images, spot, card, k);
         if f.cursor.is_some_and(|c| r.contains(c)) {
             hovered = Some((r, card));
         }
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(id, spots));
+    if moving {
+        ui.ctx().request_repaint();
     }
     let (r, card) = hovered?;
     hand_tooltip(ui, f, r, card, k * 1.1);
@@ -670,8 +717,8 @@ fn hand_marker(p: &Painter, images: &Images, at: Pos2, card: &HandCard, k: f32) 
         }
         None => hero_power_back(p, badge.center(), 16.0 * k, k),
     }
-    // HDT's text block: 32 tall from y=2, the text at its top.
-    outlined_text_font(p, pos2(badge.center().x, at.y + 2.0 * k), Align2::CENTER_TOP, &card.turn.to_string(), card_font(18.0 * k), Color32::WHITE);
+    // The turn, centred on the badge by its drawn digits.
+    outlined_glyphs_centered(p, badge.center(), &card.turn.to_string(), card_font(18.0 * k), Color32::WHITE);
 
     let icon = |r: Rect, m: &Mark| match mark_picture(m).and_then(|name| images.hdt_embedded(name)) {
         Some(t) => {
@@ -851,200 +898,341 @@ fn hand_tooltip(ui: &Ui, f: &Frame, chip: Rect, card: &HandCard, s: f32) {
     p.galley(box_rect.min + pad, galley, Color32::WHITE);
 }
 
-fn secrets_panel(ui: &mut Ui, f: &Frame, placement: &mut Placement, remove_ruled_out: bool, win: Vec2, base: f32) -> Option<Hover> {
-    let s = scale_of(placement, base);
-    let w = 190.0 * s;
-    let pad = 7.0 * s;
-    let line = 19.0 * s;
-    let placeholder;
-    let groups: &[SecretGroup] = if f.view.secrets.is_empty() {
-        placeholder = [SecretGroup {
-            class: "MAGE".into(),
-            count: 1,
-            options: vec![crate::tracker::SecretOption { card_id: String::new(), name: "(appears when they play one)".into(), ruled_out: false }],
-        }];
-        &placeholder
-    } else {
-        &f.view.secrets
-    };
-    let visible = |g: &SecretGroup| g.options.iter().filter(|o| !(remove_ruled_out && o.ruled_out)).count();
-    let lines: usize = groups.iter().map(|g| 1 + visible(g)).sum();
-    let size = vec2(w, 2.0 * pad + lines as f32 * line);
+/// HDT's secrets list: its card bars for every secret the enemy's face-down ones can
+/// still be (darkened once ruled out, or left out), 217 wide at 100%.
+#[allow(clippy::too_many_arguments)]
+fn secrets_panel(ui: &mut Ui, f: &Frame, images: &Images, style: &RowStyle, placement: &mut Placement, remove_ruled_out: bool, win: Vec2) -> Option<Hover> {
+    let scale = placement.scale.clamp(0.3, 3.0);
+    let mut rows: Vec<Row> = f
+        .view
+        .secrets
+        .iter()
+        .flat_map(|g| g.options.iter())
+        .filter(|o| !(remove_ruled_out && o.ruled_out))
+        .map(|o| Row { dimmed: o.ruled_out, ..crate::tracker::make_row(f.db, &o.card_id, 1) })
+        .collect();
+    if rows.is_empty() {
+        rows.push(Row { name: "Secrets".into(), ..crate::tracker::make_row(f.db, "", 1) });
+    }
+    // HDT's bars, flush; shrunk to fit if the list is long (HDT: 40% of the height).
+    let bar = BAR_PITCH * scale;
+    let fit = ((win.y * 0.4) / (rows.len() as f32 * bar)).clamp(0.55, 1.0);
+    let size = vec2(BAR_W * scale, rows.len() as f32 * bar * fit);
     let rect = place(ui, "secrets", "Secrets", placement, win, size, f.edit);
     let p = painter(ui, placement.opacity);
-    p.rect_filled(rect, 8.0 * s, PANEL_BG);
-    p.rect_stroke(rect, 8.0 * s, Stroke::new(1.0, Color32::from_white_alpha(20)), StrokeKind::Inside);
-
-    let mut y = rect.top() + pad;
     let mut hover = None;
-    for g in groups {
-        let heading = match g.count {
-            1 => format!("{} secret", class_name(&g.class)),
-            n => format!("{n} {} secrets", class_name(&g.class)),
-        };
-        p.text(pos2(rect.left() + pad, y + line / 2.0), Align2::LEFT_CENTER, heading, FontId::proportional(12.5 * s), class_color(&g.class));
-        y += line;
-        for o in g.options.iter().filter(|o| !(remove_ruled_out && o.ruled_out)) {
-            let r = Rect::from_min_size(pos2(rect.left() + pad, y), vec2(w - 2.0 * pad, line));
-            let color = if o.ruled_out { Color32::from_gray(95) } else { Color32::WHITE };
-            let text_rect = p.text(pos2(r.left() + 6.0 * s, r.center().y), Align2::LEFT_CENTER, &o.name, FontId::proportional(12.0 * s), color);
-            if o.ruled_out {
-                p.line_segment([pos2(text_rect.left(), r.center().y), pos2(text_rect.right(), r.center().y)], Stroke::new(1.0, color));
-            }
-            if f.cursor.is_some_and(|c| r.contains(c)) && !o.card_id.is_empty() {
-                hover = Some(Hover { card_id: o.card_id.clone(), near: rect, left: false });
-            }
-            y += line;
+    for (i, row) in rows.iter().enumerate() {
+        let r = Rect::from_min_size(pos2(rect.left(), rect.top() + i as f32 * bar * fit), vec2(size.x, bar * fit));
+        let hovered = f.cursor.is_some_and(|c| r.contains(c));
+        card_row(&p, images, r, row, style, hovered);
+        if hovered && !row.card_id.is_empty() {
+            hover = Some(Hover { card_id: row.card_id.clone(), near: rect, left: false });
         }
     }
     hover
 }
 
-fn timers_panel(ui: &mut Ui, f: &Frame, placement: &mut Placement, alert: u32, win: Vec2, base: f32) {
-    let s = scale_of(placement, base);
-    let size = vec2(132.0 * s, 52.0 * s);
-    let rect = place(ui, "timers", "Timers", placement, win, size, f.edit);
-    let p = painter(ui, placement.opacity);
-    p.rect_filled(rect, 8.0 * s, Color32::from_black_alpha(200));
+/// HDT's turn timer: outlined text, no box. The time left in the turn (28), the
+/// opponent's total above (20) and yours below, 48 to the right and 42 up or down.
+fn timers_panel(ui: &mut Ui, f: &Frame, placement: &mut Placement, alert: u32, win: Vec2) {
+    let k = placement.scale.clamp(0.3, 3.0);
     let demo = Timers { turn: 12.0, yours: 95.0, theirs: 80.0, your_turn: true };
     let t = f.view.timers.as_ref().unwrap_or(&demo);
     let left = TURN_SECONDS - t.turn;
-    let color = if t.your_turn && alert > 0 && left <= f64::from(alert) {
-        ERROR
-    } else if t.your_turn {
-        GOOD
-    } else {
-        Color32::from_gray(200)
+    let p = painter(ui, placement.opacity);
+    let turn_font = card_font(28.0 * k);
+    let total_font = card_font(20.0 * k);
+    let total_w = p.layout_no_wrap("00:00".into(), total_font.clone(), Color32::WHITE).size().x;
+    // The block: from the opponent's total (42 above the turn time) to yours below.
+    let size = vec2(48.0 * k + total_w, 84.0 * k + 26.0 * k);
+    let mut block = *placement;
+    block.y -= 42.0 * k / win.y.max(1.0);
+    let rect = place(ui, "timers", "Timers", &mut block, win, size, f.edit);
+    placement.x = block.x;
+    placement.y = block.y + 42.0 * k / win.y.max(1.0);
+    let at = pos2(rect.left(), rect.top() + 42.0 * k);
+    // HDT's "01:15".
+    let mmss = |seconds: f64| {
+        let s = seconds.max(0.0) as u64;
+        format!("{:02}:{:02}", s / 60 % 60, s % 60)
     };
-    p.text(pos2(rect.center().x, rect.top() + 17.0 * s), Align2::CENTER_CENTER, clock(t.turn), FontId::proportional(20.0 * s), color);
-    let totals = format!("You {} · Opp {}", clock(t.yours), clock(t.theirs));
-    p.text(pos2(rect.center().x, rect.bottom() - 11.0 * s), Align2::CENTER_CENTER, totals, FontId::proportional(11.0 * s), MUTED);
+    // White, lime green once it's over (as in HDT), red near the end of your turn.
+    let color = if left < 0.0 {
+        Color32::from_rgb(50, 205, 50)
+    } else if t.your_turn && alert > 0 && left <= f64::from(alert) {
+        ERROR
+    } else {
+        Color32::WHITE
+    };
+    outlined_text_font(&p, at - vec2(0.0, 5.0 * k), Align2::LEFT_TOP, &mmss(left), turn_font, color);
+    outlined_text_font(&p, at + vec2(48.0 * k, -42.0 * k), Align2::LEFT_TOP, &mmss(t.theirs), total_font.clone(), Color32::WHITE);
+    outlined_text_font(&p, at + vec2(48.0 * k, 42.0 * k), Align2::LEFT_TOP, &mmss(t.yours), total_font, Color32::WHITE);
 }
 
-/// Which of the optional chips a status row shows.
-#[derive(Clone, Copy)]
-struct Shown {
-    attack: bool,
-    fatigue: bool,
-    max: bool,
-    effects: bool,
+/// HDT's board entry order: over each minion, a black pill with a 1-point white rim
+/// and its rank in bold white (14% of the board row's height, poking 60% of itself
+/// above the minion); weapons at their own spots. Laid out as HDT lays out the board:
+/// rows 15.8% of the height tall, their tops at 29.7% (theirs) and 47% (yours);
+/// minions 12% of the height wide plus 0.39% each side, centred.
+fn board_order_badges(ui: &Ui, order: &crate::tracker::BoardOrder, win: Vec2) {
+    let p = ui.painter();
+    let h = win.y;
+    let badge = 0.158 * 0.14 * h;
+    let pitch = (0.12 + 2.0 * 0.003867) * h;
+    let pill = |center: Pos2, rank: u32| {
+        let galley = p.layout_no_wrap(rank.to_string(), bold_font(badge * 0.6), Color32::WHITE);
+        let size = vec2((galley.size().x + 8.0).max(badge), badge);
+        let r = Rect::from_center_size(center, size);
+        p.rect_filled(r, badge / 2.0, Color32::BLACK);
+        p.rect_stroke(r, badge / 2.0, Stroke::new(1.0, Color32::WHITE), StrokeKind::Inside);
+        p.galley(r.center() - galley.mesh_bounds.center().to_vec2(), galley, Color32::WHITE);
+    };
+    for (top, ranks) in [(0.297 * h, &order.opponent), (0.47 * h, &order.player)] {
+        let left = win.x / 2.0 - ranks.len() as f32 * pitch / 2.0;
+        for (i, &rank) in ranks.iter().enumerate().filter(|(_, r)| **r > 0) {
+            pill(pos2(left + pitch * (i as f32 + 0.5), top - badge * 0.1), rank);
+        }
+    }
+    let board_x = |x: f32| win.x / 2.0 + (x - 0.5) * h * 4.0 / 3.0;
+    if let Some(rank) = order.player_weapon.filter(|r| *r > 0) {
+        pill(pos2(board_x(0.364), 0.7 * h), rank);
+    }
+    if let Some(rank) = order.opponent_weapon.filter(|r| *r > 0) {
+        pill(pos2(board_x(0.380), 0.144 * h), rank);
+    }
 }
 
+/// HDT scales its widgets by the heroes with the window: its height over 1080.
+fn widget_scale(placement: &Placement, win: Vec2) -> f32 {
+    win.y / 1080.0 * placement.scale.clamp(0.3, 3.0)
+}
+
+/// The part of a card's square portrait HDT shows in its round and square icons (the
+/// art zoomed 1.5x around a point a little above the middle).
+fn portrait_uv() -> Rect {
+    Rect::from_min_max(pos2(0.180, 0.126), pos2(0.846, 0.792))
+}
+
+/// One of HDT's counter pills, before it's laid out.
+struct Pill<'a> {
+    icon: Option<&'a str>,
+    text: String,
+    title: &'a str,
+    cards: Vec<String>,
+}
+
+/// HDT's counters: pills (#23272A at 80%, a 2-point #141617 rim, round ends), each
+/// with the card that counts as a 37-point round picture and the count in Chunkfive
+/// (15, or 16 and wrapped at 100 when it's long), 5 apart. Hovering one shows the
+/// cards behind it. `fatigue` adds the next fatigue damage as a pill of its own.
 #[allow(clippy::too_many_arguments)]
-fn status_row(
-    ui: &mut Ui,
-    f: &Frame,
-    key: &str,
-    label: &str,
-    placement: &mut Placement,
-    status: &Status,
-    shown: Shown,
-    images: &Images,
-    win: Vec2,
-    base: f32,
-) -> (Option<Hover>, Option<Related>) {
-    let s = scale_of(placement, base);
-    let font = 12.5 * s;
-    let plain = |text: String, color: Color32| StatusChip { text, color, icon: None, card: None, related: None };
-    let mut items: Vec<StatusChip> = Vec::new();
-    if shown.attack && status.attack > 0 {
-        items.push(plain(format!("⚔ {}", status.attack), Color32::from_rgb(255, 210, 120)));
-    }
-    if shown.fatigue {
-        if let Some(next) = status.fatigue {
-            items.push(plain(format!("Fatigue {next}"), ERROR));
-        }
-    }
-    if shown.max {
-        if let Some(health) = status.max_health {
-            items.push(plain(format!("♥ {health} max"), Color32::from_rgb(255, 140, 130)));
-        }
-        if let Some(mana) = status.max_mana {
-            items.push(plain(format!("◆ {mana} max mana"), Color32::from_rgb(120, 180, 255)));
-        }
-        if let Some(hand) = status.max_hand {
-            items.push(plain(format!("Hand limit {hand}"), Color32::WHITE));
-        }
-    }
-    // Counters, the way HDT shows them: the card that cares about the count as an
-    // icon, then the count. Hovering names the counter and shows its cards (the
-    // treasures the next Excavate can give, say), or the card itself.
-    for c in &status.counters {
-        let related = if c.related.is_empty() { c.icon.iter().cloned().collect() } else { c.related.clone() };
-        items.push(StatusChip {
-            text: if c.icon.is_some() { c.value.clone() } else { format!("{} {}", c.label, c.value) },
-            color: Color32::WHITE,
+fn counters_panel(ui: &mut Ui, f: &Frame, images: &Images, key: &str, label: &str, placement: &mut Placement, status: &Status, fatigue: bool, win: Vec2) -> Option<Related> {
+    let k = widget_scale(placement, win);
+    let mut pills: Vec<Pill> = status
+        .counters
+        .iter()
+        .map(|c| Pill {
             icon: c.icon.as_deref(),
-            card: None,
-            related: (!related.is_empty()).then(|| (c.label, related)),
-        });
+            text: if c.icon.is_some() { c.value.clone() } else { format!("{} {}", c.label, c.value) },
+            title: c.label,
+            cards: if c.related.is_empty() { c.icon.iter().cloned().collect() } else { c.related.clone() },
+        })
+        .collect();
+    if let Some(next) = status.fatigue.filter(|_| fatigue) {
+        pills.push(Pill { icon: None, text: format!("Fatigue {next}"), title: "Fatigue", cards: Vec::new() });
     }
-    if shown.effects {
-        for e in &status.effects {
-            let text = if e.count > 1 { format!("✦ {} ×{}", e.name, e.count) } else { format!("✦ {}", e.name) };
-            items.push(StatusChip { card: e.source.as_deref(), ..plain(text, Color32::from_rgb(205, 170, 255)) });
+    if pills.is_empty() {
+        if !f.edit {
+            return None;
         }
+        pills.push(Pill { icon: None, text: label.to_string(), title: "", cards: Vec::new() });
+    }
+    let p = painter(ui, placement.opacity);
+    let galleys: Vec<_> = pills
+        .iter()
+        .map(|pill| {
+            if pill.text.chars().count() > 6 {
+                p.layout(pill.text.clone(), card_font(16.0 * k), Color32::WHITE, 100.0 * k)
+            } else {
+                p.layout_no_wrap(pill.text.clone(), card_font(15.0 * k), Color32::WHITE)
+            }
+        })
+        .collect();
+    let widths: Vec<f32> = pills
+        .iter()
+        .zip(&galleys)
+        .map(|(pill, g)| if pill.icon.is_some() { (2.0 + 37.0 + 10.0 + 10.0 + 2.0) * k + g.size().x } else { (2.0 + 15.0 + 15.0 + 2.0) * k + g.size().x })
+        .collect();
+    let height = galleys.iter().map(|g| g.size().y + 8.0 * k).fold(41.0 * k, f32::max);
+    let size = vec2(widths.iter().map(|w| w + 10.0 * k).sum(), height + 10.0 * k);
+    let rect = place(ui, key, label, placement, win, size, f.edit);
+    let mut x = rect.left() + 5.0 * k;
+    let mut related = None;
+    for ((pill, galley), w) in pills.iter().zip(galleys).zip(widths) {
+        let r = Rect::from_min_size(pos2(x, rect.top() + 5.0 * k), vec2(w, height));
+        x += w + 10.0 * k;
+        let round = 20.0 * k;
+        p.rect_filled(r, round, Color32::from_rgba_unmultiplied(0x23, 0x27, 0x2A, 0xCC));
+        p.rect_stroke(r, round, Stroke::new(2.0 * k, Color32::from_rgb(0x14, 0x16, 0x17)), StrokeKind::Inside);
+        let text_left = match pill.icon {
+            Some(id) => {
+                let circle = Rect::from_center_size(pos2(r.left() + (2.0 + 18.5) * k, r.center().y), vec2(37.0, 37.0) * k);
+                match images.portrait(id) {
+                    Some(t) => {
+                        p.add(egui::epaint::RectShape::filled(circle, 18.5 * k, Color32::WHITE).with_texture(t, portrait_uv()));
+                    }
+                    None => {
+                        p.circle_filled(circle.center(), 18.5 * k, ROW_BG);
+                    }
+                }
+                circle.right() + 10.0 * k
+            }
+            None => r.left() + 17.0 * k,
+        };
+        outlined_galley(&p, pos2(text_left, r.center().y - galley.size().y / 2.0), galley);
+        if f.cursor.is_some_and(|c| r.contains(c)) && !pill.cards.is_empty() {
+            related = Some(Related { title: pill.title.to_string(), cards: pill.cards.clone(), near: r });
+        }
+    }
+    related
+}
+
+/// HDT's active effects: the card behind each as a 37-point square picture in a
+/// double rim (purple for yours, red for theirs) with a soft glow, and a round badge
+/// with the count when there's more than one. Up to 4 across, 49 apart plus 6 each
+/// side, inside a 20 margin; the opponent's rows build upwards. Hovering one shows
+/// its card.
+#[allow(clippy::too_many_arguments)]
+fn effects_panel(ui: &mut Ui, f: &Frame, images: &Images, key: &str, label: &str, placement: &mut Placement, effects: &[Effect], player: bool, win: Vec2) -> Option<Hover> {
+    let demo = [Effect { name: "Effect".into(), source: None, count: 2 }];
+    let effects = if effects.is_empty() && f.edit { &demo[..] } else { effects };
+    if effects.is_empty() {
+        return None;
+    }
+    let k = widget_scale(placement, win);
+    let (shadow, border, darker) = if player {
+        (Color32::from_rgb(0xc4, 0xbc, 0xd1), Color32::from_rgb(0x8c, 0x7c, 0xa3), Color32::from_rgb(0x29, 0x29, 0x3d))
+    } else {
+        (Color32::from_rgb(0xe3, 0x9d, 0x91), Color32::from_rgb(0xb8, 0x34, 0x24), Color32::from_rgb(0x67, 0x1e, 0x14))
+    };
+    let cols = effects.len().min(4);
+    let rows = effects.len().div_ceil(cols);
+    let pitch = 61.0 * k;
+    let size = vec2(cols as f32 * pitch + 40.0 * k, rows as f32 * pitch + 40.0 * k);
+    let rect = place(ui, key, label, placement, win, size, f.edit);
+    let p = painter(ui, placement.opacity);
+    let mut hover = None;
+    for (i, e) in effects.iter().enumerate() {
+        let (col, row) = (i % cols, i / cols);
+        let row = if player { row } else { rows - 1 - row };
+        let cell = Rect::from_min_size(rect.min + vec2(26.0 * k + col as f32 * pitch, 26.0 * k + row as f32 * pitch), vec2(49.0, 49.0) * k);
+        for (grow, alpha) in [(11.0, 0.10), (7.0, 0.18), (3.0, 0.28)] {
+            p.rect_filled(cell.expand(grow * k), (8.0 + grow) * k, shadow.gamma_multiply(alpha));
+        }
+        // The rims: darker towards the bottom left, as HDT's gradients run.
+        gradient_rounded_rect(&p, cell, 8.0 * k, |q| {
+            let t = ((q.x - cell.left()) / cell.width() + (cell.bottom() - q.y) / cell.height()) / 2.0;
+            darker.lerp_to_gamma(border, t.clamp(0.0, 1.0))
+        });
+        let inner = cell.shrink(3.0 * k);
+        gradient_rounded_rect(&p, inner, 5.0 * k, |q| {
+            let t = ((q.x - inner.left()) / inner.width() * 0.6 + (q.y - inner.top()) / inner.height() * 0.4).clamp(0.0, 1.0);
+            border.lerp_to_gamma(darker, t)
+        });
+        let picture = inner.shrink(3.0 * k);
+        match e.source.as_deref().and_then(|id| images.portrait(id)) {
+            Some(t) => {
+                p.add(egui::epaint::RectShape::filled(picture, 4.0 * k, Color32::WHITE).with_texture(t, portrait_uv()));
+            }
+            None => {
+                p.rect_filled(picture, 4.0 * k, ROW_BG);
+                let initial: String = e.name.chars().take(1).collect();
+                outlined_glyphs_centered(&p, picture.center(), &initial, card_font(20.0 * k), Color32::WHITE);
+            }
+        }
+        if e.count > 1 {
+            let c = cell.min + vec2(44.0, 44.0) * k;
+            p.circle_filled(c, 14.0 * k, darker.gamma_multiply(0.6));
+            gradient_rounded_rect(&p, Rect::from_center_size(c, vec2(24.0, 24.0) * k), 12.0 * k, |q| {
+                let t = (((q.x - c.x) + (q.y - c.y)) / (24.0 * k) + 0.5).clamp(0.0, 1.0);
+                border.lerp_to_gamma(darker, t)
+            });
+            outlined_glyphs_centered(&p, c, &e.count.to_string(), card_font(16.0 * k), Color32::WHITE);
+        }
+        if f.cursor.is_some_and(|c| cell.contains(c)) {
+            if let Some(id) = &e.source {
+                hover = Some(Hover { card_id: id.clone(), near: cell, left: false });
+            }
+        }
+    }
+    hover
+}
+
+/// HDT's max-resources box: black at 67%, rounded 8, padding 8; for each limit a card
+/// has changed, HDT's 20-point icon (health, mana, hand) and the value.
+#[allow(clippy::too_many_arguments)]
+fn resources_panel(ui: &mut Ui, f: &Frame, images: &Images, key: &str, label: &str, placement: &mut Placement, status: &Status, win: Vec2) {
+    let mut items: Vec<(&'static str, &'static str, i64)> = Vec::new();
+    if let Some(v) = status.max_health {
+        items.push(("images/health.png", "♥", v));
+    }
+    if let Some(v) = status.max_mana {
+        items.push(("images/mana.png", "◆", v));
+    }
+    if let Some(v) = status.max_hand {
+        items.push(("images/card-icon-drawn.png", "✋", v));
     }
     if items.is_empty() {
         if !f.edit {
-            return (None, None);
+            return;
         }
-        items.push(plain("⚔ 5 · counters".into(), Color32::WHITE));
+        items.push(("images/mana.png", "◆", 10));
     }
-    // Chips flow left to right and wrap onto more lines.
+    let k = widget_scale(placement, win);
     let p = painter(ui, placement.opacity);
-    let gap = 4.0 * s;
-    let max_w = 560.0 * s;
-    let sizes: Vec<Vec2> = items
-        .iter()
-        .map(|c| if c.icon.is_some() { icon_chip_size(&p, &c.text, font) } else { chip_size(&p, &c.text, font) })
-        .collect();
-    let mut spots = Vec::with_capacity(sizes.len());
-    let (mut x, mut y, mut line_h, mut width) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-    for sz in &sizes {
-        if x > 0.0 && x + sz.x > max_w {
-            x = 0.0;
-            y += line_h + gap;
-            line_h = 0.0;
+    let font = card_font(20.0 * k);
+    let galleys: Vec<_> = items.iter().map(|(_, _, v)| p.layout_no_wrap(v.to_string(), font.clone(), Color32::WHITE)).collect();
+    let line = galleys.iter().map(|g| g.size().y).fold(20.0 * k, f32::max);
+    let width: f32 = galleys.iter().map(|g| (20.0 + 4.0 + 12.0) * k + g.size().x.min(36.0 * k)).sum();
+    let size = vec2(width + 16.0 * k, line + 16.0 * k);
+    let rect = place(ui, key, label, placement, win, size, f.edit);
+    p.rect_filled(rect, 8.0 * k, Color32::from_black_alpha(0xAA));
+    let mut x = rect.left() + 8.0 * k;
+    for ((name, glyph, _), galley) in items.iter().zip(galleys) {
+        let icon = Rect::from_min_size(pos2(x, rect.center().y - 10.0 * k), vec2(20.0, 20.0) * k);
+        match images.hdt_embedded(name) {
+            Some(t) => {
+                p.image(t, icon, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            }
+            None => {
+                p.text(icon.center(), Align2::CENTER_CENTER, *glyph, FontId::proportional(16.0 * k), Color32::WHITE);
+            }
         }
-        spots.push(vec2(x, y));
-        x += sz.x + gap;
-        width = width.max(x - gap);
-        line_h = line_h.max(sz.y);
+        x = icon.right() + 4.0 * k;
+        let w = galley.size().x.min(36.0 * k);
+        outlined_galley(&p, pos2(x, rect.center().y - galley.size().y / 2.0), galley);
+        x += w + 12.0 * k;
     }
-    let rect = place(ui, key, label, placement, win, vec2(width, y + line_h), f.edit);
-    let p = painter(ui, placement.opacity);
-    let (mut hover, mut related) = (None, None);
-    for (i, item) in items.into_iter().enumerate() {
-        // Chips in a line share its middle, whatever their height.
-        let line_top = rect.min + spots[i];
-        let r = match item.icon {
-            Some(icon) => icon_chip(&p, images, line_top, icon, &item.text, font, item.color),
-            None => chip(&p, line_top, &item.text, font, item.color, Color32::from_black_alpha(200)),
-        };
-        if !f.cursor.is_some_and(|c| r.contains(c)) {
-            continue;
-        }
-        if let Some(card_id) = item.card {
-            hover = Some(Hover { card_id: card_id.to_string(), near: r, left: false });
-        }
-        if let Some((title, cards)) = item.related {
-            related = Some(Related { title: title.to_string(), cards, near: r });
-        }
-    }
-    (hover, related)
 }
 
-/// One chip in a status row, and what hovering it shows.
-struct StatusChip<'a> {
-    text: String,
-    color: Color32,
-    /// Round card art before the text (counters).
-    icon: Option<&'a str>,
-    /// Hovering shows this card in full (active effects).
-    card: Option<&'a str>,
-    /// Hovering shows a panel of these cards under this title (counters).
-    related: Option<(&'static str, Vec<String>)>,
+/// HDT's board attack: its round badge (6.95% of the window's height) with the attack
+/// on it (2.04% tall, 0.38% down from the middle).
+#[allow(clippy::too_many_arguments)]
+fn attack_panel(ui: &mut Ui, f: &Frame, images: &Images, key: &str, label: &str, placement: &mut Placement, attack: i64, win: Vec2) {
+    let k = placement.scale.clamp(0.3, 3.0);
+    let side = win.y * 0.0695 * k;
+    let rect = place(ui, key, label, placement, win, vec2(side, side), f.edit);
+    let p = painter(ui, placement.opacity);
+    match images.hdt_embedded("images/board_damage.png") {
+        Some(t) => {
+            p.image(t, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        }
+        None => {
+            p.circle_filled(rect.center(), side / 2.0, Color32::from_rgb(120, 30, 20));
+            p.circle_stroke(rect.center(), side / 2.0, Stroke::new(2.0 * k, Color32::from_rgb(200, 160, 80)));
+        }
+    }
+    outlined_glyphs_centered(&p, rect.center() + vec2(0.0, win.y * 0.0038 * k), &attack.to_string(), card_font(win.y * 0.0204 * k * 1.3), Color32::WHITE);
 }
 
 /// A panel of cards to show for the chip under the mouse.
@@ -1093,49 +1281,159 @@ fn related_panel(ui: &Ui, images: &Images, f: &Frame, rel: &Related, win: Vec2, 
     }
 }
 
-fn battlegrounds_panel(ui: &mut Ui, f: &Frame, placement: &mut Placement, win: Vec2, base: f32) {
-    let s = scale_of(placement, base);
-    let pad = 7.0 * s;
-    let button = 26.0 * s;
-    let size = vec2(7.0 * (button + 4.0 * s) + 2.0 * pad, 30.0 * s + button + 2.0 * pad);
+/// The Battlegrounds tier panel: your tavern tier and the turn, and tier buttons 1-7;
+/// hovering one lists that tier's minions as HDT's card bars, grouped by tribe (the
+/// tier where the cost would be).
+fn battlegrounds_panel(ui: &mut Ui, f: &Frame, images: &Images, style: &RowStyle, placement: &mut Placement, win: Vec2) -> Option<Hover> {
+    let k = widget_scale(placement, win);
+    let button = 34.0 * k;
+    let gap = 4.0 * k;
+    let size = vec2(7.0 * (button + gap) - gap, 30.0 * k + button);
     let rect = place(ui, "battlegrounds", "Battlegrounds", placement, win, size, f.edit);
     let p = painter(ui, placement.opacity);
-    p.rect_filled(rect, 8.0 * s, PANEL_BG);
     let header = format!("Tavern tier {} · Turn {}", f.view.bg_tier.max(1), f.view.bg_turn.max(1));
-    p.text(pos2(rect.left() + pad, rect.top() + pad), Align2::LEFT_TOP, header, FontId::proportional(14.0 * s), Color32::WHITE);
+    outlined_text_font(&p, rect.left_top(), Align2::LEFT_TOP, &header, card_font(18.0 * k), Color32::WHITE);
     let mut hovered_tier = None;
     for tier in 1..=7u32 {
-        let r = Rect::from_min_size(
-            pos2(rect.left() + pad + (tier - 1) as f32 * (button + 4.0 * s), rect.top() + pad + 26.0 * s),
-            vec2(button, button),
-        );
+        let r = Rect::from_min_size(pos2(rect.left() + (tier - 1) as f32 * (button + gap), rect.top() + 30.0 * k), vec2(button, button));
         let current = i64::from(tier) == f.view.bg_tier;
-        p.rect_filled(r, 4.0 * s, if current { Color32::from_rgb(120, 90, 20) } else { ROW_BG });
-        p.text(r.center(), Align2::CENTER_CENTER, tier.to_string(), FontId::proportional(13.0 * s), GOLD);
+        // HDT's dark count-box grey, the current tier in gold.
+        p.rect_filled(r, 6.0 * k, if current { Color32::from_rgb(150, 110, 30) } else { Color32::from_rgba_unmultiplied(0x23, 0x27, 0x2A, 0xE6) });
+        p.rect_stroke(r, 6.0 * k, Stroke::new(2.0 * k, Color32::from_rgb(0x14, 0x16, 0x17)), StrokeKind::Inside);
+        outlined_glyphs_centered(&p, r.center(), &tier.to_string(), card_font(18.0 * k), Color32::from_rgb(240, 195, 72));
         if f.cursor.is_some_and(|c| r.contains(c)) {
             hovered_tier = Some((tier, r));
         }
     }
-    if let Some((tier, r)) = hovered_tier {
-        let minions = f.db.battlegrounds_minions(tier);
-        let mut text = format!("Tier {tier} minions\n");
-        let mut last_tribe = None;
-        for m in &minions {
-            let tribe = m.races.first().map(|r| class_name(r)).unwrap_or_else(|| "No tribe".into());
-            if last_tribe.as_ref() != Some(&tribe) {
-                text += &format!("\n{tribe}\n");
-                last_tribe = Some(tribe);
+    let (tier, r) = hovered_tier?;
+    // The tier's minions as card bars, a label for each tribe.
+    let minions = f.db.battlegrounds_minions(tier);
+    let mut lines: Vec<(Option<String>, Option<Row>)> = Vec::new();
+    let mut last_tribe = None;
+    for m in &minions {
+        let tribe = m.races.first().map(|r| class_name(r)).unwrap_or_else(|| "No tribe".into());
+        if last_tribe.as_ref() != Some(&tribe) {
+            lines.push((Some(tribe.clone()), None));
+            last_tribe = Some(tribe);
+        }
+        lines.push((None, Some(Row { cost: tier as i32, ..crate::tracker::make_row(f.db, &m.id, 1) })));
+    }
+    let bar = BAR_PITCH * placement.scale.clamp(0.3, 3.0);
+    let label_h = 20.0 * k;
+    let full: f32 = lines.iter().map(|(label, _)| if label.is_some() { label_h } else { bar }).sum();
+    let top = rect.bottom() + 6.0 * k;
+    let fit = ((win.y - top - 4.0) / full).clamp(0.4, 1.0);
+    let list = Rect::from_min_size(pos2(r.left().min(win.x - BAR_W * placement.scale - 4.0), top), vec2(BAR_W * placement.scale.clamp(0.3, 3.0), full * fit));
+    let p = ui.painter();
+    p.rect_filled(list.expand(3.0), 4.0, Color32::from_black_alpha(200));
+    let mut y = list.top();
+    let mut hover = None;
+    for (label, row) in &lines {
+        if let Some(label) = label {
+            outlined_text_font(p, pos2(list.center().x, y + label_h * fit / 2.0), Align2::CENTER_CENTER, label, card_font(14.0 * k * fit.max(0.7)), Color32::WHITE);
+            y += label_h * fit;
+        }
+        if let Some(row) = row {
+            let rr = Rect::from_min_size(pos2(list.left(), y), vec2(list.width(), bar * fit));
+            let hovered = f.cursor.is_some_and(|c| rr.contains(c));
+            card_row(p, images, rr, row, style, hovered);
+            if hovered {
+                hover = Some(Hover { card_id: row.card_id.clone(), near: list, left: false });
             }
-            text += &format!("  {} ({}/{})\n", m.name, m.attack.unwrap_or(0), m.health.unwrap_or(0));
+            y += bar * fit;
         }
-        let galley = ui.painter().layout(text, FontId::proportional(11.0 * s), Color32::WHITE, 230.0 * s);
-        let pad = vec2(8.0, 6.0) * s;
-        let mut box_rect = Rect::from_min_size(pos2(r.left(), rect.bottom() + 4.0 * s), galley.size() + pad * 2.0);
-        if box_rect.bottom() > win.y {
-            box_rect = box_rect.translate(vec2(0.0, win.y - box_rect.bottom()));
+    }
+    hover
+}
+
+/// Battlegrounds, as HDT does: hovering an opponent's portrait in the leaderboard (8
+/// squares down the left of the board, from 15% of the height, each 69%/8 tall) shows
+/// their board when you last fought them, and how long ago that was.
+fn bg_opponent_board(ui: &Ui, f: &Frame, images: &Images, win: Vec2) -> Option<Hover> {
+    let cursor = f.cursor?;
+    let h = win.y;
+    let tile = 0.69 * h / 8.0;
+    let left = win.x / 2.0 - 0.5 * h * 4.0 / 3.0;
+    let top = 0.15 * h;
+    if cursor.x < left || cursor.x > left + tile || cursor.y < top || cursor.y >= top + 8.0 * tile {
+        return None;
+    }
+    let place = ((cursor.y - top) / tile) as i64 + 1;
+    let player = f.view.bg_players.iter().find(|p| p.place == place && !p.you)?;
+    let k = h / 1080.0;
+    let p = ui.painter();
+    let title = match &player.board {
+        Some((_, 0)) => format!("{} · tier {} · fought this turn", player.name, player.tier),
+        Some((_, 1)) => format!("{} · tier {} · fought 1 turn ago", player.name, player.tier),
+        Some((_, n)) => format!("{} · tier {} · fought {n} turns ago", player.name, player.tier),
+        None => format!("{} · tier {} · not fought yet", player.name, player.tier),
+    };
+    let minions = player.board.as_ref().map(|(b, _)| b.minions.as_slice()).unwrap_or_default();
+    let size = 0.075 * h;
+    let gap = 8.0 * k;
+    let title_galley = p.layout_no_wrap(title, card_font(16.0 * k), Color32::WHITE);
+    let width = (minions.len() as f32 * (size + gap) - gap).max(title_galley.size().x) + 24.0 * k;
+    let height = 12.0 * k + title_galley.size().y + if minions.is_empty() { 8.0 * k } else { 10.0 * k + size + 14.0 * k };
+    let y = (top + (place - 1) as f32 * tile + tile / 2.0 - height / 2.0).clamp(4.0, win.y - height - 4.0);
+    let panel = Rect::from_min_size(pos2(left + tile + 10.0 * k, y), vec2(width, height));
+    p.rect_filled(panel, 8.0 * k, Color32::from_rgba_unmultiplied(0x23, 0x27, 0x2A, 0xEE));
+    p.rect_stroke(panel, 8.0 * k, Stroke::new(2.0 * k, Color32::from_rgb(0x14, 0x16, 0x17)), StrokeKind::Inside);
+    outlined_galley(p, panel.min + vec2(12.0 * k, 8.0 * k), title_galley.clone());
+    let mut hover = None;
+    let row_top = panel.top() + 8.0 * k + title_galley.size().y + 10.0 * k;
+    for (i, m) in minions.iter().enumerate() {
+        let r = Rect::from_min_size(pos2(panel.left() + 12.0 * k + i as f32 * (size + gap), row_top), vec2(size, size));
+        bg_minion(p, images, r, m, k);
+        if r.contains(cursor) {
+            hover = Some(Hover { card_id: m.card_id.clone(), near: panel, left: false });
         }
-        ui.painter().rect_filled(box_rect, 6.0 * s, Color32::from_black_alpha(235));
-        ui.painter().galley(box_rect.min + pad, galley, Color32::WHITE);
+    }
+    hover
+}
+
+/// One remembered Battlegrounds minion: its art in a circle (a gold rim if golden, a
+/// grey frame for taunt, a golden glow for divine shield), attack and health below,
+/// and small marks for reborn, venomous and windfury.
+fn bg_minion(p: &Painter, images: &Images, r: Rect, m: &crate::game::BgMinion, k: f32) {
+    let c = r.center();
+    let radius = r.width() / 2.0;
+    if m.taunt {
+        p.rect_filled(r.expand(3.0 * k), 6.0 * k, Color32::from_rgb(110, 110, 115));
+    }
+    match images.portrait(&m.card_id) {
+        Some(t) => {
+            p.add(egui::epaint::RectShape::filled(r, radius, Color32::WHITE).with_texture(t, portrait_uv()));
+        }
+        None => {
+            p.circle_filled(c, radius, ROW_BG);
+        }
+    }
+    let rim = if m.golden { Color32::from_rgb(235, 190, 60) } else { Color32::from_rgb(70, 70, 75) };
+    p.circle_stroke(c, radius, Stroke::new(3.0 * k, rim));
+    if m.divine_shield {
+        p.circle_filled(c, radius, Color32::from_rgba_unmultiplied(255, 220, 90, 60));
+        p.circle_stroke(c, radius + 2.0 * k, Stroke::new(2.0 * k, Color32::from_rgb(255, 225, 120)));
+    }
+    if m.reborn {
+        p.circle_stroke(c, radius - 4.0 * k, Stroke::new(2.0 * k, Color32::from_rgba_unmultiplied(140, 220, 255, 200)));
+    }
+    let badge = 11.0 * k;
+    let stat = |at: Pos2, fill: Color32, value: i64| {
+        p.circle_filled(at, badge, fill);
+        p.circle_stroke(at, badge, Stroke::new(1.5 * k, Color32::BLACK));
+        outlined_glyphs_centered(p, at, &value.to_string(), card_font(15.0 * k), Color32::WHITE);
+    };
+    stat(pos2(r.left() + badge * 0.6, r.bottom()), Color32::from_rgb(200, 150, 30), m.attack);
+    stat(pos2(r.right() - badge * 0.6, r.bottom()), Color32::from_rgb(190, 40, 30), m.health);
+    let mut marks = Vec::new();
+    if m.venomous {
+        marks.push(("V", Color32::from_rgb(90, 200, 90)));
+    }
+    if m.windfury {
+        marks.push(("W", Color32::from_rgb(150, 210, 255)));
+    }
+    for (i, (mark, color)) in marks.into_iter().enumerate() {
+        outlined_glyphs_centered(p, pos2(r.left() + 6.0 * k + i as f32 * 12.0 * k, r.top() + 6.0 * k), mark, card_font(13.0 * k), color);
     }
 }
 

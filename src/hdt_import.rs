@@ -91,7 +91,44 @@ fn apply_overlay_settings(xml: &str, set: &mut crate::settings::Settings) {
     if let Some(v) = flag("HideOpponentCards") { o.show = !v }
     if let Some(v) = percent("PlayerDeckHeight") { set.player_deck_height = v }
     if let Some(v) = percent("OpponentDeckHeight") { set.opponent_deck_height = v }
+
+    // The rest of the overlay: where each widget sits (HDT keeps them across the 4:3
+    // middle of the window; the opponent's counters and effects from the bottom up),
+    // and which ones it hides.
+    let widgets: [(&mut crate::settings::Placement, Anchor, &str, &str, &str); 8] = [
+        (&mut set.player_counters, Anchor::Board, "PlayerCountersHorizontal", "PlayerCountersVertical", "HidePlayerCounters"),
+        (&mut set.opponent_counters, Anchor::BoardBottom, "OpponentCountersHorizontal", "OpponentCountersVertical", "HideOpponentCounters"),
+        (&mut set.player_effects, Anchor::Board, "PlayerActiveEffectsHorizontal", "PlayerActiveEffectsVertical", "HidePlayerActiveEffects"),
+        (&mut set.opponent_effects, Anchor::BoardBottom, "OpponentActiveEffectsHorizontal", "OpponentActiveEffectsVertical", "HideOpponentActiveEffects"),
+        (&mut set.player_resources, Anchor::Board, "PlayerMaxResourcesHorizontal", "PlayerMaxResourcesVertical", "HidePlayerMaxResourcesWidget"),
+        (&mut set.opponent_resources, Anchor::Board, "OpponentMaxResourcesHorizontal", "OpponentMaxResourcesVertical", "HideOpponentMaxResourcesWidget"),
+        (&mut set.player_attack, Anchor::Board, "AttackIconPlayerHorizontalPosition", "AttackIconPlayerVerticalPosition", "HidePlayerAttackIcon"),
+        (&mut set.opponent_attack, Anchor::Board, "AttackIconOpponentHorizontalPosition", "AttackIconOpponentVerticalPosition", "HideOpponentAttackIcon"),
+    ];
+    for (place, anchor, across, down, hide) in widgets {
+        place.anchor = anchor;
+        if let Some(v) = percent(across) { place.x = v }
+        if let Some(v) = percent(down) { place.y = v }
+        if let Some(v) = flag(hide) { place.show = !v }
+    }
+    let s = &mut set.secrets;
+    s.anchor = Anchor::Left;
+    if let Some(v) = percent("SecretsLeft") { s.x = v }
+    if let Some(v) = percent("SecretsTop") { s.y = v }
+    if let Some(v) = value("SecretsPanelScaling").and_then(|v| v.parse().ok()) { s.scale = v }
+    if let Some(v) = percent("SecretsOpacity") { s.opacity = v }
+    if let Some(v) = flag("RemoveSecretsFromList") { set.remove_eliminated_secrets = v }
+    let t = &mut set.timers;
+    t.anchor = Anchor::Left;
+    if let Some(v) = percent("TimersHorizontalPosition") { t.x = v }
+    if let Some(v) = percent("TimersVerticalPosition") { t.y = v }
+    if let Some(v) = flag("HideTimers") { t.show = !v }
+    if let Some(v) = flag("ShowBoardEntryOrder") { set.board_entry_order = v }
 }
+
+/// Bumped when `copy_overlay_settings` learns more of HDT's settings, so they're
+/// copied once more.
+pub const OVERLAY_SETTINGS_VERSION: u32 = 2;
 
 pub fn import(shared: &mut Shared) -> Result<ImportSummary, String> {
     if shared.db.is_empty() {

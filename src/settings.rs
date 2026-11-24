@@ -11,6 +11,17 @@ pub enum Anchor {
     /// Relative to the middle of the board. Hearthstone scales its board with the
     /// window height, so these stay next to the heroes on any aspect ratio.
     Center,
+    /// As HDT places its counters and effects: the left edge at `x` across the 4:3
+    /// middle of the window (where Hearthstone keeps the board), the top at `y` down.
+    Board,
+    /// The same, but `y` is how far the element's bottom edge is above the window's
+    /// bottom (HDT's opponent counters and effects, which grow upwards).
+    BoardBottom,
+}
+
+/// Left edge of `x` across the 4:3 middle of a window.
+fn board_x(x: f32, win: Vec2) -> f32 {
+    win.x / 2.0 + (x - 0.5) * win.y * 4.0 / 3.0
 }
 
 /// Where an overlay element sits on the Hearthstone window.
@@ -46,8 +57,13 @@ impl Placement {
             Anchor::Left => self.x * win.x,
             Anchor::Right => win.x - self.x * win.x - size.x,
             Anchor::Center => win.x / 2.0 + self.x * win.y - size.x / 2.0,
+            Anchor::Board | Anchor::BoardBottom => board_x(self.x, win),
         };
-        pos2(x, self.y * win.y)
+        let y = match self.anchor {
+            Anchor::BoardBottom => win.y - self.y * win.y - size.y,
+            _ => self.y * win.y,
+        };
+        pos2(x, y)
     }
 
     /// The inverse of `top_left`, after the user drags an element to `p`.
@@ -59,8 +75,12 @@ impl Placement {
             Anchor::Left => p.x / win.x,
             Anchor::Right => (win.x - p.x - size.x) / win.x,
             Anchor::Center => (p.x + size.x / 2.0 - win.x / 2.0) / win.y,
+            Anchor::Board | Anchor::BoardBottom => (p.x - win.x / 2.0) / (win.y * 4.0 / 3.0) + 0.5,
         };
-        self.y = p.y / win.y;
+        self.y = match self.anchor {
+            Anchor::BoardBottom => (win.y - p.y - size.y) / win.y,
+            _ => p.y / win.y,
+        };
     }
 }
 
@@ -153,6 +173,14 @@ pub struct Settings {
     pub timers: Placement,
     pub player_counters: Placement,
     pub opponent_counters: Placement,
+    /// HDT's other widgets by each hero: ongoing effects, changed max resources, and
+    /// the board's attack.
+    pub player_effects: Placement,
+    pub opponent_effects: Placement,
+    pub player_resources: Placement,
+    pub opponent_resources: Placement,
+    pub player_attack: Placement,
+    pub opponent_attack: Placement,
     pub battlegrounds: Placement,
     pub battery: Placement,
     pub theme: CardTheme,
@@ -170,8 +198,9 @@ pub struct Settings {
     /// (HDT: 88% and 72%).
     pub player_deck_height: f32,
     pub opponent_deck_height: f32,
-    /// HDT's overlay settings have been copied once (see `hdt_import`).
-    pub hdt_overlay_copied: bool,
+    /// Which round of HDT's overlay settings has been copied (see `hdt_import`): each
+    /// time the tracker learns more of them, they're copied once more.
+    pub hdt_overlay_version: u32,
     pub remove_drawn_cards: bool,
     pub highlight_in_hand: bool,
     pub highlight_last_drawn: bool,
@@ -193,6 +222,8 @@ pub struct Settings {
     pub link_opponent_any_mode: bool,
     pub remove_eliminated_secrets: bool,
     pub show_attack: bool,
+    /// HDT's board entry order: a number on each minion for the order it came into play.
+    pub board_entry_order: bool,
     pub show_fatigue: bool,
     /// Max mana, max health and hand size, when a card has changed them.
     pub show_max_resources: bool,
@@ -213,6 +244,13 @@ pub struct Settings {
     // ---- app ----
     /// HearthstoneJSON locale for card names and images, e.g. "enUS", "deDE".
     pub language: String,
+    /// The tracker window's language (a locale like "deDE"); empty to follow `language`.
+    pub window_language: String,
+    /// The GitHub repository ("owner/name") whose releases update the tracker; empty
+    /// for none.
+    pub update_repo: String,
+    /// Look for a newer release at each start.
+    pub check_updates: bool,
     pub close_with_hearthstone: bool,
     pub hotkeys: Hotkeys,
     /// Id of the deck being tracked (see `store`).
@@ -230,10 +268,17 @@ impl Default for Settings {
             // theirs 0.5% from the left, 12.5% down.
             player_deck: Placement::at(Anchor::Right, 0.005, 0.02),
             opponent_deck: Placement::at(Anchor::Left, 0.005, 0.125),
-            secrets: Placement::at(Anchor::Left, 0.145, 0.035),
-            timers: Placement::at(Anchor::Center, 0.56, 0.535),
-            player_counters: Placement::at(Anchor::Center, 0.24, 0.70),
-            opponent_counters: Placement::at(Anchor::Center, 0.24, 0.13),
+            // HDT's defaults for the rest of the overlay.
+            secrets: Placement::at(Anchor::Left, 0.15, 0.05),
+            timers: Placement::at(Anchor::Left, 0.72, 0.445),
+            player_counters: Placement::at(Anchor::Board, 0.677, 0.684),
+            opponent_counters: Placement::at(Anchor::BoardBottom, 0.677, 0.706),
+            player_effects: Placement::at(Anchor::Board, 0.662, 0.716),
+            opponent_effects: Placement::at(Anchor::BoardBottom, 0.662, 0.738),
+            player_resources: Placement::at(Anchor::Board, 0.752, 0.956),
+            opponent_resources: Placement::at(Anchor::Board, 0.722, 0.003),
+            player_attack: Placement::at(Anchor::Board, 0.255, 0.6762),
+            opponent_attack: Placement::at(Anchor::Board, 0.255, 0.2239),
             battlegrounds: Placement::at(Anchor::Left, 0.004, 0.035),
             battery: Placement { show: false, ..Placement::at(Anchor::Center, 0.0, 0.003) },
             theme: CardTheme::Framed,
@@ -244,7 +289,7 @@ impl Default for Settings {
             opponent_draw_chance_box: false,
             player_deck_height: 0.88,
             opponent_deck_height: 0.72,
-            hdt_overlay_copied: false,
+            hdt_overlay_version: 0,
             remove_drawn_cards: false,
             highlight_in_hand: true,
             highlight_last_drawn: true,
@@ -262,6 +307,7 @@ impl Default for Settings {
             link_opponent_any_mode: false,
             remove_eliminated_secrets: false,
             show_attack: true,
+            board_entry_order: false,
             show_fatigue: true,
             show_max_resources: true,
             show_active_effects: true,
@@ -274,6 +320,9 @@ impl Default for Settings {
             save_replays: true,
             auto_import_decks: true,
             language: "enUS".into(),
+            window_language: String::new(),
+            update_repo: String::new(),
+            check_updates: true,
             close_with_hearthstone: false,
             hotkeys: Hotkeys::default(),
             active_deck: None,

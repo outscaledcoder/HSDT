@@ -96,6 +96,24 @@ impl Images {
         .map(|(id, _)| id)
     }
 
+    /// The card's art as a square (HearthstoneJSON's 256x256 portrait, which HDT shows
+    /// in its counters and active effects). Taken from HDT's own cache when it has it.
+    pub fn portrait(&self, card_id: &str) -> Option<TextureId> {
+        if !safe_id(card_id) {
+            return None;
+        }
+        self.get(
+            format!("portrait/{card_id}"),
+            || format!("https://art.hearthstonejson.com/v1/256x/{card_id}.jpg"),
+            || {
+                let file = format!("{card_id}.jpg");
+                let hdt = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("HearthstoneDeckTracker").join("Images").join("CardPortraits").join(&file));
+                hdt.filter(|p| p.exists()).unwrap_or_else(|| data_dir().join("portraits").join(file))
+            },
+        )
+        .map(|(id, _)| id)
+    }
+
     /// The full card picture and its size in pixels.
     pub fn render(&self, card_id: &str, locale: &str) -> Option<(TextureId, Vec2)> {
         if !safe_id(card_id) || !safe_id(locale) {
@@ -158,7 +176,7 @@ impl Images {
 }
 
 /// The pictures built into HDT's program that the overlay uses (the hand markers'
-/// badge and icons). Filled in the background by `preload_hdt_embedded`.
+/// badge and icons, the widgets' icons). Filled in the background by `preload_hdt_embedded`.
 fn hdt_embedded_pictures() -> &'static std::sync::OnceLock<HashMap<String, Vec<u8>>> {
     static PICTURES: std::sync::OnceLock<HashMap<String, Vec<u8>>> = std::sync::OnceLock::new();
     &PICTURES
@@ -166,14 +184,18 @@ fn hdt_embedded_pictures() -> &'static std::sync::OnceLock<HashMap<String, Vec<u
 
 /// Reads HDT's built-in pictures from its program file in the user's install, in the
 /// background. WPF keeps them in a .NET resources block inside the .exe; only the
-/// hand markers' pictures are kept, and nothing is copied into this project.
+/// pictures the overlay uses are kept, and nothing is copied into this project.
 pub fn preload_hdt_embedded() {
     thread::spawn(|| {
         let pictures = hdt_themes_dir()
             .and_then(|themes| themes.parent()?.parent().map(|app| app.join("HearthstoneDeckTracker.exe")))
             .and_then(|exe| std::fs::read(exe).ok())
             .map(|data| {
-                let wanted = |name: &str| name == "images/card-marker.png" || name.starts_with("images/card-icon-");
+                // The hand markers' badge and icons, and the icons of the widgets by the heroes.
+                let wanted = |name: &str| {
+                    name.starts_with("images/card-icon-")
+                        || ["images/card-marker.png", "images/health.png", "images/mana.png", "images/board_damage.png", "images/corpses.png", "images/coin-cost.png"].contains(&name)
+                };
                 let starts = data.windows(4).enumerate().filter(|(_, w)| *w == [0xCE, 0xCA, 0xEF, 0xBE]).map(|(i, _)| i);
                 starts.filter_map(|at| dotnet_resources(&data, at, &wanted)).flatten().collect()
             })
@@ -254,7 +276,8 @@ fn load(job: &Job) -> Option<ColorImage> {
             bytes
         }
     };
-    let Ok(img) = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png) else {
+    let format = if job.key.starts_with("portrait/") { image::ImageFormat::Jpeg } else { image::ImageFormat::Png };
+    let Ok(img) = image::load_from_memory_with_format(&bytes, format) else {
         let _ = std::fs::remove_file(&job.file); // don't keep a broken download around
         return None;
     };

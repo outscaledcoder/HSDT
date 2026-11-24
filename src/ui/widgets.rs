@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Whether a bold serif for card names was found (see `load_card_font`).
 static CARD_FONT: AtomicBool = AtomicBool::new(false);
+static BOLD_FONT: AtomicBool = AtomicBool::new(false);
 
 /// Loads a bold serif from Windows' fonts for card names and numbers, close to the
 /// game's own lettering: Bookman Old Style (comes with Office), else Georgia (comes
@@ -33,6 +34,20 @@ pub fn load_card_font(ctx: &egui::Context) {
         add("card-names-fallback", egui::FontData::from_owned(bytes), egui::FontPriority::Lowest);
     }
     CARD_FONT.store(true, Ordering::Relaxed);
+    // Windows' bold UI font, for HDT's plain bold labels (the board entry order).
+    if let Ok(bytes) = std::fs::read(dir.join("segoeuib.ttf")) {
+        ctx.add_font(egui::FontInsert {
+            name: "ui-bold".into(),
+            data: egui::FontData::from_owned(bytes),
+            families: vec![egui::InsertFontFamily { family: FontFamily::Name("bold".into()), priority: egui::FontPriority::Highest }],
+        });
+        BOLD_FONT.store(true, Ordering::Relaxed);
+    }
+}
+
+/// A bold UI font at `size` (the normal one if Windows' isn't there).
+pub fn bold_font(size: f32) -> FontId {
+    if BOLD_FONT.load(Ordering::Relaxed) { FontId::new(size, FontFamily::Name("bold".into())) } else { FontId::proportional(size) }
 }
 
 /// The card-name font at `size`. (Asking egui for a family it doesn't have panics,
@@ -410,8 +425,9 @@ pub fn counts_bar(p: &Painter, images: &Images, rect: Rect, hand: usize, deck: u
         p.image(frame, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
         let (kx, ky) = (rect.width() / 218.0, rect.height() / 40.0);
         for (n, left) in [(hand, 57.0), (deck, 152.0)] {
-            let at = pos2(rect.left() + (left + 28.0) * kx, rect.top() + 8.0 * ky);
-            outlined_text_font(p, at, Align2::CENTER_TOP, &n.to_string(), card_font(16.0 * ky), Color32::WHITE);
+            // In the middle of HDT's number box (56 x 25 from y = 8), by its drawn digits.
+            let at = pos2(rect.left() + (left + 28.0) * kx, rect.top() + (8.0 + 12.5) * ky);
+            outlined_glyphs(p, at, Align2::CENTER_CENTER, &n.to_string(), card_font(16.0 * ky), Color32::WHITE);
         }
         return;
     }
@@ -454,6 +470,62 @@ fn deck_icon(p: &Painter, r: Rect) {
 
 pub fn outlined_text(p: &Painter, pos: Pos2, anchor: Align2, text: &str, size: f32, color: Color32) -> Rect {
     outlined_text_font(p, pos, anchor, text, FontId::proportional(size), color)
+}
+
+/// Outlined text whose drawn glyphs (not its line box, which has room for accents
+/// above and descenders below) are centred on `center`: numbers sit in the middle of
+/// a round badge.
+pub fn outlined_glyphs_centered(p: &Painter, center: Pos2, text: &str, font: FontId, color: Color32) {
+    outlined_glyphs(p, center, Align2::CENTER_CENTER, text, font, color);
+}
+
+/// Outlined text placed by its drawn glyphs: `align` says which point of them sits
+/// at `pos` (e.g. right-centre for a number right-aligned in a box).
+pub fn outlined_glyphs(p: &Painter, pos: Pos2, align: Align2, text: &str, font: FontId, color: Color32) {
+    let galley = p.layout_no_wrap(text.to_string(), font, color);
+    let glyphs = galley.mesh_bounds;
+    let origin = align.anchor_size(pos, glyphs.size()).min - glyphs.min.to_vec2();
+    let shadow = Color32::from_black_alpha(220);
+    for offset in [vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0), vec2(0.0, 1.5)] {
+        p.galley_with_override_text_color(origin + offset, galley.clone(), shadow);
+    }
+    p.galley(origin, galley, color);
+}
+
+/// A laid-out text (maybe several lines) with its top left at `pos`, outlined in black
+/// like the rest of the overlay's text.
+pub fn outlined_galley(p: &Painter, pos: Pos2, galley: std::sync::Arc<egui::Galley>) {
+    let shadow = Color32::from_black_alpha(220);
+    for offset in [vec2(1.0, 1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(-1.0, -1.0), vec2(0.0, 1.5)] {
+        p.galley_with_override_text_color(pos + offset, galley.clone(), shadow);
+    }
+    p.galley(pos, galley, Color32::WHITE);
+}
+
+/// A rounded rectangle filled with a gradient: `color_at` gives the colour at each
+/// point (a fan of triangles from the middle, round the corners' arcs).
+pub fn gradient_rounded_rect(p: &Painter, rect: Rect, radius: f32, color_at: impl Fn(Pos2) -> Color32) {
+    let r = radius.min(rect.width() / 2.0).min(rect.height() / 2.0);
+    let corners = [
+        (pos2(rect.right() - r, rect.top() + r), -90.0f32),
+        (pos2(rect.right() - r, rect.bottom() - r), 0.0),
+        (pos2(rect.left() + r, rect.bottom() - r), 90.0),
+        (pos2(rect.left() + r, rect.top() + r), 180.0),
+    ];
+    let mut mesh = Mesh::default();
+    mesh.colored_vertex(rect.center(), color_at(rect.center()));
+    for (c, start) in corners {
+        for step in 0..=6 {
+            let a = (start + 15.0 * step as f32).to_radians();
+            let q = c + vec2(a.cos(), a.sin()) * r;
+            mesh.colored_vertex(q, color_at(q));
+        }
+    }
+    let n = mesh.vertices.len() as u32 - 1;
+    for i in 1..=n {
+        mesh.add_triangle(0, i, if i == n { 1 } else { i + 1 });
+    }
+    p.add(Shape::mesh(mesh));
 }
 
 pub fn outlined_text_font(p: &Painter, pos: Pos2, anchor: Align2, text: &str, font: FontId, color: Color32) -> Rect {
@@ -499,39 +571,6 @@ pub fn chip(p: &Painter, pos: Pos2, text: &str, size: f32, fg: Color32, bg: Colo
 
 pub fn chip_size(p: &Painter, text: &str, size: f32) -> eframe::egui::Vec2 {
     p.layout_no_wrap(text.to_string(), FontId::proportional(size), Color32::WHITE).size() + vec2(size * 1.1, size * 0.6)
-}
-
-/// How tall an icon chip is for text of `size`: room for a round card icon.
-fn icon_chip_height(size: f32) -> f32 {
-    size * 2.2
-}
-
-pub fn icon_chip_size(p: &Painter, text: &str, size: f32) -> eframe::egui::Vec2 {
-    let h = icon_chip_height(size);
-    let text_w = p.layout_no_wrap(text.to_string(), card_font(size * 1.05), Color32::WHITE).size().x;
-    vec2(h + text_w + size * 1.0, h)
-}
-
-/// A chip led by a round piece of a card's art, like HDT's counters ("[art] Common").
-pub fn icon_chip(p: &Painter, images: &Images, pos: Pos2, card_id: &str, text: &str, size: f32, fg: Color32) -> Rect {
-    let rect = Rect::from_min_size(pos, icon_chip_size(p, text, size));
-    let h = rect.height();
-    p.rect_filled(rect, h / 2.0, Color32::from_rgba_unmultiplied(28, 30, 35, 235));
-    p.rect_stroke(rect, h / 2.0, Stroke::new(1.0, Color32::from_white_alpha(45)), StrokeKind::Inside);
-    let icon = Rect::from_min_size(rect.min + vec2(2.0, 2.0), vec2(h - 4.0, h - 4.0));
-    match images.tile(card_id) {
-        // Art strips are 256x59 with the subject right of centre: take a square there.
-        Some(texture) => {
-            let uv = Rect::from_min_max(pos2(0.5, 0.0), pos2(0.5 + 59.0 / 256.0, 1.0));
-            p.add(egui::epaint::RectShape::filled(icon, icon.width() / 2.0, Color32::WHITE).with_texture(texture, uv));
-        }
-        None => {
-            p.circle_filled(icon.center(), icon.width() / 2.0, ROW_BG);
-        }
-    }
-    p.circle_stroke(icon.center(), icon.width() / 2.0, Stroke::new(1.5, Color32::from_rgb(170, 140, 80)));
-    outlined_text_font(p, pos2(icon.right() + size * 0.45, rect.center().y), Align2::LEFT_CENTER, text, card_font(size * 1.05), fg);
-    rect
 }
 
 /// "1:05"

@@ -1,5 +1,6 @@
 //! The main window: home, decks, game history, stats and settings.
 
+use super::i18n::{tr, trf};
 use super::images::Images;
 use super::widgets::{self, BAR_PITCH, BAR_W, RowStyle, class_color, clock};
 use crate::cards::{CardDb, class_name};
@@ -38,14 +39,14 @@ impl Mode {
         [Mode::All, Mode::Ranked, Mode::Casual, Mode::Practice, Mode::Friendly, Mode::Arena, Mode::Brawl, Mode::Battlegrounds];
     fn label(self) -> &'static str {
         match self {
-            Mode::All => "All modes",
-            Mode::Ranked => "Ranked",
-            Mode::Casual => "Casual",
-            Mode::Practice => "vs AI",
-            Mode::Friendly => "Friendly",
-            Mode::Arena => "Arena",
-            Mode::Brawl => "Brawl",
-            Mode::Battlegrounds => "Battlegrounds",
+            Mode::All => tr("All modes"),
+            Mode::Ranked => tr("Ranked"),
+            Mode::Casual => tr("Casual"),
+            Mode::Practice => tr("vs AI"),
+            Mode::Friendly => tr("Friendly"),
+            Mode::Arena => tr("Arena"),
+            Mode::Brawl => tr("Brawl"),
+            Mode::Battlegrounds => tr("Battlegrounds"),
         }
     }
     fn matches(self, game_type: &str) -> bool {
@@ -63,7 +64,7 @@ impl Mode {
 }
 
 pub fn mode_name(game_type: &str) -> &'static str {
-    Mode::ALL[1..].iter().find(|m| m.matches(game_type)).map_or("Other", |m| m.label())
+    Mode::ALL[1..].iter().find(|m| m.matches(game_type)).map_or(tr("Other"), |m| m.label())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -79,11 +80,11 @@ impl Period {
     const ALL: [Period; 5] = [Period::All, Period::Today, Period::Week, Period::Month, Period::Year];
     fn label(self) -> &'static str {
         match self {
-            Period::All => "All time",
-            Period::Today => "Today",
-            Period::Week => "Last 7 days",
-            Period::Month => "Last 30 days",
-            Period::Year => "Last 365 days",
+            Period::All => tr("All time"),
+            Period::Today => tr("Today"),
+            Period::Week => tr("Last 7 days"),
+            Period::Month => tr("Last 30 days"),
+            Period::Year => tr("Last 365 days"),
         }
     }
     fn days(self) -> Option<i64> {
@@ -183,16 +184,16 @@ pub fn show(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             for (tab, label) in [
-                (Tab::Home, "Home"),
-                (Tab::Decks, "Decks"),
-                (Tab::History, "History"),
-                (Tab::Stats, "Stats"),
-                (Tab::Settings, "Settings"),
+                (Tab::Home, tr("Home")),
+                (Tab::Decks, tr("Decks")),
+                (Tab::History, tr("History")),
+                (Tab::Stats, tr("Stats")),
+                (Tab::Settings, tr("Settings")),
             ] {
                 ui.selectable_value(&mut st.tab, tab, RichText::new(label).size(15.0));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let label = if env.editing { "Done editing overlay" } else { "Edit overlay" };
+                let label = if env.editing { tr("Done editing overlay") } else { tr("Edit overlay") };
                 if ui.button(label).clicked() {
                     st.requests.push(Request::ToggleEdit);
                 }
@@ -213,36 +214,36 @@ pub fn show(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
 
 fn home(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
     ScrollArea::vertical().show(ui, |ui| {
-        ui.heading("Status");
+        ui.heading(tr("Status"));
         egui::Grid::new("status").num_columns(2).spacing(vec2(16.0, 6.0)).show(ui, |ui| {
-            ui.label("Hearthstone");
+            ui.label(tr("Hearthstone"));
             ui.horizontal(|ui| {
                 if env.hearthstone_running {
-                    ui.label(RichText::new("running").color(widgets::GOOD));
+                    ui.label(RichText::new(tr("running")).color(widgets::GOOD));
                 } else {
-                    ui.label("not running");
-                    if ui.button("Start Hearthstone").clicked() {
+                    ui.label(tr("not running"));
+                    if ui.button(tr("Start Hearthstone")).clicked() {
                         platform::open("battlenet://WTCG");
                     }
                 }
             });
             ui.end_row();
-            ui.label("Logs");
+            ui.label(tr("Logs"));
             match &s.log_file {
                 Some(p) => ui.label(p.display().to_string()),
-                None if s.searched_for_logs => ui.label(RichText::new("Hearthstone's logs weren't found (start with --hs-dir)").color(widgets::ERROR)),
-                None => ui.label("looking…"),
+                None if s.searched_for_logs => ui.label(RichText::new(tr("Hearthstone's logs weren't found (start with --hs-dir)")).color(widgets::ERROR)),
+                None => ui.label(tr("looking…")),
             };
             ui.end_row();
-            ui.label("Card data");
+            ui.label(tr("Card data"));
             match &s.db_state {
-                DbState::Loading => ui.label("loading…"),
-                DbState::Ready => ui.label(format!("ready ({})", s.settings.language)),
+                DbState::Loading => ui.label(tr("loading…")),
+                DbState::Ready => ui.label(trf("ready ({})", &[&s.settings.language])),
                 DbState::Failed(e) => ui.label(RichText::new(e).color(widgets::ERROR)),
             };
             ui.end_row();
             if !s.scene.is_empty() {
-                ui.label("Screen");
+                ui.label(tr("Screen"));
                 ui.label(s.scene.to_lowercase());
                 ui.end_row();
             }
@@ -252,24 +253,24 @@ fn home(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
         }
 
         ui.add_space(12.0);
-        ui.heading("Overlay");
+        ui.heading(tr("Overlay"));
         ui.horizontal(|ui| {
-            ui.checkbox(&mut s.settings.overlay, "Show the overlay on Hearthstone");
-            let label = if env.editing { "Done editing" } else { "Move things around…" };
+            ui.checkbox(&mut s.settings.overlay, tr("Show the overlay on Hearthstone"));
+            let label = if env.editing { tr("Done editing") } else { tr("Move things around…") };
             if ui.button(label).clicked() {
                 st.requests.push(Request::ToggleEdit);
             }
         });
         ui.label(
-            RichText::new(format!(
+            RichText::new(trf(
                 "Hotkeys: {} shows/hides it, {} edits it, {} brings this window back.",
-                s.settings.hotkeys.toggle_overlay, s.settings.hotkeys.edit_overlay, s.settings.hotkeys.show_window
+                &[&s.settings.hotkeys.toggle_overlay, &s.settings.hotkeys.edit_overlay, &s.settings.hotkeys.show_window],
             ))
             .color(widgets::MUTED),
         );
 
         ui.add_space(12.0);
-        ui.heading("Now");
+        ui.heading(tr("Now"));
         let g = &s.game;
         if g.active && !g.complete {
             let opp = g.opponent_id();
@@ -279,24 +280,24 @@ fn home(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
                 .map(|n| n.split('#').next().unwrap_or(&n).to_string())
                 .unwrap_or_else(|| "someone".into());
             let class = opp.and_then(|o| g.hero_card(o)).and_then(|h| s.db.get(h)?.card_class.clone()).unwrap_or_default();
-            ui.label(format!("Playing {} against {who} ({}), turn {}.", mode_name(g.game_type.as_deref().unwrap_or("")), class_name(&class), g.player_turns()));
+            ui.label(trf("Playing {} against {} ({}), turn {}.", &[&mode_name(g.game_type.as_deref().unwrap_or("")), &who, &class_name(&class), &g.player_turns()]));
         } else {
-            ui.label("No game in progress.");
+            ui.label(tr("No game in progress."));
         }
         match &s.deck {
             Some(d) => {
                 let record = d.store_id.map(|id| s.store.deck_record(id)).unwrap_or((0, 0));
                 ui.horizontal(|ui| {
-                    ui.label(format!("Tracking \"{}\" ({}–{}).", d.name, record.0, record.1));
-                    if ui.link("Change").clicked() {
+                    ui.label(trf("Tracking \"{}\" ({}–{}).", &[&d.name, &record.0, &record.1]));
+                    if ui.link(tr("Change")).clicked() {
                         st.tab = Tab::Decks;
                     }
                 });
             }
             None => {
                 ui.horizontal(|ui| {
-                    ui.label("No deck selected: it's picked up when you queue, or choose one.");
-                    if ui.link("Decks").clicked() {
+                    ui.label(tr("No deck selected: it's picked up when you queue, or choose one."));
+                    if ui.link(tr("Decks")).clicked() {
                         st.tab = Tab::Decks;
                     }
                 });
@@ -304,14 +305,14 @@ fn home(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
         }
 
         ui.add_space(12.0);
-        ui.heading("Opponent's deck");
+        ui.heading(tr("Opponent's deck"));
         opponent_link(ui, st, s);
 
         ui.add_space(12.0);
-        ui.heading("Recent games");
+        ui.heading(tr("Recent games"));
         let recent: Vec<&GameRecord> = s.store.games.iter().rev().take(10).collect();
         if recent.is_empty() {
-            ui.label("None yet. Games are added here when they end.");
+            ui.label(tr("None yet. Games are added here when they end."));
         }
         egui::Grid::new("recent").striped(true).spacing(vec2(14.0, 4.0)).show(ui, |ui| {
             for g in recent {
@@ -329,23 +330,23 @@ fn opponent_link(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
     match linked {
         Some((name, cards)) => {
             ui.horizontal(|ui| {
-                ui.label(format!("Linked \"{name}\" ({cards} cards) for this game."));
-                if ui.button("Unlink").clicked() {
+                ui.label(trf("Linked \"{}\" ({} cards) for this game.", &[&name, &cards]));
+                if ui.button(tr("Unlink")).clicked() {
                     s.opponent_deck = None;
                 }
             });
             if s.opponent_deck.is_some() && s.usable_opponent_deck().is_none() {
                 ui.label(
-                    RichText::new("Not shown in this game: linked decks are for Friendly games unless you allow them everywhere in Settings.")
+                    RichText::new(tr("Not shown in this game: linked decks are for Friendly games unless you allow them everywhere in Settings."))
                         .color(widgets::WARN),
                 );
             }
         }
         None => {
-            ui.label(RichText::new("Paste their deck code to see what's left of it. It's unlinked when the game ends.").color(widgets::MUTED));
+            ui.label(RichText::new(tr("Paste their deck code to see what's left of it. It's unlinked when the game ends.")).color(widgets::MUTED));
             ui.horizontal(|ui| {
-                ui.add(TextEdit::singleline(&mut st.opponent_text).hint_text("AAECA…").desired_width(320.0));
-                if ui.button("Link").clicked() {
+                ui.add(TextEdit::singleline(&mut st.opponent_text).hint_text(tr("AAECA…")).desired_width(320.0));
+                if ui.button(tr("Link")).clicked() {
                     match deckstring::parse_pasted(&st.opponent_text) {
                         Ok((name, _, deck)) => {
                             s.opponent_deck = Some(crate::watcher::LinkedDeck { name, deck });
@@ -369,10 +370,10 @@ fn result_text(g: &GameRecord) -> RichText {
         return RichText::new(format!("#{p}")).color(color);
     }
     match g.result {
-        GameResult::Win => RichText::new("Win").color(widgets::GOOD),
-        GameResult::Loss => RichText::new("Loss").color(widgets::ERROR),
-        GameResult::Tie => RichText::new("Tie"),
-        GameResult::Unknown => RichText::new("?").color(widgets::MUTED),
+        GameResult::Win => RichText::new(tr("Win")).color(widgets::GOOD),
+        GameResult::Loss => RichText::new(tr("Loss")).color(widgets::ERROR),
+        GameResult::Tie => RichText::new(tr("Tie")),
+        GameResult::Unknown => RichText::new(tr("?")).color(widgets::MUTED),
     }
 }
 
@@ -395,8 +396,8 @@ fn game_cells(ui: &mut Ui, g: &GameRecord, db: &CardDb) {
 fn decks(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
     egui::Panel::left("deck_list").resizable(true).default_size(280.0).show(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.add(TextEdit::singleline(&mut st.deck_search).hint_text("Search decks").desired_width(150.0));
-            ui.checkbox(&mut st.show_archived, "Archived");
+            ui.add(TextEdit::singleline(&mut st.deck_search).hint_text(tr("Search decks")).desired_width(150.0));
+            ui.checkbox(&mut st.show_archived, tr("Archived"));
         });
         ui.separator();
         let search = st.deck_search.to_lowercase();
@@ -411,7 +412,7 @@ fn decks(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
         decks.sort_by(|a, b| a.class.cmp(&b.class).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
         ScrollArea::vertical().max_height(ui.available_height() - 150.0).show(ui, |ui| {
             if decks.is_empty() {
-                ui.label(RichText::new("No decks yet. They're added when Hearthstone shows your collection or you queue, or paste a code below.").color(widgets::MUTED));
+                ui.label(RichText::new(tr("No decks yet. They're added when Hearthstone shows your collection or you queue, or paste a code below.")).color(widgets::MUTED));
             }
             for d in decks {
                 let (w, l) = s.store.deck_record(d.id);
@@ -432,15 +433,15 @@ fn decks(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
             }
         });
         ui.separator();
-        ui.label("Import a deck code");
-        ui.add(TextEdit::multiline(&mut st.import_text).desired_rows(3).desired_width(f32::INFINITY).hint_text("AAECA… or Hearthstone's whole export"));
-        if ui.button("Import").clicked() {
+        ui.label(tr("Import a deck code"));
+        ui.add(TextEdit::multiline(&mut st.import_text).desired_rows(3).desired_width(f32::INFINITY).hint_text(tr("AAECA… or Hearthstone's whole export")));
+        if ui.button(tr("Import")).clicked() {
             match deckstring::parse_pasted(&st.import_text) {
                 Ok((name, code, deck)) => {
-                    let id = s.import_deck(name.unwrap_or_else(|| "Imported deck".into()), code, &deck, None, "pasted");
+                    let id = s.import_deck(name.unwrap_or_else(|| tr("Imported deck").into()), code, &deck, None, "pasted");
                     st.selected_deck = Some(id);
                     st.import_text.clear();
-                    st.import_msg = Some(("Imported.".into(), true));
+                    st.import_msg = Some((tr("Imported.").into(), true));
                 }
                 Err(e) => st.import_msg = Some((e, false)),
             }
@@ -452,7 +453,7 @@ fn decks(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
 
     egui::CentralPanel::default().show(ui, |ui| {
         let Some(id) = st.selected_deck.filter(|id| s.store.deck(*id).is_some()) else {
-            ui.label("Pick a deck on the left.");
+            ui.label(tr("Pick a deck on the left."));
             return;
         };
         deck_details(ui, st, s, env, id);
@@ -467,7 +468,7 @@ fn deck_details(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env, id: 
             match &mut st.rename {
                 Some((rid, text)) if *rid == id => {
                     ui.add(TextEdit::singleline(text).desired_width(260.0));
-                    if ui.button("Save").clicked() {
+                    if ui.button(tr("Save")).clicked() {
                         let name = text.trim().to_string();
                         if let Some(d) = s.store.deck_mut(id).filter(|_| !name.is_empty()) {
                             d.name = name.clone();
@@ -481,27 +482,27 @@ fn deck_details(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env, id: 
                 }
                 _ => {
                     ui.heading(RichText::new(&deck.name).color(class_color(&deck.class)));
-                    if ui.small_button("Rename").clicked() {
+                    if ui.small_button(tr("Rename")).clicked() {
                         st.rename = Some((id, deck.name.clone()));
                     }
                 }
             }
         });
-        ui.label(RichText::new(format!("{} · added {} · from {}", class_name(&deck.class), deck.created.get(..10).unwrap_or(""), deck.source)).color(widgets::MUTED));
+        ui.label(RichText::new(trf("{} · added {} · from {}", &[&class_name(&deck.class), &deck.created.get(..10).unwrap_or(""), &deck.source])).color(widgets::MUTED));
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             if tracking {
-                ui.label(RichText::new("Tracking this deck").color(widgets::GOOD));
-                if ui.button("Stop").clicked() {
+                ui.label(RichText::new(tr("Tracking this deck")).color(widgets::GOOD));
+                if ui.button(tr("Stop")).clicked() {
                     s.clear_deck();
                 }
-            } else if ui.button("Track this deck").clicked() {
+            } else if ui.button(tr("Track this deck")).clicked() {
                 s.use_deck(id);
             }
-            if ui.button("Copy deck code").clicked() {
+            if ui.button(tr("Copy deck code")).clicked() {
                 ui.ctx().copy_text(format!("### {}\n{}\n", deck.name, deck.code));
             }
-            let archive_label = if deck.archived { "Unarchive" } else { "Archive" };
+            let archive_label = if deck.archived { tr("Unarchive") } else { tr("Archive") };
             if ui.button(archive_label).clicked() {
                 if let Some(d) = s.store.deck_mut(id) {
                     d.archived = !d.archived;
@@ -509,7 +510,7 @@ fn deck_details(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env, id: 
                 }
             }
             if st.confirm_delete == Some(id) {
-                if ui.button(RichText::new("Really delete?").color(widgets::ERROR)).clicked() {
+                if ui.button(RichText::new(tr("Really delete?")).color(widgets::ERROR)).clicked() {
                     s.store.delete_deck(id);
                     let _ = s.store.save_decks();
                     if tracking {
@@ -518,17 +519,17 @@ fn deck_details(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env, id: 
                     st.selected_deck = None;
                     st.confirm_delete = None;
                 }
-            } else if ui.button("Delete").clicked() {
+            } else if ui.button(tr("Delete")).clicked() {
                 st.confirm_delete = Some(id);
             }
         });
         if !deck.versions.is_empty() {
-            ui.label(RichText::new(format!("Changed {} time(s); games keep the list they were played with.", deck.versions.len())).color(widgets::MUTED));
+            ui.label(RichText::new(trf("Changed {} time(s); games keep the list they were played with.", &[&deck.versions.len()])).color(widgets::MUTED));
         }
         ui.add_space(8.0);
 
         let Ok(code) = deckstring::decode(&deck.code) else {
-            ui.label(RichText::new("This deck's code can't be read.").color(widgets::ERROR));
+            ui.label(RichText::new(tr("This deck's code can't be read.")).color(widgets::ERROR));
             return;
         };
         let mut rows: Vec<Row> = code
@@ -573,7 +574,7 @@ fn deck_details(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env, id: 
                 }
             };
             draw_rows(ui, &rows);
-            ui.label(RichText::new(format!("{} cards", code.total_cards())).color(widgets::MUTED));
+            ui.label(RichText::new(trf("{} cards", &[&code.total_cards()])).color(widgets::MUTED));
             let nothing_drawn = std::collections::HashMap::new();
             for (label, rows) in crate::tracker::sideboards(&s.db, &code, &nothing_drawn, &nothing_drawn) {
                 ui.add_space(6.0);
@@ -582,13 +583,13 @@ fn deck_details(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env, id: 
             }
 
             let ui = &mut cols[1];
-            ui.label(RichText::new("Mana curve").strong());
+            ui.label(RichText::new(tr("Mana curve")).strong());
             mana_curve(ui, &rows);
             ui.add_space(10.0);
-            ui.label(RichText::new("Record with this deck").strong());
+            ui.label(RichText::new(tr("Record with this deck")).strong());
             let games: Vec<&GameRecord> = s.store.games.iter().filter(|g| g.deck_id == Some(id)).collect();
             if games.is_empty() {
-                ui.label(RichText::new("No games yet.").color(widgets::MUTED));
+                ui.label(RichText::new(tr("No games yet.")).color(widgets::MUTED));
             } else {
                 record_table(ui, &games, "deck_vs");
             }
@@ -629,12 +630,12 @@ fn record_table(ui: &mut Ui, games: &[&GameRecord], id: &str) {
     }
     let total = by_class.values().fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
     egui::Grid::new(id).striped(true).spacing(vec2(14.0, 4.0)).show(ui, |ui| {
-        ui.label(RichText::new("vs").strong());
-        ui.label(RichText::new("W–L").strong());
-        ui.label(RichText::new("Win rate").strong());
+        ui.label(RichText::new(tr("vs")).strong());
+        ui.label(RichText::new(tr("W–L")).strong());
+        ui.label(RichText::new(tr("Win rate")).strong());
         ui.end_row();
         for (class, (w, l)) in by_class.iter().map(|(c, r)| (*c, *r)).chain(std::iter::once(("TOTAL", total))) {
-            let label = if class == "TOTAL" { "All".to_string() } else { class_name(class) };
+            let label = if class == "TOTAL" { tr("All").to_string() } else { class_name(class) };
             ui.label(RichText::new(label).color(class_color(class)));
             ui.label(format!("{w}–{l}"));
             win_rate_bar(ui, w, l);
@@ -690,34 +691,34 @@ fn filters(ui: &mut Ui, st: &mut MainState, s: &Shared, with_outcome: bool) {
             }
         });
         let format_label = match st.format {
-            Format::All => "Any format",
-            Format::Standard => "Standard",
-            Format::Wild => "Wild",
+            Format::All => tr("Any format"),
+            Format::Standard => tr("Standard"),
+            Format::Wild => tr("Wild"),
         };
         egui::ComboBox::from_id_salt("format").selected_text(format_label).show_ui(ui, |ui| {
-            ui.selectable_value(&mut st.format, Format::All, "Any format");
-            ui.selectable_value(&mut st.format, Format::Standard, "Standard");
-            ui.selectable_value(&mut st.format, Format::Wild, "Wild");
+            ui.selectable_value(&mut st.format, Format::All, tr("Any format"));
+            ui.selectable_value(&mut st.format, Format::Standard, tr("Standard"));
+            ui.selectable_value(&mut st.format, Format::Wild, tr("Wild"));
         });
-        let deck_label = st.deck_filter.and_then(|id| s.store.deck(id)).map_or("Any deck".to_string(), |d| d.name.clone());
+        let deck_label = st.deck_filter.and_then(|id| s.store.deck(id)).map_or(tr("Any deck").to_string(), |d| d.name.clone());
         egui::ComboBox::from_id_salt("deck").selected_text(deck_label).width(180.0).show_ui(ui, |ui| {
-            ui.selectable_value(&mut st.deck_filter, None, "Any deck");
+            ui.selectable_value(&mut st.deck_filter, None, tr("Any deck"));
             for d in s.store.decks.iter().filter(|d| !d.archived) {
                 ui.selectable_value(&mut st.deck_filter, Some(d.id), &d.name);
             }
         });
         if with_outcome {
             let label = match st.outcome {
-                Outcome::All => "Wins and losses",
-                Outcome::Wins => "Wins",
-                Outcome::Losses => "Losses",
+                Outcome::All => tr("Wins and losses"),
+                Outcome::Wins => tr("Wins"),
+                Outcome::Losses => tr("Losses"),
             };
             egui::ComboBox::from_id_salt("outcome").selected_text(label).show_ui(ui, |ui| {
-                ui.selectable_value(&mut st.outcome, Outcome::All, "Wins and losses");
-                ui.selectable_value(&mut st.outcome, Outcome::Wins, "Wins");
-                ui.selectable_value(&mut st.outcome, Outcome::Losses, "Losses");
+                ui.selectable_value(&mut st.outcome, Outcome::All, tr("Wins and losses"));
+                ui.selectable_value(&mut st.outcome, Outcome::Wins, tr("Wins"));
+                ui.selectable_value(&mut st.outcome, Outcome::Losses, tr("Losses"));
             });
-            ui.add(TextEdit::singleline(&mut st.search).hint_text("Opponent or note").desired_width(140.0));
+            ui.add(TextEdit::singleline(&mut st.search).hint_text(tr("Opponent or note")).desired_width(140.0));
         }
     });
 }
@@ -765,14 +766,14 @@ fn history(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
         GameResult::Loss => (w, l + 1),
         _ => (w, l),
     });
-    ui.label(RichText::new(format!("{} games · {w}–{l}", games.len())).color(widgets::MUTED));
+    ui.label(RichText::new(trf("{} games · {}–{}", &[&games.len(), &w, &l])).color(widgets::MUTED));
     ui.separator();
 
     let selected_height = if st.selected_game.is_some() { 260.0 } else { 0.0 };
     ScrollArea::vertical().id_salt("history_table").max_height(ui.available_height() - selected_height).show(ui, |ui| {
         egui::Grid::new("history").striped(true).spacing(vec2(14.0, 4.0)).show(ui, |ui| {
             for h in ["Date", "Mode", "Deck", "Opponent", "Result", "Turns", "Length", "Coin", "Note"] {
-                ui.label(RichText::new(h).strong());
+                ui.label(RichText::new(tr(h)).strong());
             }
             ui.end_row();
             for g in &games {
@@ -807,26 +808,26 @@ fn history(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
     };
     ui.horizontal(|ui| {
         ui.label(RichText::new(format!("{} vs {} · {}", game.start, game.opponent_name, mode_name(&game.game_type))).strong());
-        if !game.replay.is_empty() && ui.button("Show game log").clicked() {
+        if !game.replay.is_empty() && ui.button(tr("Show game log")).clicked() {
             st.game_log = Some((id, match crate::store::load_replay(&game.replay) {
                 Ok(text) => crate::replay::play_by_play(&text, &s.db),
-                Err(e) => vec![format!("Couldn't open the game log: {e}")],
+                Err(e) => vec![trf("Couldn't open the game log: {}", &[&e])],
             }));
         }
         if st.confirm_delete == Some(id) {
-            if ui.button(RichText::new("Really delete?").color(widgets::ERROR)).clicked() {
+            if ui.button(RichText::new(tr("Really delete?")).color(widgets::ERROR)).clicked() {
                 s.store.delete_game(id);
                 let _ = s.store.save_games();
                 st.selected_game = None;
                 st.confirm_delete = None;
             }
-        } else if ui.button("Delete game").clicked() {
+        } else if ui.button(tr("Delete game")).clicked() {
             st.confirm_delete = Some(id);
         }
     });
     ui.columns(2, |cols| {
         let ui = &mut cols[0];
-        ui.label("Note");
+        ui.label(tr("Note"));
         if let Some(g) = s.store.game_mut(id) {
             let resp = ui.add(TextEdit::multiline(&mut g.note).desired_rows(4).desired_width(f32::INFINITY));
             if resp.lost_focus() {
@@ -841,7 +842,7 @@ fn history(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
                 }
             });
         } else {
-            ui.label("Cards they showed");
+            ui.label(tr("Cards they showed"));
             let mut counts: BTreeMap<String, u32> = BTreeMap::new();
             for c in &game.opponent_cards {
                 *counts.entry(s.db.name(c).to_string()).or_default() += 1;
@@ -860,7 +861,7 @@ fn stats(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
     ui.separator();
     let games = filtered(st, s, false);
     if games.is_empty() {
-        ui.label("No games match.");
+        ui.label(tr("No games match."));
         return;
     }
     ScrollArea::vertical().show(ui, |ui| {
@@ -872,10 +873,10 @@ fn stats(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
                 GameResult::Loss => (w, l + 1),
                 _ => (w, l),
             });
-            ui.heading(format!("{} games · {w}–{l}", constructed.len()));
+            ui.heading(trf("{} games · {}–{}", &[&constructed.len(), &w, &l]));
             win_rate_bar(ui, w, l);
             ui.add_space(6.0);
-            for (label, first) in [("Going first", true), ("With the Coin", false)] {
+            for (label, first) in [(tr("Going first"), true), (tr("With the Coin"), false)] {
                 let (w, l) = constructed.iter().filter(|g| g.went_first == Some(first)).fold((0, 0), |(w, l), g| match g.result {
                     GameResult::Win => (w + 1, l),
                     GameResult::Loss => (w, l + 1),
@@ -887,13 +888,13 @@ fn stats(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
                 });
             }
             ui.add_space(10.0);
-            ui.label(RichText::new("By opponent class").strong());
+            ui.label(RichText::new(tr("By opponent class")).strong());
             record_table(ui, &constructed, "stats_vs");
             ui.add_space(10.0);
-            ui.label(RichText::new("By deck").strong());
+            ui.label(RichText::new(tr("By deck")).strong());
             let mut by_deck: BTreeMap<String, (u32, u32)> = BTreeMap::new();
             for g in &constructed {
-                let name = if g.deck_name.is_empty() { format!("({} without a list)", class_name(&g.player_class)) } else { g.deck_name.clone() };
+                let name = if g.deck_name.is_empty() { trf("({} without a list)", &[&class_name(&g.player_class)]) } else { g.deck_name.clone() };
                 let e = by_deck.entry(name).or_default();
                 match g.result {
                     GameResult::Win => e.0 += 1,
@@ -917,12 +918,12 @@ fn stats(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
         }
         if !bg.is_empty() {
             ui.add_space(10.0);
-            ui.heading(format!("Battlegrounds: {} games", bg.len()));
+            ui.heading(trf("Battlegrounds: {} games", &[&bg.len()]));
             let places: Vec<u32> = bg.iter().filter_map(|g| g.placement).collect();
             if !places.is_empty() {
                 let avg = places.iter().sum::<u32>() as f32 / places.len() as f32;
                 let top4 = places.iter().filter(|&&p| p <= 4).count();
-                ui.label(format!("Average place {avg:.2} · top 4 in {top4} of {}", places.len()));
+                ui.label(trf("Average place {} · top 4 in {} of {}", &[&format!("{avg:.2}"), &top4, &places.len()]));
                 let mut counts = [0u32; 8];
                 for p in places {
                     counts[(p.clamp(1, 8) - 1) as usize] += 1;
@@ -941,16 +942,16 @@ fn stats(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
 
 fn arena_stats(ui: &mut Ui, runs: &[crate::store::ArenaRun]) {
     let finished: Vec<_> = runs.iter().filter(|r| r.finished()).collect();
-    ui.heading(format!("Arena: {} runs", runs.len()));
+    ui.heading(trf("Arena: {} runs", &[&runs.len()]));
     if !finished.is_empty() {
         let avg = finished.iter().map(|r| r.wins).sum::<u32>() as f32 / finished.len() as f32;
         let best = finished.iter().map(|r| r.wins).max().unwrap_or(0);
-        ui.label(format!("{avg:.1} wins per finished run · best {best}"));
+        ui.label(trf("{} wins per finished run · best {}", &[&format!("{avg:.1}"), &best]));
     }
-    ui.label(RichText::new("Runs are worked out from your Arena games: same class until 3 losses or 12 wins.").color(widgets::MUTED));
+    ui.label(RichText::new(tr("Runs are worked out from your Arena games: same class until 3 losses or 12 wins.")).color(widgets::MUTED));
     egui::Grid::new("arena_runs").striped(true).spacing(vec2(14.0, 4.0)).show(ui, |ui| {
         for h in ["Started", "Class", "Record", ""] {
-            ui.label(RichText::new(h).strong());
+            ui.label(RichText::new(tr(h)).strong());
         }
         ui.end_row();
         for run in runs.iter().rev().take(20) {
@@ -966,6 +967,37 @@ fn arena_stats(ui: &mut Ui, runs: &[crate::store::ArenaRun]) {
 
 // ---- settings ----------------------------------------------------------------
 
+/// Where the updater is, and the button to install a newer version.
+fn update_status(ui: &mut Ui) {
+    use crate::update::State;
+    match crate::update::state() {
+        State::Idle => {}
+        State::Checking => {
+            ui.label(tr("Looking for a new version…"));
+        }
+        State::UpToDate => {
+            ui.label(RichText::new(tr("You have the latest version.")).color(widgets::GOOD));
+        }
+        State::Installing => {
+            ui.label(tr("Installing…"));
+        }
+        State::Failed(e) => {
+            ui.label(RichText::new(trf("Couldn't update: {}", &[&e])).color(widgets::ERROR));
+        }
+        State::Available(release) => {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(trf("Version {} is available.", &[&release.version])).color(widgets::GOOD).strong());
+                if ui.button(tr("Install and restart")).clicked() && crate::update::install(&release).is_ok() {
+                    ui.ctx().send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
+                }
+            });
+            if !release.notes.trim().is_empty() {
+                ui.label(RichText::new(release.notes.trim()).color(widgets::MUTED));
+            }
+        }
+    }
+}
+
 fn placement_row(ui: &mut Ui, label: &str, p: &mut Placement) {
     ui.checkbox(&mut p.show, label);
     ui.add(egui::Slider::new(&mut p.scale, 0.5..=2.0).text("size"));
@@ -976,27 +1008,33 @@ fn placement_row(ui: &mut Ui, label: &str, p: &mut Placement) {
 fn settings(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
     ScrollArea::vertical().show(ui, |ui| {
         let set: &mut Settings = &mut s.settings;
-        ui.heading("Overlay");
-        ui.checkbox(&mut set.overlay, "Show the overlay on Hearthstone");
-        ui.checkbox(&mut set.hide_in_background, "Hide it when Hearthstone isn't the active window");
-        ui.checkbox(&mut set.hide_in_menus, "Hide it outside of games");
-        ui.checkbox(&mut set.hide_in_spectator, "Hide it while spectating");
+        ui.heading(tr("Overlay"));
+        ui.checkbox(&mut set.overlay, tr("Show the overlay on Hearthstone"));
+        ui.checkbox(&mut set.hide_in_background, tr("Hide it when Hearthstone isn't the active window"));
+        ui.checkbox(&mut set.hide_in_menus, tr("Hide it outside of games"));
+        ui.checkbox(&mut set.hide_in_spectator, tr("Hide it while spectating"));
         ui.add_space(4.0);
         egui::Grid::new("placements").num_columns(3).spacing(vec2(12.0, 4.0)).show(ui, |ui| {
-            placement_row(ui, "Your deck", &mut set.player_deck);
-            placement_row(ui, "Opponent", &mut set.opponent_deck);
-            placement_row(ui, "Secrets", &mut set.secrets);
-            placement_row(ui, "Turn timers", &mut set.timers);
-            placement_row(ui, "Your counters", &mut set.player_counters);
-            placement_row(ui, "Opponent counters", &mut set.opponent_counters);
-            placement_row(ui, "Battlegrounds", &mut set.battlegrounds);
-            placement_row(ui, "Battery", &mut set.battery);
+            placement_row(ui, tr("Your deck"), &mut set.player_deck);
+            placement_row(ui, tr("Opponent"), &mut set.opponent_deck);
+            placement_row(ui, tr("Secrets"), &mut set.secrets);
+            placement_row(ui, tr("Turn timers"), &mut set.timers);
+            placement_row(ui, tr("Your counters"), &mut set.player_counters);
+            placement_row(ui, tr("Opponent counters"), &mut set.opponent_counters);
+            placement_row(ui, tr("Your effects"), &mut set.player_effects);
+            placement_row(ui, tr("Opponent effects"), &mut set.opponent_effects);
+            placement_row(ui, tr("Your max resources"), &mut set.player_resources);
+            placement_row(ui, tr("Opponent max resources"), &mut set.opponent_resources);
+            placement_row(ui, tr("Your attack"), &mut set.player_attack);
+            placement_row(ui, tr("Opponent attack"), &mut set.opponent_attack);
+            placement_row(ui, tr("Battlegrounds"), &mut set.battlegrounds);
+            placement_row(ui, tr("Battery"), &mut set.battery);
         });
         ui.horizontal(|ui| {
-            if ui.button("Move things around…").clicked() {
+            if ui.button(tr("Move things around…")).clicked() {
                 st.requests.push(Request::ToggleEdit);
             }
-            if ui.button("Reset positions").clicked() {
+            if ui.button(tr("Reset positions")).clicked() {
                 let d = Settings::default();
                 set.player_deck = d.player_deck;
                 set.opponent_deck = d.opponent_deck;
@@ -1004,100 +1042,118 @@ fn settings(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
                 set.timers = d.timers;
                 set.player_counters = d.player_counters;
                 set.opponent_counters = d.opponent_counters;
+                set.player_effects = d.player_effects;
+                set.opponent_effects = d.opponent_effects;
+                set.player_resources = d.player_resources;
+                set.opponent_resources = d.opponent_resources;
+                set.player_attack = d.player_attack;
+                set.opponent_attack = d.opponent_attack;
                 set.battlegrounds = d.battlegrounds;
                 set.battery = d.battery;
             }
         });
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            ui.label("Card bars");
+            ui.label(tr("Card bars"));
             egui::ComboBox::from_id_salt("theme")
                 .selected_text(match set.theme {
-                    CardTheme::Framed => "Framed (HDT)",
-                    CardTheme::Dark => "Dark",
-                    CardTheme::Classic => "Classic",
-                    CardTheme::Minimal => "Minimal",
+                    CardTheme::Framed => tr("Framed (HDT)"),
+                    CardTheme::Dark => tr("Dark"),
+                    CardTheme::Classic => tr("Classic"),
+                    CardTheme::Minimal => tr("Minimal"),
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut set.theme, CardTheme::Framed, "Framed (HDT)");
-                    ui.selectable_value(&mut set.theme, CardTheme::Dark, "Dark");
-                    ui.selectable_value(&mut set.theme, CardTheme::Classic, "Classic");
-                    ui.selectable_value(&mut set.theme, CardTheme::Minimal, "Minimal");
+                    ui.selectable_value(&mut set.theme, CardTheme::Framed, tr("Framed (HDT)"));
+                    ui.selectable_value(&mut set.theme, CardTheme::Dark, tr("Dark"));
+                    ui.selectable_value(&mut set.theme, CardTheme::Classic, tr("Classic"));
+                    ui.selectable_value(&mut set.theme, CardTheme::Minimal, tr("Minimal"));
                 });
-            ui.checkbox(&mut set.card_animations, "Card animations");
-            ui.checkbox(&mut set.draw_chance_box, "Draw chances box (yours)");
-            ui.checkbox(&mut set.opponent_draw_chance_box, "(theirs)");
+            ui.checkbox(&mut set.card_animations, tr("Card animations"));
+            ui.checkbox(&mut set.draw_chance_box, tr("Draw chances box (yours)"));
+            ui.checkbox(&mut set.opponent_draw_chance_box, tr("(theirs)"));
         });
         ui.horizontal(|ui| {
-            ui.checkbox(&mut set.mana_crystal, "Mana crystal instead of HDT's cost box");
-            ui.add_enabled_ui(set.mana_crystal, |ui| ui.checkbox(&mut set.rarity_mana, "coloured by rarity"));
+            ui.checkbox(&mut set.mana_crystal, tr("Mana crystal instead of HDT's cost box"));
+            ui.add_enabled_ui(set.mana_crystal, |ui| ui.checkbox(&mut set.rarity_mana, tr("coloured by rarity")));
         });
         ui.horizontal(|ui| {
-            if ui.button("Copy HDT's overlay settings").on_hover_text("Where HDT's deck lists sit, their size, and what they show").clicked() {
+            if ui.button(tr("Copy HDT's overlay settings")).on_hover_text(tr("Where HDT's deck lists sit, their size, and what they show")).clicked() {
                 crate::hdt_import::copy_overlay_settings(set);
             }
-            ui.label(RichText::new("Framed bars use your HDT's own pictures when it's installed.").color(widgets::MUTED));
+            ui.label(RichText::new(tr("Framed bars use your HDT's own pictures when it's installed.")).color(widgets::MUTED));
         });
         ui.columns(2, |cols| {
             let ui = &mut cols[0];
-            ui.label(RichText::new("Your deck").strong());
-            ui.checkbox(&mut set.deck_title, "Deck name");
-            ui.checkbox(&mut set.deck_record, "Record with the deck");
-            ui.checkbox(&mut set.remove_drawn_cards, "Remove drawn cards (instead of greying them)");
-            ui.checkbox(&mut set.highlight_in_hand, "Highlight cards in your hand");
-            ui.checkbox(&mut set.highlight_last_drawn, "Mark the card you drew last");
-            ui.checkbox(&mut set.highlight_discarded, "Tint cards you discarded");
-            ui.checkbox(&mut set.draw_chances, "Draw chance on hover");
-            ui.checkbox(&mut set.card_images, "Show the card on hover");
-            ui.checkbox(&mut set.deck_positions, "Cards known to be on top or at the bottom (Dredge)");
-            ui.checkbox(&mut set.sideboards, "E.T.C. and Zilliax sideboards");
+            ui.label(RichText::new(tr("Your deck")).strong());
+            ui.checkbox(&mut set.deck_title, tr("Deck name"));
+            ui.checkbox(&mut set.deck_record, tr("Record with the deck"));
+            ui.checkbox(&mut set.remove_drawn_cards, tr("Remove drawn cards (instead of greying them)"));
+            ui.checkbox(&mut set.highlight_in_hand, tr("Highlight cards in your hand"));
+            ui.checkbox(&mut set.highlight_last_drawn, tr("Mark the card you drew last"));
+            ui.checkbox(&mut set.highlight_discarded, tr("Tint cards you discarded"));
+            ui.checkbox(&mut set.draw_chances, tr("Draw chance on hover"));
+            ui.checkbox(&mut set.card_images, tr("Show the card on hover"));
+            ui.checkbox(&mut set.deck_positions, tr("Cards known to be on top or at the bottom (Dredge)"));
+            ui.checkbox(&mut set.sideboards, tr("E.T.C. and Zilliax sideboards"));
             let ui = &mut cols[1];
-            ui.label(RichText::new("Opponent").strong());
-            ui.checkbox(&mut set.opponent_hand, "Their hand: turn drawn and marks");
+            ui.label(RichText::new(tr("Opponent")).strong());
+            ui.checkbox(&mut set.opponent_hand, tr("Their hand: turn drawn and marks"));
             ui.add_enabled_ui(set.opponent_hand, |ui| {
-                ui.checkbox(&mut set.opponent_hand_on_cards, "…on their cards (not in this panel)");
+                ui.checkbox(&mut set.opponent_hand_on_cards, tr("…on their cards (not in this panel)"));
             });
-            ui.checkbox(&mut set.opponent_created, "Cards they created");
-            ui.checkbox(&mut set.opponent_known_in_deck, "Cards known to be in their deck");
-            ui.checkbox(&mut set.link_opponent_any_mode, "Use a linked deck outside Friendly games too");
-            ui.checkbox(&mut set.remove_eliminated_secrets, "Remove ruled-out secrets (instead of crossing out)");
-            ui.label(RichText::new("Both").strong());
-            ui.checkbox(&mut set.show_attack, "Board attack");
-            ui.checkbox(&mut set.show_fatigue, "Fatigue");
-            ui.checkbox(&mut set.show_max_resources, "Max mana, health and hand size when changed");
-            ui.checkbox(&mut set.show_active_effects, "Active effects (hover for the card behind each)");
-            ui.checkbox(&mut set.result_toast, "Game result message");
-            ui.checkbox(&mut set.flash_on_turn, "Flash the taskbar when your turn starts");
+            ui.checkbox(&mut set.opponent_created, tr("Cards they created"));
+            ui.checkbox(&mut set.opponent_known_in_deck, tr("Cards known to be in their deck"));
+            ui.checkbox(&mut set.link_opponent_any_mode, tr("Use a linked deck outside Friendly games too"));
+            ui.checkbox(&mut set.remove_eliminated_secrets, tr("Remove ruled-out secrets (instead of crossing out)"));
+            ui.label(RichText::new(tr("Both")).strong());
+            ui.checkbox(&mut set.show_attack, tr("Board attack"));
+            ui.checkbox(&mut set.board_entry_order, tr("Board entry order (the order minions came into play)"));
+            ui.checkbox(&mut set.show_fatigue, tr("Fatigue"));
+            ui.checkbox(&mut set.show_max_resources, tr("Max mana, health and hand size when changed"));
+            ui.checkbox(&mut set.show_active_effects, tr("Active effects (hover for the card behind each)"));
+            ui.checkbox(&mut set.result_toast, tr("Game result message"));
+            ui.checkbox(&mut set.flash_on_turn, tr("Flash the taskbar when your turn starts"));
             ui.horizontal(|ui| {
-                ui.label("Turn timer goes red with");
+                ui.label(tr("Turn timer goes red with"));
                 ui.add(egui::DragValue::new(&mut set.timer_alert_seconds).range(0..=75));
-                ui.label("s left");
+                ui.label(tr("s left"));
             });
         });
 
         ui.add_space(12.0);
-        ui.heading("Game history");
+        ui.heading(tr("Game history"));
         ui.horizontal_wrapped(|ui| {
-            ui.label("Record:");
+            ui.label(tr("Record:"));
             let r = &mut set.record;
-            ui.checkbox(&mut r.ranked, "Ranked");
-            ui.checkbox(&mut r.casual, "Casual");
-            ui.checkbox(&mut r.friendly, "Friendly");
-            ui.checkbox(&mut r.practice, "vs AI");
-            ui.checkbox(&mut r.arena, "Arena");
-            ui.checkbox(&mut r.brawl, "Brawl");
-            ui.checkbox(&mut r.battlegrounds, "Battlegrounds");
-            ui.checkbox(&mut r.other, "Other");
+            ui.checkbox(&mut r.ranked, tr("Ranked"));
+            ui.checkbox(&mut r.casual, tr("Casual"));
+            ui.checkbox(&mut r.friendly, tr("Friendly"));
+            ui.checkbox(&mut r.practice, tr("vs AI"));
+            ui.checkbox(&mut r.arena, tr("Arena"));
+            ui.checkbox(&mut r.brawl, tr("Brawl"));
+            ui.checkbox(&mut r.battlegrounds, tr("Battlegrounds"));
+            ui.checkbox(&mut r.other, tr("Other"));
         });
-        ui.checkbox(&mut set.discard_zero_turn_games, "Skip games that end before turn 1");
-        ui.checkbox(&mut set.note_after_game, "Ask for a note after each game");
-        ui.checkbox(&mut set.save_replays, "Keep each game's log (for the game log view)");
-        ui.checkbox(&mut set.auto_import_decks, "Add all my decks when Hearthstone shows them");
+        ui.checkbox(&mut set.discard_zero_turn_games, tr("Skip games that end before turn 1"));
+        ui.checkbox(&mut set.note_after_game, tr("Ask for a note after each game"));
+        ui.checkbox(&mut set.save_replays, tr("Keep each game's log (for the game log view)"));
+        ui.checkbox(&mut set.auto_import_decks, tr("Add all my decks when Hearthstone shows them"));
 
         ui.add_space(12.0);
-        ui.heading("App");
+        ui.heading(tr("App"));
         ui.horizontal(|ui| {
-            ui.label("Card language");
+            ui.label(tr("Window language"));
+            let same = tr("Same as the cards");
+            let current = super::i18n::LANGUAGES.iter().find(|(c, _)| *c == set.window_language).map_or(same, |(_, n)| n);
+            egui::ComboBox::from_id_salt("window-lang").selected_text(current).show_ui(ui, |ui| {
+                ui.selectable_value(&mut set.window_language, String::new(), same);
+                for (code, name) in super::i18n::LANGUAGES {
+                    ui.selectable_value(&mut set.window_language, code.to_string(), *name);
+                }
+            });
+        });
+        ui.horizontal(|ui| {
+            ui.label(tr("Card language"));
             let current = LANGUAGES.iter().find(|(c, _)| *c == set.language).map_or(set.language.as_str(), |(_, n)| n);
             let before = set.language.clone();
             egui::ComboBox::from_id_salt("lang").selected_text(current).show_ui(ui, |ui| {
@@ -1108,34 +1164,34 @@ fn settings(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
             if set.language != before {
                 st.requests.push(Request::ReloadCards);
             }
-            if ui.button("Refresh card data").clicked() {
+            if ui.button(tr("Refresh card data")).clicked() {
                 st.requests.push(Request::ReloadCards);
             }
         });
         let mut autostart = platform::starts_with_windows();
-        if ui.checkbox(&mut autostart, "Start with Windows").changed() {
+        if ui.checkbox(&mut autostart, tr("Start with Windows")).changed() {
             st.autostart_msg = platform::set_start_with_windows(autostart).err();
         }
         if let Some(msg) = &st.autostart_msg {
             ui.label(RichText::new(msg).color(widgets::ERROR));
         }
-        ui.checkbox(&mut set.close_with_hearthstone, "Close when Hearthstone closes");
+        ui.checkbox(&mut set.close_with_hearthstone, tr("Close when Hearthstone closes"));
 
         ui.add_space(6.0);
-        ui.label(RichText::new("Hotkeys").strong());
+        ui.label(RichText::new(tr("Hotkeys")).strong());
         egui::Grid::new("hotkeys").num_columns(2).spacing(vec2(12.0, 4.0)).show(ui, |ui| {
-            ui.label("Show or hide the overlay");
+            ui.label(tr("Show or hide the overlay"));
             ui.text_edit_singleline(&mut set.hotkeys.toggle_overlay);
             ui.end_row();
-            ui.label("Move overlay things");
+            ui.label(tr("Move overlay things"));
             ui.text_edit_singleline(&mut set.hotkeys.edit_overlay);
             ui.end_row();
-            ui.label("Bring this window back");
+            ui.label(tr("Bring this window back"));
             ui.text_edit_singleline(&mut set.hotkeys.show_window);
             ui.end_row();
         });
         ui.horizontal(|ui| {
-            if ui.button("Apply hotkeys").clicked() {
+            if ui.button(tr("Apply hotkeys")).clicked() {
                 st.requests.push(Request::ApplyHotkeys);
             }
             if let Some(msg) = &st.hotkey_msg {
@@ -1144,19 +1200,35 @@ fn settings(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
         });
 
         ui.add_space(12.0);
-        ui.heading("Data");
+        ui.heading(tr("Updates"));
         ui.horizontal(|ui| {
-            if ui.button("Open data folder").clicked() {
+            ui.label(tr("GitHub repository"));
+            ui.add(egui::TextEdit::singleline(&mut set.update_repo).hint_text(tr("owner/name")).desired_width(220.0));
+            if ui.add_enabled(!set.update_repo.trim().is_empty(), egui::Button::new(tr("Check now"))).clicked() {
+                let ctx = ui.ctx().clone();
+                crate::update::check(&set.update_repo, move || ctx.request_repaint());
+            }
+        });
+        ui.checkbox(&mut set.check_updates, tr("Look for a new version at each start"));
+        ui.label(RichText::new(trf("This is version {}.", &[&env!("CARGO_PKG_VERSION")])).color(widgets::MUTED));
+        update_status(ui);
+
+        ui.add_space(12.0);
+        ui.heading(tr("Data"));
+        ui.horizontal(|ui| {
+            if ui.button(tr("Open data folder")).clicked() {
                 platform::open(&crate::cards::data_dir().display().to_string());
             }
             let hdt = crate::hdt_import::hdt_data_dir();
-            if ui.add_enabled(hdt.is_some(), egui::Button::new("Import from Hearthstone Deck Tracker")).clicked() {
+            if ui.add_enabled(hdt.is_some(), egui::Button::new(tr("Import from Hearthstone Deck Tracker"))).clicked() {
                 st.hdt_msg = Some(match crate::hdt_import::import(s) {
-                    Ok(sum) => format!(
+                    Ok(sum) => trf(
                         "Imported {} decks and {} games{}.",
-                        sum.decks,
-                        sum.games,
-                        if sum.skipped > 0 { format!(" ({} games were already here)", sum.skipped) } else { String::new() }
+                        &[
+                            &sum.decks,
+                            &sum.games,
+                            &if sum.skipped > 0 { trf(" ({} games were already here)", &[&sum.skipped]) } else { String::new() },
+                        ],
                     ),
                     Err(e) => e,
                 });

@@ -1,0 +1,221 @@
+All modes
+Ranked
+Casual
+vs AI
+Friendly
+Arena
+Brawl
+Battlegrounds
+Other
+All time
+Today
+Last 7 days
+Last 30 days
+Last 365 days
+Home
+Decks
+History
+Stats
+Settings
+Done editing overlay
+Edit overlay
+Status
+Hearthstone
+running
+not running
+Start Hearthstone
+Logs
+Hearthstone's logs weren't found (start with --hs-dir)
+looking…
+Card data
+loading…
+ready ({})
+Screen
+Overlay
+Show the overlay on Hearthstone
+Done editing
+Move things around…
+Hotkeys: {} shows/hides it, {} edits it, {} brings this window back.
+Now
+Playing {} against {} ({}), turn {}.
+No game in progress.
+Tracking "{}" ({}–{}).
+Change
+No deck selected: it's picked up when you queue, or choose one.
+Opponent's deck
+Recent games
+None yet. Games are added here when they end.
+Linked "{}" ({} cards) for this game.
+Unlink
+Not shown in this game: linked decks are for Friendly games unless you allow them everywhere in Settings.
+Paste their deck code to see what's left of it. It's unlinked when the game ends.
+AAECA…
+Link
+Win
+Loss
+Tie
+?
+Search decks
+Archived
+No decks yet. They're added when Hearthstone shows your collection or you queue, or paste a code below.
+Import a deck code
+AAECA… or Hearthstone's whole export
+Import
+Imported deck
+Imported.
+Pick a deck on the left.
+Save
+Rename
+{} · added {} · from {}
+Tracking this deck
+Stop
+Track this deck
+Copy deck code
+Unarchive
+Archive
+Really delete?
+Delete
+Changed {} time(s); games keep the list they were played with.
+This deck's code can't be read.
+{} cards
+Mana curve
+Record with this deck
+No games yet.
+vs
+W–L
+Win rate
+All
+Any format
+Standard
+Wild
+Any deck
+Wins and losses
+Wins
+Losses
+Opponent or note
+{} games · {}–{}
+Show game log
+Couldn't open the game log: {}
+Delete game
+Note
+Cards they showed
+No games match.
+Going first
+With the Coin
+By opponent class
+By deck
+({} without a list)
+Battlegrounds: {} games
+Average place {} · top 4 in {} of {}
+Arena: {} runs
+{} wins per finished run · best {}
+Runs are worked out from your Arena games: same class until 3 losses or 12 wins.
+Looking for a new version…
+You have the latest version.
+Installing…
+Couldn't update: {}
+Version {} is available.
+Install and restart
+Hide it when Hearthstone isn't the active window
+Hide it outside of games
+Hide it while spectating
+Your deck
+Opponent
+Secrets
+Turn timers
+Your counters
+Opponent counters
+Your effects
+Opponent effects
+Your max resources
+Opponent max resources
+Your attack
+Opponent attack
+Battery
+Reset positions
+Card bars
+Framed (HDT)
+Dark
+Classic
+Minimal
+Card animations
+Draw chances box (yours)
+(theirs)
+Mana crystal instead of HDT's cost box
+coloured by rarity
+Copy HDT's overlay settings
+Where HDT's deck lists sit, their size, and what they show
+Framed bars use your HDT's own pictures when it's installed.
+Deck name
+Record with the deck
+Remove drawn cards (instead of greying them)
+Highlight cards in your hand
+Mark the card you drew last
+Tint cards you discarded
+Draw chance on hover
+Show the card on hover
+Cards known to be on top or at the bottom (Dredge)
+E.T.C. and Zilliax sideboards
+Their hand: turn drawn and marks
+…on their cards (not in this panel)
+Cards they created
+Cards known to be in their deck
+Use a linked deck outside Friendly games too
+Remove ruled-out secrets (instead of crossing out)
+Both
+Board attack
+Board entry order (the order minions came into play)
+Fatigue
+Max mana, health and hand size when changed
+Active effects (hover for the card behind each)
+Game result message
+Flash the taskbar when your turn starts
+Turn timer goes red with
+s left
+Game history
+Record:
+Skip games that end before turn 1
+Ask for a note after each game
+Keep each game's log (for the game log view)
+Add all my decks when Hearthstone shows them
+App
+Window language
+Same as the cards
+Card language
+Refresh card data
+Start with Windows
+Close when Hearthstone closes
+Hotkeys
+Show or hide the overlay
+Move overlay things
+Bring this window back
+Apply hotkeys
+Updates
+GitHub repository
+owner/name
+Check now
+Look for a new version at each start
+This is version {}.
+Data
+Open data folder
+Import from Hearthstone Deck Tracker
+Imported {} decks and {} games{}.
+ ({} games were already here)
+"{}" isn't a hotkey (try e.g. Ctrl+Shift+O)
+{} is taken by another program
+Hotkeys are active.
+Note for this game
+Anything to remember about that game?
+Skip
+My deck
+Couldn't read that deck code: {}
+Date
+Mode
+Deck
+Result
+Turns
+Length
+Coin
+Started
+Class
+Record

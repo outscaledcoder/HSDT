@@ -29,7 +29,7 @@ the related-card features.
 | Deck title and record on the overlay | `ShowDeckTitle`, `ShowDeckWins` | ✅ |
 | Opponent: cards played from deck, created cards | `OpponentIncludeCreated` | ✅ |
 | Opponent hand: turn drawn, mulligan, coin, returned, created-by, stolen | `HideOpponentCardAge`, `HideOpponentCardMarks` | ✅ in the opponent panel (the Coin is spotted even when it's dealt face down) |
-| …drawn on the opponent's actual hand cards, as HDT does | `HideOpponentCardAge`, `HideOpponentCardMarks` | ✅ on by default (Settings: *…on their cards*); positions fitted to the game's layout for 1–10 cards, not yet checked in a live game |
+| …drawn on the opponent's actual hand cards, as HDT does | `HideOpponentCardAge`, `HideOpponentCardMarks` | ✅ on by default (Settings: *…on their cards*); HDT's own badge and icons (read from its .exe), drawn-by and forged marks; positions measured in games; checked in live games |
 | Link the opponent's deck (paste their code, track what's left) | `EnableLinkOpponentDeckInNonFriendly` | ✅ (Friendly games unless allowed everywhere; unlinked when the game ends) |
 | Secrets helper with automatic elimination | `HideSecrets`, `AutoGrayoutSecrets`, `RemoveSecretsFromList` | ✅ |
 | Turn timer and total time per player, alert | `HideTimers`, `TimerAlert`, `TimerAlertSeconds` | ✅ |
@@ -44,7 +44,7 @@ the related-card features.
 | Related cards (per-card "what this generates") | `HidePlayerRelatedCards`, `HideOpponentRelatedCards` | ⏳ partly possible: HDT keeps or downloads per-card data; an approximation from the card data is planned |
 | Highlight synergies | `HidePlayerHighlightSynergies` | ⏳ partly possible, same reason |
 | The Outfinder (pool of cards a random or Discover effect can give) | `OutfinderEnabled` | ⏳ partly possible: the pool can be worked out, but HDT's trait tags (removal, card draw…) come from HSReplay.net |
-| Board entry order | `ShowBoardEntryOrder` | ⏳ later |
+| Board entry order | `ShowBoardEntryOrder` | ✅ HDT's badges and layout; where minions are on screen comes from the log's on-screen copy (HDT reads the game's memory) |
 | Mulligan guide (stats per card) | `EnableMulliganGuide` | ❌ HSReplay.net premium data |
 | Opponent deck prediction | — | ❌ HSReplay.net archetype data |
 
@@ -56,7 +56,7 @@ the related-card features.
 | Arena: track games and runs | ✅ games and runs; runs are worked out from the games (same class until 3 losses or 12 wins), since the logs don't mark a new draft. No deck list in Arena: the overlay shows what you've drawn |
 | Arena draft helper (Arenasmith), pick overlay | ❌ memory reading + HSReplay.net premium |
 | Battlegrounds: minions by tier and tribe, turn counter, results | ✅ |
-| Battlegrounds: opponents' last-seen boards | ⏳ later |
+| Battlegrounds: opponents' last-seen boards | ✅ hover an opponent in the leaderboard: their board as your last combat with them began, and how many turns ago |
 | Bob's Buddy combat simulator | ❌ closed-source DLL; a simulator is a project of its own |
 | Battlegrounds hero/quest/trinket stats, comp guides, meta snapshot, tier 7 | ❌ HSReplay.net services |
 | Mercenaries tasks and ability overlay | ❌ memory reading; mode is retired |
@@ -83,5 +83,5 @@ the related-card features.
 | HSReplay.net upload, collection sync, sign-in | ❌ needs HSReplay's API and account |
 | Twitch extension | ❌ HSReplay/Twitch service |
 | Plugins | ❌ HDT's are C#/.NET |
-| Auto-update | ⏳ later |
-| UI translations | ⏳ later |
+| Auto-update | ✅ from GitHub Releases (the repository set in Settings) |
+| UI translations | ✅ the 14 card languages |

@@ -334,12 +334,17 @@ fn poll_power(sess: &mut Session, shared: &SharedState) -> bool {
         return false;
     }
     let live = sess.caught_up;
-    // Parse outside the lock; catching up on a long log can take a moment.
+    // Parse outside the lock; catching up on a long log can take a moment. The game's
+    // own lines drive everything; the on-screen copies (PowerTaskList) only say where
+    // cards are shown, for the hand markers.
     let parsed: Vec<_> = lines
         .into_iter()
         .filter_map(|l| {
-            let event = power::parse_line(&l)?;
-            Some((power::line_time(&l), event, l))
+            if let Some(event) = power::parse_line(&l) {
+                return Some((power::line_time(&l), event, Some(l)));
+            }
+            let event = power::parse_shown_line(&l)?;
+            Some((power::line_time(&l), event, None))
         })
         .collect();
 
@@ -348,6 +353,10 @@ fn poll_power(sess: &mut Session, shared: &SharedState) -> bool {
         if let Some(t) = time {
             s.game.set_time(t);
         }
+        let Some(line) = line else {
+            s.game.apply_shown(event);
+            continue;
+        };
         if matches!(event, power::PowerEvent::CreateGame) {
             sess.game_lines.clear();
         }
