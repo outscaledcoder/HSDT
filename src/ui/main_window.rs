@@ -1025,6 +1025,8 @@ fn settings(ui: &mut Ui, st: &mut MainState, s: &mut Shared) {
                     ui.selectable_value(&mut set.theme, CardTheme::Minimal, "Minimal");
                 });
             ui.checkbox(&mut set.card_animations, "Card animations");
+            ui.checkbox(&mut set.draw_chance_box, "Draw chances box (yours)");
+            ui.checkbox(&mut set.opponent_draw_chance_box, "(theirs)");
         });
         ui.horizontal(|ui| {
             ui.checkbox(&mut set.mana_crystal, "Mana crystal instead of HDT's cost box");

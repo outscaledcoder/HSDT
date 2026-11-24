@@ -65,6 +65,12 @@ fn apply_overlay_settings(xml: &str, set: &mut crate::settings::Settings) {
     if let Some(v) = flag("OverlayCardAnimations") {
         set.card_animations = v;
     }
+    if let Some(v) = flag("HideDrawChances") {
+        set.draw_chance_box = !v;
+    }
+    if let Some(v) = flag("HideOpponentDrawChances") {
+        set.opponent_draw_chance_box = !v;
+    }
     if let (Some(age), Some(marks)) = (flag("HideOpponentCardAge"), flag("HideOpponentCardMarks")) {
         set.opponent_hand = !(age && marks);
     }

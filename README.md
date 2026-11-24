@@ -20,11 +20,11 @@ long list shrinks to fit). Every part can be dragged elsewhere, resized, faded o
   Dredge), cards **created** and shuffled in (including face-down ones), and **E.T.C. /
   Zilliax sideboards**. A bar at the bottom shows your hand and deck counts.
 - **Opponent:** the cards they've played from their deck, cards they created, and cards
-  known to be in their deck. **On each card in their hand** (as in HDT, or in the panel if
-  you prefer), a marker like the back of a used hero power: the turn it arrived, an icon
-  if it's the Coin, a mulligan replacement or a kept card, a returned or stolen card, or
-  a created one; and a picture of the card itself when it's known, or of the card that
-  created it, so you can tell what kind of card it is. Hover it to see that card. Paste their
+  known to be in their deck. **On each card in their hand**, HDT's marker (or the same in
+  the panel, if you prefer): the turn it arrived, an icon if it's the Coin, a mulligan
+  replacement or a kept card, a returned, created, forged one or one **drawn by** a card;
+  and a picture of the card itself when it's known, else of the card that created or drew
+  it, so you can tell what kind of card it is. Hover it to see that card. Paste their
   deck code to **link their deck** and see what's left of it.
 - **Secrets:** the enemy's face-down secrets and what each can still be. Secrets are
   ruled out as you do things that would have set them off.
@@ -39,11 +39,13 @@ long list shrinks to fit). Every part can be dragged elsewhere, resized, faded o
 - A message with the result when a game ends, and optionally your battery level.
 
 The default bar style, **Framed (HDT)**, is HDT's dark theme: if HDT is installed, the
-bars and the hand/deck counter box are drawn from **HDT's own pictures** in its install
-folder (read while running, never copied into this project), laid out as HDT lays them
-out, in HDT's font (Chunkfive, bundled under the SIL Open Font License, see
-`assets/fonts`). Created cards sit in the list with HDT's gift icon, new cards grow in
-and changed counts flash, as in HDT. Without HDT, the tracker draws a copy of the same.
+bars, the hand/deck counter box, the draw-chance boxes and the hand markers are drawn
+from **HDT's own pictures** in its install (the theme folders, and the pictures built
+into HearthstoneDeckTracker.exe; read while running, never copied into this project),
+laid out as HDT lays them out, in HDT's font (Chunkfive, bundled under the SIL Open Font
+License, see `assets/fonts`). Created cards sit in the list with HDT's gift icon; new
+cards grow in, changed counts flash, and cards that leave flash and fade out, as in HDT.
+Without HDT, the tracker draws a copy of the same.
 On first start it copies HDT's overlay settings (where the lists sit, their size, what
 they show); Settings → *Copy HDT's overlay settings* does it again. A **mana crystal**
 (optionally tinted by rarity) can replace HDT's cost box. The other bar styles are Dark,

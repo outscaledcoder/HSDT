@@ -105,6 +105,10 @@ pub enum Mark {
     Mulligan,
     /// In their opening hand and kept through the mulligan.
     Kept,
+    /// Drawn from their deck by a card's effect (its name).
+    DrawnBy(String),
+    /// Forged while in their hand.
+    Forged,
     /// Bounced back from the board or graveyard.
     Returned,
     /// Made by another card (its name).
@@ -549,13 +553,22 @@ pub fn opponent_hand(game: &Game, db: &CardDb) -> Vec<HandCard> {
             if e.is_stolen() {
                 marks.push(Mark::Stolen);
             }
+            let card_of = |id: Option<u32>| game.entities.get(&id?)?.card_id.clone();
+            let drawer = card_of(e.drawn_by).filter(|_| !created);
+            if let Some(by) = &drawer {
+                marks.push(Mark::DrawnBy(db.name(by).to_string()));
+            }
+            if e.tag("FORGED") == Some("1") {
+                marks.push(Mark::Forged);
+            }
             let turn = e.entered_hand_turn.unwrap_or(0).div_ceil(2);
             if turn == 0 && marks.is_empty() {
                 marks.push(Mark::Kept);
             }
             let card_id = e.card_id.clone().filter(|_| !e.is_coin());
-            let creator = || game.entities.get(&e.creator()?)?.card_id.clone();
-            let source = card_id.clone().or_else(|| if created { creator() } else { None });
+            // HDT pictures the card itself when it's known, else what created it, else
+            // what drew it.
+            let source = card_id.clone().or_else(|| if created { card_of(e.creator()) } else { None }).or(drawer);
             HandCard { turn, marks, card_id, source }
         })
         .collect()

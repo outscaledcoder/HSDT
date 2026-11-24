@@ -79,6 +79,7 @@ impl Images {
                 }
             });
         }
+        preload_hdt_embedded();
         this
     }
 
@@ -105,6 +106,24 @@ impl Images {
             || cards::render_url(card_id, locale),
             || data_dir().join("renders").join(locale).join(format!("{card_id}.png")),
         )
+    }
+
+    /// One of the pictures built into HDT's program (`name` as HDT stores it, e.g.
+    /// "images/card-marker.png"), if HDT is installed and they've been read (they're
+    /// read in the background at startup).
+    pub fn hdt_embedded(&self, name: &'static str) -> Option<TextureId> {
+        let bytes = hdt_embedded_pictures().get()?.get(name);
+        let mut cache = self.hdt.lock().unwrap();
+        cache
+            .entry(name)
+            .or_insert_with(|| {
+                let img = image::load_from_memory_with_format(bytes?, image::ImageFormat::Png).ok()?.to_rgba8();
+                let size = [img.width() as usize, img.height() as usize];
+                let image = ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+                Some(self.ctx.load_texture(format!("hdt/{name}"), image, TextureOptions::LINEAR))
+            })
+            .as_ref()
+            .map(TextureHandle::id)
     }
 
     /// One of HDT's theme pictures (`path` under Images\Themes, e.g. "Bars/dark/frame.png"),
@@ -136,6 +155,89 @@ impl Images {
             }
         }
     }
+}
+
+/// The pictures built into HDT's program that the overlay uses (the hand markers'
+/// badge and icons). Filled in the background by `preload_hdt_embedded`.
+fn hdt_embedded_pictures() -> &'static std::sync::OnceLock<HashMap<String, Vec<u8>>> {
+    static PICTURES: std::sync::OnceLock<HashMap<String, Vec<u8>>> = std::sync::OnceLock::new();
+    &PICTURES
+}
+
+/// Reads HDT's built-in pictures from its program file in the user's install, in the
+/// background. WPF keeps them in a .NET resources block inside the .exe; only the
+/// hand markers' pictures are kept, and nothing is copied into this project.
+pub fn preload_hdt_embedded() {
+    thread::spawn(|| {
+        let pictures = hdt_themes_dir()
+            .and_then(|themes| themes.parent()?.parent().map(|app| app.join("HearthstoneDeckTracker.exe")))
+            .and_then(|exe| std::fs::read(exe).ok())
+            .map(|data| {
+                let wanted = |name: &str| name == "images/card-marker.png" || name.starts_with("images/card-icon-");
+                let starts = data.windows(4).enumerate().filter(|(_, w)| *w == [0xCE, 0xCA, 0xEF, 0xBE]).map(|(i, _)| i);
+                starts.filter_map(|at| dotnet_resources(&data, at, &wanted)).flatten().collect()
+            })
+            .unwrap_or_default();
+        let _ = hdt_embedded_pictures().set(pictures);
+    });
+}
+
+/// The entries of a .NET resources block (the format `System.Resources.ResourceWriter`
+/// writes) starting at `start`, keeping the named ones whose value is a byte array or
+/// stream. None if it isn't one.
+fn dotnet_resources(data: &[u8], start: usize, wanted: &dyn Fn(&str) -> bool) -> Option<Vec<(String, Vec<u8>)>> {
+    let int = |p: usize| Some(i32::from_le_bytes(data.get(p..p + 4)?.try_into().ok()?));
+    let size = |p: usize| int(p).and_then(|v| usize::try_from(v).ok());
+    // A 7-bit encoded length, as .NET's BinaryReader writes them.
+    let length = |mut p: usize| -> Option<(usize, usize)> {
+        let mut value = 0usize;
+        for shift in (0..35).step_by(7) {
+            let byte = *data.get(p)?;
+            p += 1;
+            value |= usize::from(byte & 0x7f) << shift;
+            if byte < 0x80 {
+                return Some((value, p));
+            }
+        }
+        None
+    };
+    if int(start)? as u32 != 0xBEEF_CACE {
+        return None;
+    }
+    // Resource manager header (magic, version, size of the rest of it), then the reader's.
+    let mut p = start + 12 + size(start + 8)?;
+    let (count, types) = (size(p + 4)?, size(p + 8)?);
+    if count > 100_000 || types > 1_000 {
+        return None;
+    }
+    p += 12;
+    for _ in 0..types {
+        let (len, after) = length(p)?;
+        p = after + len;
+    }
+    // Padded to 8 bytes, then the names' hashes and positions, then where the data starts.
+    p += (8 - (p - start) % 8) % 8;
+    p += 4 * count;
+    let positions: Vec<usize> = (0..count).map(|i| size(p + 4 * i)).collect::<Option<_>>()?;
+    p += 4 * count;
+    let data_start = start + size(p)?;
+    let names = p + 4;
+    let mut out = Vec::new();
+    for at in positions {
+        let (len, q) = length(names + at)?;
+        let units: Vec<u16> = data.get(q..q + len)?.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let name = String::from_utf16_lossy(&units);
+        if !wanted(&name) {
+            continue;
+        }
+        let (kind, d) = length(data_start + size(q + len)?)?;
+        // 0x20: byte array, 0x21: stream; both a length and the bytes.
+        if kind == 0x20 || kind == 0x21 {
+            let n = size(d)?;
+            out.push((name, data.get(d + 4..d + 4 + n)?.to_vec()));
+        }
+    }
+    Some(out)
 }
 
 /// Card IDs and locales become file names, so only allow what real ones contain.
@@ -185,8 +287,63 @@ fn clear_tile_padding(img: &mut image::RgbaImage) {
 
 #[cfg(test)]
 mod tests {
-    use super::clear_tile_padding;
+    use super::{clear_tile_padding, dotnet_resources};
     use image::{Rgba, RgbaImage};
+
+    /// A .NET resources block as ResourceWriter lays it out, with `entries` as streams.
+    fn resources(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut b = Vec::new();
+        let i32le = |b: &mut Vec<u8>, v: i32| b.extend_from_slice(&v.to_le_bytes());
+        i32le(&mut b, 0xBEEF_CACEu32 as i32);
+        i32le(&mut b, 1);
+        let reader = b"\x05Reader\x03Set";
+        i32le(&mut b, reader.len() as i32);
+        b.extend_from_slice(reader);
+        i32le(&mut b, 2);
+        i32le(&mut b, entries.len() as i32);
+        i32le(&mut b, 1);
+        b.push(4);
+        b.extend_from_slice(b"Type");
+        while b.len() % 8 != 0 {
+            b.push(b'P');
+        }
+        let mut names = Vec::new();
+        let mut values = Vec::new();
+        let mut positions = Vec::new();
+        for (name, bytes) in entries {
+            positions.push(names.len() as i32);
+            let utf16: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            names.push(utf16.len() as u8);
+            names.extend_from_slice(&utf16);
+            names.extend_from_slice(&(values.len() as i32).to_le_bytes());
+            values.push(0x21);
+            values.extend_from_slice(&(bytes.len() as i32).to_le_bytes());
+            values.extend_from_slice(bytes);
+        }
+        for _ in entries {
+            i32le(&mut b, 0); // hashes, unused here
+        }
+        for pos in positions {
+            i32le(&mut b, pos);
+        }
+        let data_start = b.len() + 4 + names.len();
+        i32le(&mut b, data_start as i32);
+        b.extend_from_slice(&names);
+        b.extend_from_slice(&values);
+        b
+    }
+
+    #[test]
+    fn reads_pictures_from_dotnet_resources() {
+        let mut exe = b"MZ some program bytes".to_vec();
+        let at = exe.len();
+        exe.extend(resources(&[("images/card-marker.png", b"marker"), ("styles/x.baml", b"no"), ("images/card-icon-coin.png", b"coin")]));
+        let wanted = |n: &str| n.starts_with("images/");
+        let found = dotnet_resources(&exe, at, &wanted).expect("parses");
+        assert_eq!(found, vec![("images/card-marker.png".to_string(), b"marker".to_vec()), ("images/card-icon-coin.png".to_string(), b"coin".to_vec())]);
+        // Anywhere else is not a resources block.
+        assert!(dotnet_resources(&exe, 0, &wanted).is_none());
+    }
 
     fn tile(white: std::ops::Range<u32>) -> RgbaImage {
         RgbaImage::from_fn(256, 59, |x, _| if white.contains(&x) { Rgba([255, 255, 255, 255]) } else { Rgba([90, 40, 160, 255]) })

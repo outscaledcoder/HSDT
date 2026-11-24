@@ -39,6 +39,8 @@ pub struct Entity {
     pub mulligan_replacement: bool,
     /// Came back to hand from the board or the graveyard, so everyone knows what it is.
     pub returned: bool,
+    /// The card whose effect drew it from the deck (not the turn's draw).
+    pub drawn_by: Option<u32>,
     /// Hearthstone's turn counter when it was played.
     pub played_turn: Option<u32>,
     /// Went from the hand to the graveyard without being played.
@@ -184,6 +186,8 @@ pub struct Game {
     raw_time: f64,
     day_offset: f64,
     block_depth: u32,
+    /// The entity behind each open block, innermost last.
+    block_sources: Vec<Option<u32>>,
     /// The top-level action being played out, judged against the enemy's secrets
     /// when it ends.
     action: Option<Action>,
@@ -302,9 +306,12 @@ impl Game {
                     self.begin_action(&block_type, entity.as_ref(), target.as_ref());
                 }
                 self.block_depth += 1;
+                let source = entity.as_ref().and_then(|e| self.resolve(e));
+                self.block_sources.push(source);
             }
             E::BlockEnd => {
                 self.block_depth = self.block_depth.saturating_sub(1);
+                self.block_sources.pop();
                 if self.block_depth == 0 {
                     if let Some(action) = self.action.take() {
                         action.apply(&mut self.secrets);
@@ -461,6 +468,15 @@ impl Game {
         // Cards dealt before the first turn count as turn 0, the starting hand.
         let turn = if self.play_started { self.turn } else { 0 };
         let in_mulligan = !self.play_started && self.setup_done;
+        // A card's effect running (not the game's or a player's, like the turn's draw).
+        let effect_source = self
+            .block_sources
+            .iter()
+            .rev()
+            .flatten()
+            .copied()
+            .find(|&s| s != self.game_entity_id && !self.players.iter().any(|p| p.entity_id == s))
+            .filter(|_| self.play_started);
         let e = self.entity_mut(id);
         let mut zone_change = None;
         let mut damage_taken = false;
@@ -474,6 +490,9 @@ impl Game {
                     e.entered_hand_turn = Some(turn);
                     if matches!(old.as_deref(), Some("PLAY" | "GRAVEYARD" | "SECRET")) {
                         e.returned = true;
+                    }
+                    if old.as_deref() == Some("DECK") {
+                        e.drawn_by = effect_source.filter(|&s| s != id);
                     }
                 }
                 if value == "DECK" && old.as_deref() == Some("HAND") && in_mulligan {
@@ -1012,6 +1031,40 @@ mod tests {
         ]));
         assert!(!g.entities[&4].discarded);
         assert!(g.entities[&5].discarded);
+    }
+
+    /// HDT's "drawn by": a card's effect drawing from the deck, not the turn's draw.
+    #[test]
+    fn remembers_which_card_drew_a_card() {
+        let g = run(&log(&[
+            "CREATE_GAME",
+            "    GameEntity EntityID=1",
+            "    Player EntityID=2 PlayerID=1 GameAccountId=[hi=1 lo=1]",
+            "    Player EntityID=3 PlayerID=2 GameAccountId=[hi=1 lo=2]",
+            "    FULL_ENTITY - Creating ID=10 CardID=CS2_023",
+            "        tag=ZONE value=HAND",
+            "        tag=CONTROLLER value=2",
+            "    FULL_ENTITY - Creating ID=11 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=2",
+            "    FULL_ENTITY - Creating ID=12 CardID=",
+            "        tag=ZONE value=DECK",
+            "        tag=CONTROLLER value=2",
+            "TAG_CHANGE Entity=GameEntity tag=STEP value=MAIN_READY",
+            // the turn's draw
+            "BLOCK_START BlockType=TRIGGER Entity=GameEntity EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    TAG_CHANGE Entity=11 tag=ZONE value=HAND",
+            "BLOCK_END",
+            // Arcane Intellect draws one
+            "BLOCK_START BlockType=PLAY Entity=10 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    TAG_CHANGE Entity=10 tag=ZONE value=PLAY",
+            "    BLOCK_START BlockType=POWER Entity=10 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "        TAG_CHANGE Entity=12 tag=ZONE value=HAND",
+            "    BLOCK_END",
+            "BLOCK_END",
+        ]));
+        assert_eq!(g.entities[&11].drawn_by, None, "the turn's draw");
+        assert_eq!(g.entities[&12].drawn_by, Some(10));
     }
 
     /// Secrets only go off on their owner's opponent's turn: the enemy hurting their

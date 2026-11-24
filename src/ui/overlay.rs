@@ -88,6 +88,7 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
             images_left: true,
             max_height: settings.player_deck_height,
             animate: settings.card_animations,
+            chances: v.counts.filter(|_| settings.draw_chance_box).map(|(_, deck)| ChanceBox::Player { deck }),
         };
         hover = hover.or(deck_panel(ui, images, f, &style, &mut settings.player_deck, &panel, win));
     }
@@ -118,6 +119,11 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
             images_left: false,
             max_height: settings.opponent_deck_height,
             animate: settings.card_animations,
+            chances: v.counts.filter(|_| settings.opponent_draw_chance_box).map(|(hand, deck)| ChanceBox::Opponent {
+                deck,
+                hand,
+                coin: f.view.opponent_hand.iter().any(|c| c.marks.contains(&Mark::Coin)),
+            }),
         };
         hover = hover.or(deck_panel(ui, images, f, &opp_style, &mut settings.opponent_deck, &panel, win));
     }
@@ -235,46 +241,162 @@ struct Panel<'a> {
     max_height: f32,
     /// HDT's card animations: new rows grow in, changed counts flash.
     animate: bool,
+    /// HDT's draw-chance box, under the counter box (Framed lists, in a game).
+    chances: Option<ChanceBox>,
+}
+
+/// HDT's draw-chance box under a list.
+#[derive(Clone, Copy)]
+enum ChanceBox {
+    /// Your deck: the chance the next draw is a given card with 1 or 2 copies left.
+    Player { deck: usize },
+    /// Theirs: the same, and the chance they hold a given 1- or 2-copy card next turn.
+    Opponent { deck: usize, hand: usize, coin: bool },
+}
+
+/// HDT's chance that `draw` cards from `deck` include one of `copies` copies.
+fn draw_probability(copies: usize, deck: usize, draw: usize) -> f64 {
+    let choose = |n: f64, k: usize| (1..=k).fold(1.0, |acc, i| acc * (n - (k - i) as f64) / i as f64);
+    1.0 - choose(deck as f64 - copies as f64, draw) / choose(deck as f64, draw)
+}
+
+/// A percentage as HDT prints it: rounded to one decimal, without a trailing ".0".
+fn percent(v: f64) -> String {
+    let r = (v * 10.0).round() / 10.0;
+    if r.fract() == 0.0 { format!("{r:.0}%") } else { format!("{r:.1}%") }
+}
+
+/// The box's numbers, row by row (1 copy, 2 copies), as HDT works them out.
+fn chance_texts(chances: ChanceBox) -> Vec<[String; 2]> {
+    let draws = |deck: usize| {
+        if deck == 0 {
+            return ["0%".to_string(), "0%".to_string()];
+        }
+        let two = if deck == 1 { 100.0 } else { 200.0 / deck as f64 };
+        [percent(100.0 / deck as f64), percent(two)]
+    };
+    match chances {
+        ChanceBox::Player { deck } => vec![draws(deck)],
+        ChanceBox::Opponent { deck, hand, coin } => {
+            if deck == 0 {
+                let held = if hand == 0 { "0%" } else { "100%" };
+                return vec![draws(0), [held.to_string(), held.to_string()]];
+            }
+            let cards = hand.saturating_sub(usize::from(coin));
+            let held = |copies| percent(100.0 * draw_probability(copies, deck + cards, cards + 1));
+            vec![draws(deck), [held(1), held(2)]]
+        }
+    }
+}
+
+/// Draws HDT's chance box (from its install when it's there) at `rect`.
+fn chance_box(p: &Painter, images: &Images, rect: Rect, chances: ChanceBox) {
+    let (picture, height) = match chances {
+        ChanceBox::Player { .. } => ("Overlay/default/player-chance-frame.png", 40.0),
+        ChanceBox::Opponent { .. } => ("Overlay/default/opponent-chance-frame.png", 71.0),
+    };
+    match images.hdt(picture) {
+        Some(t) => {
+            p.image(t, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        }
+        None => {
+            p.rect_filled(rect, 0.0, BAR_BG);
+        }
+    }
+    let (kx, ky) = (rect.width() / 218.0, rect.height() / height);
+    for (row, texts) in chance_texts(chances).iter().enumerate() {
+        for (text, right) in texts.iter().zip([124.0, 202.0]) {
+            let at = pos2(rect.left() + right * kx, rect.top() + (8.0 + 31.0 * row as f32) * ky);
+            outlined_text_font(p, at, Align2::RIGHT_TOP, text, card_font(16.0 * ky), Color32::WHITE);
+        }
+    }
 }
 
 /// One row's animation state, kept between frames.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct RowAnim {
-    count: u32,
+    /// The row as last shown, to keep drawing it while it fades out.
+    row: Row,
+    /// Where it was: its section and place in it.
+    section: usize,
+    index: usize,
     /// When it appeared (it grows in over 0.5 s and fades in over 1 s).
     born: f64,
     /// When its count last changed (HDT's highlight flashes over 1 s).
     flash: f64,
+    /// When it left the list (it flashes first if it still had copies, then fades out
+    /// over 0.7 s and shrinks away over the last 0.3 s).
+    gone: Option<f64>,
 }
 
-/// HDT's list animations for these rows: how far each has grown in (0..1), how
-/// opaque it is, and how bright the highlight over it is. A whole new list (the
-/// start of a game) appears at once, as in HDT.
-fn row_animations(ui: &Ui, key: &str, rows: &[&Row], on: bool) -> Vec<(f32, f32, f32)> {
+/// A row to draw, with how far it has grown in (0..1), how opaque it is and how
+/// bright HDT's highlight over it is.
+type ShownRow<'a> = (std::borrow::Cow<'a, Row>, f32, f32, f32);
+
+/// HDT's list animations: the sections' rows, plus those that just left (fading out
+/// where they were). A whole new list (the start of a game) appears and goes at
+/// once, as in HDT.
+fn row_animations<'a>(ui: &Ui, key: &str, sections: &[(Option<&'a str>, &'a [Row])], on: bool) -> Vec<(Option<&'a str>, Vec<ShownRow<'a>>)> {
+    use std::borrow::Cow;
+    use std::collections::HashMap;
+    const FLASH: f64 = 1.0;
+    const FADE: f64 = 0.7;
     let now = ui.input(|i| i.time);
     let id = egui::Id::unique(("row-anims", key));
-    let old: std::collections::HashMap<String, RowAnim> = ui.ctx().data_mut(|d| d.get_temp(id)).unwrap_or_default();
-    let row_key = |r: &Row| format!("{}|{}|{}", r.card_id, r.name, r.created);
-    let newcomers = rows.iter().filter(|r| !old.contains_key(&row_key(r))).count();
-    let reset = old.is_empty() || newcomers > 4;
-    let mut next = std::collections::HashMap::new();
-    let mut out = Vec::with_capacity(rows.len());
+    let old: HashMap<String, RowAnim> = ui.ctx().data_mut(|d| d.get_temp(id)).unwrap_or_default();
+    let row_key = |s: usize, r: &Row| format!("{s}|{}|{}|{}", r.card_id, r.name, r.created);
+    let current: Vec<String> = sections.iter().enumerate().flat_map(|(s, (_, rows))| rows.iter().map(move |r| row_key(s, r))).collect();
+    let newcomers = current.iter().filter(|k| !old.contains_key(*k)).count();
+    let leavers = old.iter().filter(|(k, a)| a.gone.is_none() && !current.contains(k)).count();
+    let reset = old.is_empty() || newcomers > 4 || leavers > 4;
+    let flash_at = |since: f64| -> f32 {
+        let t = since as f32;
+        if t < 0.5 { t / 0.5 } else if t < 1.0 { (1.0 - t) / 0.5 } else { 0.0 }
+    };
+
+    let mut next: HashMap<String, RowAnim> = HashMap::new();
+    let mut out: Vec<(Option<&'a str>, Vec<ShownRow<'a>>)> = Vec::new();
     let mut moving = false;
-    for r in rows {
-        let a = match old.get(&row_key(r)) {
-            Some(p) => RowAnim { count: r.count, born: p.born, flash: if p.count != r.count { now } else { p.flash } },
-            None => RowAnim { count: r.count, born: if reset { f64::MIN } else { now }, flash: f64::MIN },
-        };
-        next.insert(row_key(r), a);
-        if !on {
-            out.push((1.0, 1.0, 0.0));
-            continue;
+    for (s, (label, rows)) in sections.iter().enumerate() {
+        let mut shown: Vec<ShownRow<'a>> = Vec::with_capacity(rows.len());
+        for (i, r) in rows.iter().enumerate() {
+            let k = row_key(s, r);
+            let a = match old.get(&k).filter(|a| a.gone.is_none()) {
+                Some(p) => RowAnim { flash: if p.row.count != r.count { now } else { p.flash }, ..p.clone() },
+                None => RowAnim { row: r.clone(), section: s, index: i, born: if reset { f64::MIN } else { now }, flash: f64::MIN, gone: None },
+            };
+            let (age, since) = (now - a.born, now - a.flash);
+            moving |= on && (age < 1.0 || since < FLASH);
+            shown.push(if on {
+                (Cow::Borrowed(r), (age / 0.5).clamp(0.0, 1.0) as f32, age.clamp(0.0, 1.0) as f32, flash_at(since))
+            } else {
+                (Cow::Borrowed(r), 1.0, 1.0, 0.0)
+            });
+            next.insert(k, RowAnim { row: r.clone(), section: s, index: i, ..a });
         }
-        let age = (now - a.born) as f32;
-        let since = (now - a.flash) as f32;
-        let flash = if since < 0.5 { since / 0.5 } else if since < 1.0 { (1.0 - since) / 0.5 } else { 0.0 };
-        moving |= age < 1.0 || since < 1.0;
-        out.push(((age / 0.5).clamp(0.0, 1.0), age.clamp(0.0, 1.0), flash));
+        // Rows that left: shown where they were until they've faded out.
+        if on && !reset {
+            let mut leaving: Vec<(&String, &RowAnim)> = old.iter().filter(|(k, a)| a.section == s && !next.contains_key(*k)).collect();
+            leaving.sort_by_key(|(_, a)| a.index);
+            for (k, a) in leaving {
+                let gone = a.gone.unwrap_or(now);
+                let lead = if a.row.count > 0 { FLASH } else { 0.0 };
+                let t = now - gone - lead;
+                if t >= FADE {
+                    continue;
+                }
+                moving = true;
+                let (grow, opacity, flash) = if t < 0.0 {
+                    (1.0, 1.0, flash_at(now - gone))
+                } else {
+                    let shrink = if t < 0.4 { 1.0 } else { 1.0 - (t - 0.4) / 0.3 };
+                    (shrink as f32, (1.0 - t / FADE) as f32, 0.0)
+                };
+                shown.insert(a.index.min(shown.len()), (Cow::Owned(a.row.clone()), grow, opacity, flash));
+                next.insert(k.clone(), RowAnim { gone: Some(gone), ..a.clone() });
+            }
+        }
+        out.push((*label, shown));
     }
     ui.ctx().data_mut(|d| d.insert_temp(id, next));
     if moving {
@@ -311,14 +433,26 @@ fn deck_panel(
         (false, true) => 22.0 * s,
         (false, false) => 40.0 * s,
     };
-    let footer = if framed && panel.counts.is_some() { 44.0 * scale } else { 0.0 };
+    // HDT's boxes under the list, each with 2 above and below: the counter box (40
+    // tall), then the draw chances (40 for yours, 71 for theirs).
+    let chances = panel.chances.filter(|_| framed && panel.counts.is_some());
+    let chances_h = match chances {
+        Some(ChanceBox::Player { .. }) => 44.0 * scale,
+        Some(ChanceBox::Opponent { .. }) => 75.0 * scale,
+        None => 0.0,
+    };
+    let footer = if framed && panel.counts.is_some() { 44.0 * scale + chances_h } else { 0.0 };
     let label_h = 17.0 * s;
     let chip_w = 25.0 * s;
     let chip_h = 30.0 * s;
     let per_line = (((w - 2.0 * pad) / (chip_w + 3.0 * s)).floor() as usize).max(1);
     let hand_h = panel.hand.map_or(0.0, |h| (h.len().div_ceil(per_line)) as f32 * (chip_h + 3.0 * s) + 4.0 * s);
+    // The rows to draw, with HDT's animations (rows that just left still fade out).
     // The main list always shows; the labelled extras only when they have cards.
-    let sections: Vec<_> = panel.sections.iter().filter(|(label, rows)| label.is_none() || !rows.is_empty()).copied().collect();
+    let sections: Vec<_> = row_animations(ui, panel.key, panel.sections, panel.animate && !f.edit)
+        .into_iter()
+        .filter(|(label, rows)| label.is_none() || !rows.is_empty())
+        .collect();
     let n_rows: usize = sections.iter().map(|(_, rows)| rows.len()).sum();
     let n_labels = sections.iter().filter(|(l, _)| l.is_some()).count();
     let p = painter(ui, placement.opacity);
@@ -329,9 +463,7 @@ fn deck_panel(
 
     // Space above the first bar and below the last.
     let pad_v = if framed { 0.0 } else { pad };
-    let all_rows: Vec<&Row> = sections.iter().flat_map(|(_, rows)| rows.iter()).collect();
-    let anims = row_animations(ui, panel.key, &all_rows, panel.animate && !f.edit);
-    let grown: f32 = anims.iter().map(|a| a.0).sum();
+    let grown: f32 = sections.iter().flat_map(|(_, rows)| rows.iter().map(|r| r.1)).sum();
 
     // Shrink the rows to fit if the list is long: within the window, and within the
     // share of its height the list may take.
@@ -394,7 +526,6 @@ fn deck_panel(
         }
     }
 
-    let mut anim = anims.iter();
     for (label, rows) in &sections {
         if let Some(label) = label {
             if framed {
@@ -405,8 +536,8 @@ fn deck_panel(
             }
             y += label_h;
         }
-        for row in *rows {
-            let (grow, opacity, flash) = anim.next().copied().unwrap_or((1.0, 1.0, 0.0));
+        for (row, grow, opacity, flash) in rows {
+            let (row, grow, opacity, flash) = (row.as_ref(), *grow, *opacity, *flash);
             let r = Rect::from_min_size(pos2(rect.left() + edge, y), vec2(w - 2.0 * edge, row_h * grow));
             y += (row_h + gap) * grow;
             if grow <= 0.0 {
@@ -434,6 +565,10 @@ fn deck_panel(
     if let Some((hand, deck)) = panel.counts.filter(|_| framed) {
         let frame = Rect::from_min_size(pos2(rect.left(), y + 2.0 * scale), vec2(218.0, 40.0) * scale);
         counts_bar(&p, images, frame, hand, deck, scale * BAR_PITCH / ROW_H);
+        if let Some(c) = chances {
+            let height = if matches!(c, ChanceBox::Player { .. }) { 40.0 } else { 71.0 };
+            chance_box(&p, images, Rect::from_min_size(pos2(rect.left(), y + 46.0 * scale), vec2(218.0, height) * scale), c);
+        }
         y += footer;
     }
     if let Some(g) = warning {
@@ -486,42 +621,79 @@ fn hand_marks(ui: &Ui, f: &Frame, images: &Images, hand: &[HandCard], placement:
     card.source.as_ref().map(|id| Hover { card_id: id.clone(), near: r, left: false })
 }
 
-/// The mark shown on a hand card's marker, when it has several: the most telling.
+/// The mark whose icon a hand card's marker shows. As in HDT: a card that's known
+/// shows only that it came back (its picture says the rest); otherwise the most
+/// telling of its marks. Taken cards have no icon in HDT.
 fn main_mark(card: &HandCard) -> Option<&Mark> {
+    if card.card_id.is_some() {
+        return card.marks.iter().find(|m| **m == Mark::Returned);
+    }
     let rank = |m: &Mark| match m {
         Mark::Coin => 0,
         Mark::Returned => 1,
-        Mark::Stolen => 2,
+        Mark::Forged => 2,
         Mark::Created(_) => 3,
-        Mark::Mulligan => 4,
-        Mark::Kept => 5,
+        Mark::DrawnBy(_) => 4,
+        Mark::Mulligan => 5,
+        Mark::Kept => 6,
+        Mark::Stolen => 7,
     };
-    card.marks.iter().min_by_key(|m| rank(m))
+    card.marks.iter().filter(|m| **m != Mark::Stolen).min_by_key(|m| rank(m))
 }
 
-/// One marker with its top left at `at`, `k` times HDT's size (a 36-point badge, and a
-/// 24-point picture under it); returns the area it covers.
-fn hand_marker(p: &Painter, images: &Images, at: Pos2, card: &HandCard, k: f32) -> Rect {
-    let badge = Rect::from_min_size(at, vec2(36.0, 36.0) * k);
-    let c = badge.center();
-    hero_power_back(p, c, 16.0 * k, k);
-    outlined_text_font(p, c, Align2::CENTER_CENTER, &card.turn.to_string(), card_font(18.0 * k), Color32::WHITE);
+/// HDT's picture for a mark, as named inside its program.
+fn mark_picture(mark: &Mark) -> Option<&'static str> {
+    Some(match mark {
+        Mark::Coin => "images/card-icon-coin.png",
+        Mark::Returned => "images/card-icon-returned.png",
+        Mark::Mulligan => "images/card-icon-mulligan.png",
+        Mark::Created(_) => "images/card-icon-created.png",
+        Mark::DrawnBy(_) => "images/card-icon-drawn.png",
+        Mark::Kept => "images/card-icon-keep.png",
+        Mark::Forged => "images/card-icon-forged.png",
+        Mark::Stolen => return None,
+    })
+}
 
+/// One marker with its top left at `at`, `k` times HDT's size, laid out as HDT's is:
+/// a 36-point box with the 32-point badge in it and the turn on top; the mark's icon
+/// at (20, 20); or, when there's a card to picture, a 24-point square of its art (in
+/// a 2-point dark frame) under the box at (6, 34), with the icon over its corner.
+/// Uses HDT's own pictures when it's installed. Returns the area it covers.
+fn hand_marker(p: &Painter, images: &Images, at: Pos2, card: &HandCard, k: f32) -> Rect {
+    let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    let grid = |x: f32, y: f32, size: f32| Rect::from_min_size(at + vec2(x, y) * k, vec2(size, size) * k);
+    let badge = grid(0.0, 0.0, 36.0);
+    match images.hdt_embedded("images/card-marker.png") {
+        Some(t) => {
+            p.image(t, grid(2.0, 2.0, 32.0), whole, Color32::WHITE);
+        }
+        None => hero_power_back(p, badge.center(), 16.0 * k, k),
+    }
+    // HDT's text block: 32 tall from y=2, the text at its top.
+    outlined_text_font(p, pos2(badge.center().x, at.y + 2.0 * k), Align2::CENTER_TOP, &card.turn.to_string(), card_font(18.0 * k), Color32::WHITE);
+
+    let icon = |r: Rect, m: &Mark| match mark_picture(m).and_then(|name| images.hdt_embedded(name)) {
+        Some(t) => {
+            p.image(t, r, whole, Color32::WHITE);
+        }
+        None => mark_icon(p, r, m),
+    };
     let mark = main_mark(card);
     let picture = card.source.as_ref().and_then(|id| images.tile(id));
     let mut area = badge;
     if let Some(texture) = picture {
-        // A square from the middle of the card's art strip, in a dark frame.
-        let frame = Rect::from_min_size(pos2(badge.left() + 6.0 * k, badge.bottom() - 2.0 * k), vec2(24.0, 24.0) * k);
-        p.rect_filled(frame, 3.0 * k, Color32::from_rgb(20, 22, 23));
+        let frame = grid(6.0, 34.0, 24.0);
+        // HDT crops a 59 x 59 square from the art strip, from x = 126.
         let uv = Rect::from_min_max(pos2(126.0 / 256.0, 0.0), pos2(185.0 / 256.0, 1.0));
-        p.image(texture, frame.shrink(2.0 * k), uv, Color32::WHITE);
+        p.image(texture, grid(8.0, 36.0, 20.0), uv, Color32::WHITE);
+        p.rect_stroke(frame, 3.0 * k, Stroke::new(2.0 * k, Color32::from_rgb(0x14, 0x16, 0x17)), StrokeKind::Inside);
         if let Some(m) = mark {
-            mark_icon(p, Rect::from_min_size(frame.min - vec2(8.0, 8.0) * k, vec2(16.0, 16.0) * k), m);
+            icon(grid(0.0, 28.0, 16.0), m);
         }
         area = area.union(frame);
     } else if let Some(m) = mark {
-        mark_icon(p, Rect::from_min_size(badge.min + vec2(18.0, 18.0) * k, vec2(16.0, 16.0) * k), m);
+        icon(grid(20.0, 20.0, 16.0), m);
     }
     area
 }
@@ -606,6 +778,8 @@ fn mark_icon(p: &Painter, r: Rect, mark: &Mark) {
         Mark::Mulligan => letter("M", Color32::from_rgb(232, 70, 50)),
         Mark::Kept => letter("K", Color32::from_rgb(60, 190, 70)),
         Mark::Stolen => letter("S", Color32::from_rgb(245, 160, 40)),
+        Mark::DrawnBy(_) => letter("D", Color32::from_rgb(120, 200, 255)),
+        Mark::Forged => letter("F", Color32::from_rgb(255, 150, 60)),
     }
 }
 
@@ -634,6 +808,8 @@ fn hand_chip(p: &Painter, r: Rect, card: &HandCard, s: f32) {
             Mark::Created(_) => Some('+'),
             Mark::Stolen => Some('S'),
             Mark::Kept => Some('K'),
+            Mark::DrawnBy(_) => Some('D'),
+            Mark::Forged => Some('F'),
             Mark::Coin => None,
         })
         .collect();
@@ -658,6 +834,8 @@ fn hand_tooltip(ui: &Ui, f: &Frame, chip: Rect, card: &HandCard, s: f32) {
             Mark::Created(by) => lines.push(format!("Created by {by}")),
             Mark::Stolen => lines.push("Taken from you".into()),
             Mark::Kept => lines.push("Kept in the mulligan".into()),
+            Mark::DrawnBy(by) => lines.push(format!("Drawn by {by}")),
+            Mark::Forged => lines.push("Forged".into()),
             Mark::Coin => {}
         }
     }
@@ -1063,5 +1241,26 @@ mod tests {
         // On an ultrawide window the hand stays in the middle.
         let wide = vec2(3440.0, 1440.0);
         assert!((hand_mark_pos(3, 0, wide).x - hand_mark_pos(3, 0, win).x - 440.0).abs() < 0.5);
+    }
+}
+
+#[cfg(test)]
+mod chance_tests {
+    use super::*;
+
+    #[test]
+    fn draw_chances_like_hdt() {
+        // 25 cards left: 4% for a single copy, 8% for two.
+        assert_eq!(chance_texts(ChanceBox::Player { deck: 25 }), vec![["4%".to_string(), "8%".to_string()]]);
+        assert_eq!(chance_texts(ChanceBox::Player { deck: 30 })[0], ["3.3%".to_string(), "6.7%".to_string()]);
+        assert_eq!(chance_texts(ChanceBox::Player { deck: 1 })[0], ["100%".to_string(), "100%".to_string()]);
+        // Theirs: 20 in deck and 4 in hand, one of them the Coin: 3 cards, so the
+        // chance a given card is among 4 cards out of 23.
+        let rows = chance_texts(ChanceBox::Opponent { deck: 20, hand: 4, coin: true });
+        assert_eq!(rows[0], ["5%".to_string(), "10%".to_string()]);
+        assert_eq!(rows[1][0], "17.4%"); // 4/23
+        assert_eq!(rows[1][1], "32.4%"); // 1 - C(21,4)/C(23,4) = 1 - 5985/8855
+        // An empty deck.
+        assert_eq!(chance_texts(ChanceBox::Opponent { deck: 0, hand: 2, coin: false })[1], ["100%".to_string(), "100%".to_string()]);
     }
 }

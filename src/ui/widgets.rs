@@ -410,8 +410,8 @@ pub fn counts_bar(p: &Painter, images: &Images, rect: Rect, hand: usize, deck: u
         p.image(frame, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
         let (kx, ky) = (rect.width() / 218.0, rect.height() / 40.0);
         for (n, left) in [(hand, 57.0), (deck, 152.0)] {
-            let at = pos2(rect.left() + (left + 28.0) * kx, rect.top() + (8.0 + 12.5) * ky);
-            outlined_text_font(p, at, Align2::CENTER_CENTER, &n.to_string(), card_font(16.0 * ky), Color32::WHITE);
+            let at = pos2(rect.left() + (left + 28.0) * kx, rect.top() + 8.0 * ky);
+            outlined_text_font(p, at, Align2::CENTER_TOP, &n.to_string(), card_font(16.0 * ky), Color32::WHITE);
         }
         return;
     }

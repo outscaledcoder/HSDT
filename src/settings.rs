@@ -163,6 +163,9 @@ pub struct Settings {
     pub rarity_mana: bool,
     /// HDT's card animations: new cards grow into the lists, changed counts flash.
     pub card_animations: bool,
+    /// HDT's draw-chance boxes under your list and the opponent's (off in HDT too).
+    pub draw_chance_box: bool,
+    pub opponent_draw_chance_box: bool,
     /// The most of the window's height each list may take before its rows shrink
     /// (HDT: 88% and 72%).
     pub player_deck_height: f32,
@@ -237,6 +240,8 @@ impl Default for Settings {
             mana_crystal: false,
             rarity_mana: false,
             card_animations: true,
+            draw_chance_box: false,
+            opponent_draw_chance_box: false,
             player_deck_height: 0.88,
             opponent_deck_height: 0.72,
             hdt_overlay_copied: false,
