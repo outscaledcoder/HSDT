@@ -1,0 +1,32 @@
+# Builds hs-tracker.exe and publishes it as a GitHub release when a version tag
+# (v0.1.0, …) is pushed. The download page and the tracker's updater both take the
+# latest release's .exe. The tag must match the version in Cargo.toml, which the
+# updater compares against.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches Cargo.toml
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ("v$version" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} doesn't match Cargo.toml's version $version" }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test
+        run: cargo test --release
+      - name: Build
+        run: cargo build --release
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: target/release/hs-tracker.exe
+          generate_release_notes: true

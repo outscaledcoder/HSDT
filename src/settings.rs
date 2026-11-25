@@ -247,7 +247,7 @@ pub struct Settings {
     /// The tracker window's language (a locale like "deDE"); empty to follow `language`.
     pub window_language: String,
     /// The GitHub repository ("owner/name") whose releases update the tracker; empty
-    /// for none.
+    /// for none. The tracker's own repository by default.
     pub update_repo: String,
     /// Look for a newer release at each start.
     pub check_updates: bool,
@@ -323,7 +323,7 @@ impl Default for Settings {
             auto_import_decks: true,
             language: "enUS".into(),
             window_language: String::new(),
-            update_repo: String::new(),
+            update_repo: "outscaledcoder/HSDT".into(),
             check_updates: true,
             close_with_hearthstone: false,
             hotkeys: Hotkeys::default(),

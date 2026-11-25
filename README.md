@@ -103,12 +103,25 @@ capturing.
 
 ### Updates
 
-The tracker updates itself from **GitHub Releases**: set the repository ("owner/name") in
-Settings → Updates. At each start (or *Check now*) it looks at the latest release; if its
-version is newer, *Install and restart* downloads the release's `.exe`, swaps it in for
-the running one (which is deleted at the next start) and restarts. To publish a version:
-raise `version` in `Cargo.toml`, `cargo build --release`, and create a release tagged
-`v<version>` with `target\release\hs-tracker.exe` attached.
+The tracker updates itself from **GitHub Releases** of its repository
+([outscaledcoder/HSDT](https://github.com/outscaledcoder/HSDT); another can be set in
+Settings › Tracker › System). At each start (or *Check now*) it looks at the latest
+release; if its version is newer, *Install and restart* downloads the release's `.exe`,
+swaps it in for the running one (which is deleted at the next start) and restarts.
+
+To publish a version: raise `version` in `Cargo.toml`, commit, and push a tag
+`v<version>` (e.g. `git tag v0.2.0 && git push origin v0.2.0`). The **Release** workflow
+(`.github/workflows/release.yml`) checks the tag against `Cargo.toml`, runs the tests,
+builds `hs-tracker.exe` and attaches it to a new release.
+
+### The download page
+
+`site/` is the tracker's download page: what it does, screenshots, install steps and
+questions, with a button for the latest release's `.exe`. It works out the repository
+from its GitHub Pages address (`owner.github.io/repo`), so nothing in it needs editing.
+The **Site** workflow (`.github/workflows/site.yml`) publishes it whenever `site/`
+changes on `master`; once, set the repository's Settings › Pages › Source to *GitHub
+Actions*. To preview it, open `site/index.html` in a browser.
 
 ### Translations
 
@@ -129,10 +142,11 @@ Or build once with `cargo build --release` and run `target\release\hs-tracker.ex
   `%LOCALAPPDATA%\Blizzard\Hearthstone\log.config` (it only adds missing sections, and
   keeps the old file as `log.config.bak`). If Hearthstone was open, restart it once.
 - **Your deck** is picked up when you press Play, and every deck is added when
-  Hearthstone shows your collection. You can also paste a deck code on the Decks tab.
-  Coming from HDT? Settings → Data → *Import from Hearthstone Deck Tracker*.
-- **Moving things:** press **Ctrl+Shift+E** (or *Edit overlay* in the window), drag the
-  outlined parts, and press it again when done. Size and opacity are in Settings.
+  Hearthstone shows your collection. You can also paste a deck code: IMPORT › *From deck code*.
+  Coming from HDT? Settings › Tracker › Importing › *Import from Hearthstone Deck Tracker*.
+- **Moving things:** press **Ctrl+Shift+E** (or Settings › Overlay › General › *Unlock
+  overlay*), drag the outlined parts, and press it again when done. Size and opacity are
+  in Settings › Overlay › Windows.
 - Hearthstone has to run in windowed or borderless fullscreen mode for the overlay to
   show on top of it.
 

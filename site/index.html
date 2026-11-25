@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en" data-repo="">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HS Tracker</title>
+  <meta name="description" content="A free Hearthstone deck tracker for Windows. It reads the game's own logs and shows your deck, your opponent's cards, secrets, counters and Battlegrounds tiers over the game.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <nav class="wrap nav">
+      <a class="brand" href="#"><img src="favicon.svg" alt="" width="28" height="28"> HS Tracker</a>
+      <div class="links">
+        <a href="#features">Features</a>
+        <a href="#battlegrounds">Battlegrounds</a>
+        <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
+        <a data-github href="#">GitHub</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="hero-text">
+        <h1>Your deck, their cards, every turn.</h1>
+        <p class="lead">A free Hearthstone deck tracker for Windows. It reads the game's own logs and draws clean, HDT-style lists right over the game: what's left in your deck, what your opponent has played, their secrets, the counters your cards care about, and Battlegrounds tiers.</p>
+        <div class="cta">
+          <a class="button primary" data-download href="#install">Download for Windows</a>
+          <a class="button ghost" data-github href="#">View on GitHub</a>
+        </div>
+        <p class="meta"><span data-version>Latest release</span> · Windows 10 and 11 · No account needed</p>
+      </div>
+      <div class="hero-art">
+        <img class="window" src="img/window.jpg" width="1500" height="875" alt="The tracker's window: your decks on the left, your games with the selected deck in the middle, its card list and mana curve on the right.">
+        <img class="float" src="img/deck.png" width="235" height="727" alt="The deck list over the game: cards still in your deck, drawn ones greyed out, and the cards left in hand and deck at the bottom.">
+      </div>
+    </section>
+
+    <section id="features" class="wrap">
+      <h2>What it shows</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Your deck, live</h3>
+          <p>Cards still in your deck, drawn ones greyed out, the chance to draw each, cards in your hand highlighted, and the cards known to be on top or at the bottom.</p>
+        </article>
+        <article class="card">
+          <h3>Their cards and hand</h3>
+          <p>Everything your opponent has played or created, and a mark on each card in their hand: the turn it was drawn, the Coin, a mulligan, or the card that made it.</p>
+        </article>
+        <article class="card">
+          <h3>Secrets</h3>
+          <p>What the enemy's face-down secrets can still be, ruled out one by one as you do things that would have set them off.</p>
+        </article>
+        <article class="card">
+          <h3>Counters and effects</h3>
+          <p>Corpses, spells cast, the next Excavate treasure and more, when your deck uses them. Active effects, max mana changes, board attack and a turn timer.</p>
+        </article>
+        <article class="card">
+          <h3>Battlegrounds</h3>
+          <p>Tier lists for your lobby's tribes, a minion book, every opponent's board from your last fight, and counters like Blood Gems, free refreshes and gold next turn.</p>
+        </article>
+        <article class="card">
+          <h3>Stats and history</h3>
+          <p>Every game recorded: win rates by class, deck and Coin, Arena runs, Battlegrounds placements, notes, and a turn-by-turn log of any game.</p>
+        </article>
+        <article class="card">
+          <h3>Coming from HDT?</h3>
+          <p>Bring your decks, games and overlay layout over from Hearthstone Deck Tracker in a couple of clicks. If it's installed, its bar pictures are used, so the lists look the same.</p>
+        </article>
+        <article class="card">
+          <h3>14 languages</h3>
+          <p>Cards and the window in every language Hearthstone is in: English, Deutsch, Español, Français, Italiano, 日本語, 한국어, Polski, Português, Русский, ไทย, 中文 and more.</p>
+        </article>
+        <article class="card">
+          <h3>Updates itself</h3>
+          <p>A new version shows up in the window; one click downloads it and restarts.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="wrap show">
+      <div class="show-text">
+        <h2>On the game</h2>
+        <p>Your list sits on the right, your opponent's on the left, in the same bars as Hearthstone Deck Tracker. Drag them anywhere, resize them, and change what they show.</p>
+        <p>Everything follows the game window and gets out of the way when Hearthstone isn't in front or you're in the menus.</p>
+      </div>
+      <div class="show-art pair">
+        <img src="img/opponent.png" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck.">
+        <img src="img/deck.png" width="235" height="727" alt="Your deck list with drawn cards greyed out.">
+      </div>
+    </section>
+
+    <section id="battlegrounds" class="wrap show reverse">
+      <div class="show-text">
+        <h2>Battlegrounds</h2>
+        <p>Hover a tier for its minions, grouped by tribe, only the tribes in your lobby. Hover an opponent on the leaderboard to see their board from the last time you fought them, with attack, health, golden and keywords.</p>
+        <p>The minion book shows the whole pool the way the game draws it, and HDT's Battlegrounds counters sit by your hero.</p>
+      </div>
+      <div class="show-art stack">
+        <img src="img/bg-board.png" width="749" height="198" alt="An opponent's last board: six minions with their attack and health.">
+        <img class="tall" src="img/bg-tiers.png" width="360" height="767" alt="The tier panel and a tier's minions listed by tribe.">
+      </div>
+    </section>
+
+    <section class="wrap show">
+      <div class="show-text">
+        <h2>The window</h2>
+        <p>Your decks, picked up automatically when Hearthstone shows them or you queue. Your record with each, and its list and mana curve.</p>
+        <p>Stats slide in with win rates going first or with the Coin, by opponent class and by deck, plus every game with notes and a full game log.</p>
+      </div>
+      <div class="show-art">
+        <img class="shot" src="img/stats.jpg" width="1200" height="700" alt="The Stats panel: win rate overall, going first and with the Coin, and by opponent class.">
+      </div>
+    </section>
+
+    <section id="install" class="wrap">
+      <h2>Install</h2>
+      <ol class="steps">
+        <li>
+          <h3>Download</h3>
+          <p><a data-download href="#install">hs-tracker.exe</a> from the latest release. It's a single program; there's nothing to install.</p>
+        </li>
+        <li>
+          <h3>Run it</h3>
+          <p>Windows may say it doesn't recognise the app, because it isn't signed. Choose <em>More info</em>, then <em>Run anyway</em>.</p>
+        </li>
+        <li>
+          <h3>Play</h3>
+          <p>Start Hearthstone in windowed or borderless fullscreen mode. On the first run the tracker turns on the game's logs; if Hearthstone was already open, restart it once.</p>
+        </li>
+      </ol>
+      <table class="keys">
+        <thead><tr><th>Hotkey</th><th>Does</th></tr></thead>
+        <tbody>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></td><td>Show or hide the overlay</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Move the overlay's parts</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd></td><td>Bring the tracker window back</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="faq" class="wrap">
+      <h2>Questions</h2>
+      <details>
+        <summary>Is it safe to use?</summary>
+        <p>It reads the log files Hearthstone writes on your PC; the only thing it changes is Hearthstone's log settings file, to turn those logs on (the old one is kept as a backup). It doesn't read the game's memory, change the game, or play for you.</p>
+      </details>
+      <details>
+        <summary>Do I need Hearthstone Deck Tracker?</summary>
+        <p>No. If HDT is installed, the tracker uses its bar pictures so the lists look the same, and it can import your HDT decks, games and overlay layout.</p>
+      </details>
+      <details>
+        <summary>Where are my games and decks kept?</summary>
+        <p>On your PC, in <code>%LOCALAPPDATA%\hs-tracker</code>. Nothing is uploaded. The tracker only downloads card data and card art, and checks for new versions.</p>
+      </details>
+      <details>
+        <summary>What doesn't it do?</summary>
+        <p>Anything that needs HSReplay.net's data or reading the game's memory: the mulligan guide, deck prediction, Battlegrounds hero and comp stats, your rank, MMR and collection, and the Arena draft helper.</p>
+      </details>
+      <details>
+        <summary>Does it work on Mac?</summary>
+        <p>No, only on Windows.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>HS Tracker is a fan project. It isn't affiliated with or endorsed by Blizzard Entertainment or HearthSim. Hearthstone is a trademark of Blizzard Entertainment, Inc. Card data and art come from <a href="https://hearthstonejson.com">HearthstoneJSON</a>.</p>
+    <p><a data-github href="#">Source on GitHub</a></p>
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>
