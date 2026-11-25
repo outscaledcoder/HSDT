@@ -79,6 +79,7 @@ impl App {
     fn new(cc: &eframe::CreationContext<'_>, opts: Options, deck_code: Option<String>) -> Self {
         cc.egui_ctx.add_font_provider(Arc::new(WindowsFallbackFonts::default()));
         widgets::load_card_font(&cc.egui_ctx);
+        widgets::load_ui_fonts(&cc.egui_ctx);
         cc.egui_ctx.set_theme(egui::Theme::Dark);
 
         let mut settings = Settings::load();
@@ -245,10 +246,12 @@ impl App {
         if !self.show_main {
             return;
         }
+        // HDT's window draws its own title bar (MahApps), and so does this one.
         let builder = ViewportBuilder::default()
             .with_title("HS Tracker")
-            .with_inner_size([1000.0, 700.0])
-            .with_min_inner_size([760.0, 480.0]);
+            .with_decorations(false)
+            .with_inner_size([1200.0, 700.0])
+            .with_min_inner_size([1100.0, 600.0]);
         let shared = self.shared.clone();
         let env = main_window::Env {
             images: &self.images,

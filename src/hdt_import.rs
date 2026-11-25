@@ -49,7 +49,9 @@ fn apply_overlay_settings(xml: &str, set: &mut crate::settings::Settings) {
 
     set.theme = CardTheme::Framed;
     set.mana_crystal = false;
-    let flags: [(&str, &mut bool, bool); 6] = [
+    let flags: [(&str, &mut bool, bool); 8] = [
+        ("HideInMenu", &mut set.hide_in_menus, false),
+        ("HideInBackground", &mut set.hide_in_background, false),
         ("HighlightCardsInHand", &mut set.highlight_in_hand, false),
         ("HighlightDiscarded", &mut set.highlight_discarded, false),
         ("HighlightLastDrawn", &mut set.highlight_last_drawn, false),
@@ -373,11 +375,12 @@ mod tests {
     #[test]
     fn copies_hdt_overlay_settings() {
         use crate::settings::{Anchor, CardTheme, Settings};
-        let xml = "<Config>\n  <CardBarTheme>dark</CardBarTheme>\n  <HighlightCardsInHand>false</HighlightCardsInHand>\n  <ShowDeckWins>false</ShowDeckWins>\n  <PlayerDeckLeft>99.5</PlayerDeckLeft>\n  <PlayerDeckTop>2</PlayerDeckTop>\n  <PlayerDeckHeight>88</PlayerDeckHeight>\n  <OpponentDeckLeft>0.5</OpponentDeckLeft>\n  <OpponentDeckTop>12.5</OpponentDeckTop>\n  <OverlayOpponentScaling>90</OverlayOpponentScaling>\n  <OpponentOpacity>80</OpponentOpacity>\n</Config>";
+        let xml = "<Config>\n  <CardBarTheme>dark</CardBarTheme><HideInMenu>true</HideInMenu>\n  <HighlightCardsInHand>false</HighlightCardsInHand>\n  <ShowDeckWins>false</ShowDeckWins>\n  <PlayerDeckLeft>99.5</PlayerDeckLeft>\n  <PlayerDeckTop>2</PlayerDeckTop>\n  <PlayerDeckHeight>88</PlayerDeckHeight>\n  <OpponentDeckLeft>0.5</OpponentDeckLeft>\n  <OpponentDeckTop>12.5</OpponentDeckTop>\n  <OverlayOpponentScaling>90</OverlayOpponentScaling>\n  <OpponentOpacity>80</OpponentOpacity>\n</Config>";
         let mut set = Settings { mana_crystal: true, highlight_in_hand: true, deck_record: true, ..Settings::default() };
         apply_overlay_settings(xml, &mut set);
         assert_eq!(set.theme, CardTheme::Framed);
         assert!(!set.mana_crystal && !set.highlight_in_hand && !set.deck_record);
+        assert!(set.hide_in_menus, "hidden outside games, as in HDT");
         // Yours: right edge at 99.5% of the width; theirs: left edge at 0.5%.
         assert_eq!(set.player_deck.anchor, Anchor::Right);
         assert!((set.player_deck.x - 0.005).abs() < 1e-6 && (set.player_deck.y - 0.02).abs() < 1e-6);

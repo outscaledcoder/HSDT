@@ -67,7 +67,7 @@ the related-card features.
 
 | Feature | HDT setting(s) | Status |
 | --- | --- | --- |
-| Main window | — | ✅ (home, decks, history, stats, settings) |
+| Main window | — | ✅ HDT's layout and light theme: title bar commands, HDT's menu, deck picker (deck types, class buttons, HDT's deck rows, active deck, no-deck mode), My games, the deck's list and mana curve; Settings (HDT's tree) and Stats slide in; HDT's features not here keep a greyed or placeholder spot |
 | Deck manager: list, import code/clipboard, rename, archive, delete, export code | — | ✅ |
 | Auto-import all your decks when Hearthstone logs them, auto-select the one you queue | `ConstructedAutoImportNew`, `AutoDeckDetection` | ✅ (deck changes are kept as versions) |
 | Mana curve, deck stats, matchups | — | ✅ |

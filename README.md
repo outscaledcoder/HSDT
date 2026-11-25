@@ -71,19 +71,35 @@ Classic and Minimal. The deck's name can be shown above your list (Settings → 
 
 ### The tracker window
 
-- **Home:** whether Hearthstone and its logs were found, the game in progress, the deck
-  being tracked, linking the opponent's deck, recent games.
-- **Decks:** every deck Hearthstone has shown, plus pasted ones. Search, rename,
-  archive, delete, copy the deck code, track a deck. Each shows its list, mana curve
-  and record against each class. Changed decks keep their earlier lists.
-- **History:** every game, filtered by mode, time, format, deck, result or opponent.
-  Add notes, delete games, or read a turn-by-turn log of a game.
-- **Stats:** win rates overall, going first or with the Coin, by opponent class and by
-  deck; Arena runs; Battlegrounds placements.
-- **Settings:** everything above can be turned on or off. Also: which modes to record,
-  card language (14 languages), the **window's language** (the same 14; it follows the
-  card language unless you pick one), start with Windows, close with Hearthstone,
-  hotkeys, **updates**, and importing your decks and games from HDT.
+Laid out and styled like HDT's main window (its light theme with the blue accent, Segoe
+UI): its own blue title bar with **settings**, **discord** and **help**, HDT's menu
+(NEW, DECK, IMPORT, EXPORT, STATS, HSREPLAY, REPLAYS, PLUGINS), then three columns:
+
+- **The deck picker:** deck types (All, Standard, Wild, Twist, Arena, Dungeon, Brawl),
+  sort and search, the class buttons in HDT's round class pictures (and archived),
+  your decks in HDT's rows (class picture, name, record, USE, last played), and the
+  active deck with **no-deck mode** under them. Right-click a deck for its menu.
+  Decks are every deck Hearthstone has shown, plus pasted ones; changed decks keep
+  their earlier lists.
+- **My games:** the record with the deck as a ring and its latest games (HSReplay.net's
+  global statistics box above it is kept as a placeholder).
+- **The deck:** START HEARTHSTONE while it isn't running, the deck's cards as the
+  overlay's bars, and the mana curve.
+
+As in HDT, **Settings** and **Stats** slide in over it. Settings has HDT's tree
+(HSReplay.net, Overlay, Tracker, Content Creation) with a search box; the overlay's
+options, which modes to record, card and window language (14 languages each), start
+with Windows, close with Hearthstone, hotkeys, **updates**, and importing your decks and
+games from HDT are in it. Stats has an overview (win rates overall, going first or with
+the Coin, by opponent class and by deck; Arena runs; Battlegrounds placements) and the
+games (filtered by mode, time, format, deck, result or opponent; notes, delete, a
+turn-by-turn log of a game).
+
+HDT's features this tracker doesn't have keep their place in the window (greyed in the
+menus, a page saying so in Settings): HSReplay.net sign-in, replays upload and
+statistics, the mulligan guide, the OutFinder, related cards, the deck editor and new
+decks, tags and deck notes, collection syncing, plugins, Discord, Twitch and overlay
+capturing.
 
 ### Updates
 

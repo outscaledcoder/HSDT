@@ -262,7 +262,8 @@ impl Default for Settings {
         Settings {
             overlay: true,
             hide_in_background: true,
-            hide_in_menus: false,
+            // As HDT: only over games, and only while Hearthstone is in front.
+            hide_in_menus: true,
             hide_in_spectator: false,
             // HDT's defaults: yours with its right edge at 99.5% of the width, 2% down;
             // theirs 0.5% from the left, 12.5% down.

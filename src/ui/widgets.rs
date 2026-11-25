@@ -45,6 +45,38 @@ pub fn load_card_font(ctx: &egui::Context) {
     }
 }
 
+/// Whether Windows' Segoe UI was loaded (see `load_ui_fonts`).
+static UI_FONTS: AtomicBool = AtomicBool::new(false);
+
+/// Windows' Segoe UI, the font HDT's window is written in: regular as the default UI
+/// font, and semibold and light by name. Without it, egui's own font stays.
+pub fn load_ui_fonts(ctx: &egui::Context) {
+    let dir = std::env::var_os("WINDIR").map_or_else(|| std::path::PathBuf::from(r"C:\Windows"), std::path::PathBuf::from).join("Fonts");
+    let load = |file: &str| std::fs::read(dir.join(file)).ok();
+    let (Some(regular), Some(semibold), Some(light)) = (load("segoeui.ttf"), load("seguisb.ttf"), load("segoeuil.ttf")) else { return };
+    let add = |name: &str, bytes: Vec<u8>, families: Vec<FontFamily>| {
+        ctx.add_font(egui::FontInsert {
+            name: name.into(),
+            data: egui::FontData::from_owned(bytes),
+            families: families.into_iter().map(|family| egui::InsertFontFamily { family, priority: egui::FontPriority::Highest }).collect(),
+        });
+    };
+    add("segoe", regular, vec![FontFamily::Proportional]);
+    add("segoe-sb", semibold, vec![FontFamily::Name("segoe-sb".into())]);
+    add("segoe-light", light, vec![FontFamily::Name("segoe-light".into())]);
+    UI_FONTS.store(true, Ordering::Relaxed);
+}
+
+/// Segoe UI Semibold at `size` (the normal UI font without it).
+pub fn ui_semibold(size: f32) -> FontId {
+    if UI_FONTS.load(Ordering::Relaxed) { FontId::new(size, FontFamily::Name("segoe-sb".into())) } else { FontId::proportional(size) }
+}
+
+/// Segoe UI Light at `size` (the normal UI font without it).
+pub fn ui_light(size: f32) -> FontId {
+    if UI_FONTS.load(Ordering::Relaxed) { FontId::new(size, FontFamily::Name("segoe-light".into())) } else { FontId::proportional(size) }
+}
+
 /// A bold UI font at `size` (the normal one if Windows' isn't there).
 pub fn bold_font(size: f32) -> FontId {
     if BOLD_FONT.load(Ordering::Relaxed) { FontId::new(size, FontFamily::Name("bold".into())) } else { FontId::proportional(size) }
@@ -66,7 +98,6 @@ pub const BAR_PITCH: f32 = 34.0;
 
 pub const PANEL_BG: Color32 = Color32::from_rgb(13, 15, 20);
 pub const ROW_BG: Color32 = Color32::from_rgb(30, 33, 42);
-pub const GEM: Color32 = Color32::from_rgb(28, 86, 172);
 pub const GOLD: Color32 = Color32::from_rgb(255, 196, 64);
 pub const MUTED: Color32 = Color32::from_gray(150);
 pub const WARN: Color32 = Color32::from_rgb(255, 196, 92);
@@ -580,23 +611,5 @@ pub fn clock(seconds: f64) -> String {
         format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
     } else {
         format!("{}:{:02}", s / 60, s % 60)
-    }
-}
-
-/// The in-game colour of each class.
-pub fn class_color(class: &str) -> Color32 {
-    match class {
-        "DEATHKNIGHT" => Color32::from_rgb(140, 160, 175),
-        "DEMONHUNTER" => Color32::from_rgb(55, 150, 70),
-        "DRUID" => Color32::from_rgb(160, 105, 50),
-        "HUNTER" => Color32::from_rgb(70, 160, 60),
-        "MAGE" => Color32::from_rgb(90, 150, 230),
-        "PALADIN" => Color32::from_rgb(220, 180, 60),
-        "PRIEST" => Color32::from_rgb(220, 220, 225),
-        "ROGUE" => Color32::from_rgb(110, 110, 120),
-        "SHAMAN" => Color32::from_rgb(60, 90, 200),
-        "WARLOCK" => Color32::from_rgb(150, 85, 170),
-        "WARRIOR" => Color32::from_rgb(190, 60, 50),
-        _ => Color32::from_gray(120),
     }
 }

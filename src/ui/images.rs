@@ -221,6 +221,10 @@ pub fn preload_hdt_embedded() {
                     name.starts_with("images/card-icon-")
                         || name.starts_with("resources/minion/")
                         || name.starts_with("resources/tier-")
+                        || name.starts_with("resources/classicons/round/")
+                        || name.starts_with("resources/classicons/square/")
+                        || name.starts_with("resources/classicons/general/baselight/")
+                        || name == "resources/hearthstone-icon.png"
                         || ["images/card-marker.png", "images/health.png", "images/mana.png", "images/board_damage.png", "images/corpses.png", "images/coin-cost.png", "resources/bgs_crown_lg.png"]
                             .contains(&name)
                 };
