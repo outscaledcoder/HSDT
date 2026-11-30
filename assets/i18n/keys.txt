@@ -219,3 +219,133 @@ Coin
 Started
 Class
 Record
+Twist
+Dungeon
+My Account
+Collection
+Replays
+General
+Mulligan
+The OutFinder
+Counters
+Related Cards
+Windows
+Player
+Mercenaries
+Tracker
+Main Window
+Importing
+Notifications
+Plugins
+Backups
+Appearance
+System
+Content Creation
+Overlay Capturing
+Twitch Extension
+help
+settings
+HDT links to its community's Discord server; this tracker has none.
+Version {} is available: Settings › System.
+Not available in this tracker.
+NEW
+A new deck from scratch needs HDT's deck editor, which this tracker doesn't have: import a deck code instead.
+DECK
+Select a deck first.
+Edit deck
+Edit name
+Edit notes
+Edit tags
+Quick set tag
+Move to arena
+Version history
+Each change to a deck is kept (games keep the list they were played with), but there's no view of the versions yet.
+Show missing cards
+Update (web)
+Open website
+Clone
+IMPORT
+From deck code
+From Constructed
+Your decks are added by themselves: when Hearthstone shows your collection, and when you queue with one (Settings › Tracker › Importing).
+From Tavern Brawl
+OTHER
+From clipboard
+From last game
+From web
+EXPORT
+To Hearthstone
+Copy names to clipboard
+Screenshot
+STATS
+Constructed
+Login
+Meta
+My Replays
+HSReplay.net's services need its account and API, which this tracker doesn't use.
+REPLAYS
+Latest replays
+Select from stats
+Load from file
+PLUGINS
+Empty...
+Search...
+Sort: by name or by class
+Search
+ALL
+No decks here. They're added when Hearthstone shows your collection or you queue; or IMPORT › FROM DECK CODE.
+Use
+Export
+Notes
+Tags
+Active deck:
+None
+No-deck mode
+Active
+Global statistics - HSReplay.net
+Select a deck with HSReplay.net icon to see global data here!
+Not available in this tracker: HSReplay.net's deck statistics and mulligan guide need its API.
+My games
+Select a deck to see your recent games!
+Play some games!
+Winrate
+Wins:
+Losses:
+vs.
+Delete deck
+Delete "{}"? Its games stay in your history.
+Cancel
+Help
+Deck Importing
+Overview
+Games
+The overlay follows Hearthstone by itself. Its parts can be moved and resized: Settings › Overlay › General › Unlock overlay, or the hotkey.
+Decks are added when Hearthstone shows your collection, and picked when you queue with one; IMPORT › FROM DECK CODE adds one by hand.
+Games are recorded when they end: STATS shows them.
+Paste a deck code, or Hearthstone's whole export:
+Search…
+Show Advanced
+Every setting here is always shown.
+No settings match your search.
+Signing in to HSReplay.net (uploading replays, syncing your collection) needs its account and API, which this tracker doesn't use.
+Collection syncing needs HSReplay.net and reading the game's memory.
+Replays stay on this PC: STATS › Games › Show game log. Uploading them to HSReplay.net isn't available.
+Lock overlay
+Unlock overlay
+Unlocked, its parts can be dragged where you want them.
+HDT's mulligan guide shows HSReplay.net's statistics for each card, which this tracker doesn't have.
+The OutFinder sorts what a random or Discover effect can give by HSReplay.net's card traits.
+Counters show when your deck (or theirs) has a card that uses them; in Battlegrounds, HDT's Battlegrounds counters.
+HDT keeps a rule for each card that makes or names other cards; this tracker doesn't have them yet.
+Draw chances box (theirs)
+Tavern tier panel, its tier lists and the minion book
+Hovering an opponent in the leaderboard shows their last board; the Battlegrounds counters show by your hero.
+Not available: Bob's Buddy, HSReplay.net's hero and composition statistics.
+HDT's Arena helper (Arenasmith) reads the draft from the game's memory and uses HSReplay.net's premium data. Arena games and runs are still recorded.
+Mercenaries is retired, and its overlay read the game's memory.
+HDT's plugins are .NET programs written for HDT; this tracker can't load them.
+Your decks, games and settings are files in the data folder; copy it to keep a backup.
+Automatic backups aren't available.
+The window uses HDT's light theme with the blue accent; other themes aren't available.
+HDT can draw its overlay in a window for streaming software to capture; this tracker's overlay is only over the game.
+HDT's Twitch extension goes through HSReplay.net and Twitch.
