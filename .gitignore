@@ -1,1 +1,3 @@
 /target
+# Cloudflare wrangler's local cache (the account it uses)
+/.wrangler/
