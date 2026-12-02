@@ -15,7 +15,9 @@ long list shrinks to fit). Every part can be dragged elsewhere, resized, faded o
 
 - **Your deck:** what's left in it. Drawn cards are greyed out (or removed). Cards in
   your hand are outlined, the last card you drew is marked, and discarded cards are
-  tinted red. Hovering a card shows the chance of drawing it next and a picture of it.
+  tinted red. Hovering a card shows the chance of drawing it next and a picture of it,
+  with its **related cards** beside it (on the opponent's list too): the tokens and Choose
+  One options it makes and the cards its text names, worked out from the card data.
   Extra sections list cards known to be **on top or at the bottom** of your deck (from
   Dredge), cards **created** and shuffled in (including face-down ones), and **E.T.C. /
   Zilliax sideboards**. A bar at the bottom shows your hand and deck counts.
@@ -54,7 +56,26 @@ long list shrinks to fit). Every part can be dragged elsewhere, resized, faded o
   next Eternal Knight, Beetle and Ancestral Automaton, the Undead attack bonus, free
   refreshes, gold next turn, Tavern spell and Elemental buffs, the Deity's size and
   more, each once it matters.
+- **Bob's Buddy** (Battlegrounds): as each combat starts, it's played out 2,000 times
+  and the chances to win, tie and lose (and of either hero dying) show at the top of the
+  game, with the average damage on hover; while shopping, the last combat's. Attack
+  order, Taunt, Divine Shield, Poisonous, Venomous, Windfury, Mega-Windfury, Reborn and
+  Deathrattles that summon minions are simulated; other effects are played as stats and
+  keywords and named under ⚠. On 62 real combats the most likely outcome was right in 53.
+- **Battlegrounds session recap:** the lobby's tribes and those left out, and the
+  session's games (hero, place, a crown for a win; hover one for its final board). In
+  games, in the lobby between games (with the minion book), or in a window of its own.
+- **Synergies** (your list): hovering a card outlines the cards in your deck it works
+  with, read from its text ("a Deathrattle minion that costs (3) or less", "your
+  Dragons", "a Fire spell").
+- **The Outfinder:** by a Discover or random card's picture, the pool it draws from: how
+  many cards, their types, costs and keywords.
+- The card's **flavor text** under its picture, if wanted.
 - A message with the result when a game ends, and optionally your battery level.
+- **HDT's deck windows:** your list, the opponent's and the turn timers can each have a
+  window of their own (on top, or only while Hearthstone is in front; background colour
+  of your choice), and the **capturable overlay** draws the whole overlay in a window the
+  size of Hearthstone's on a colour key, for streaming software.
 
 The default bar style, **Framed (HDT)**, is HDT's dark theme: if HDT is installed, the
 bars, the hand/deck counter box, the draw-chance boxes and the hand markers are drawn
@@ -71,35 +92,46 @@ Classic and Minimal. The deck's name can be shown above your list (Settings → 
 
 ### The tracker window
 
-Laid out and styled like HDT's main window (its light theme with the blue accent, Segoe
-UI): its own blue title bar with **settings**, **discord** and **help**, HDT's menu
+Laid out and styled like HDT's main window (MahApps' light or dark theme, with HDT's
+accent colours, Segoe UI): its own title bar with **settings**, **discord** and **help**, HDT's menu
 (NEW, DECK, IMPORT, EXPORT, STATS, HSREPLAY, REPLAYS, PLUGINS), then three columns:
 
 - **The deck picker:** deck types (All, Standard, Wild, Twist, Arena, Dungeon, Brawl),
-  sort and search, the class buttons in HDT's round class pictures (and archived),
-  your decks in HDT's rows (class picture, name, record, USE, last played), and the
-  active deck with **no-deck mode** under them. Right-click a deck for its menu.
-  Decks are every deck Hearthstone has shown, plus pasted ones; changed decks keep
-  their earlier lists.
+  HDT's sort and filter (last played, new first, last edited, most played, name, win
+  rate, tag; by class; favourites first; tags with all/any) and search, the class
+  buttons in HDT's round or square class pictures (and archived), your decks in HDT's
+  rows or one line each, and the active deck with **no-deck mode** under them.
+  Right-click a deck for its menu. Decks are every deck Hearthstone has shown, plus
+  imported and built ones; changed decks keep their earlier lists.
 - **My games:** the record with the deck as a ring and its latest games (HSReplay.net's
   global statistics box above it is kept as a placeholder).
 - **The deck:** START HEARTHSTONE while it isn't running, the deck's cards as the
   overlay's bars, and the mana curve.
 
+HDT's **deck editor** (NEW, EDIT DECK, CLONE, IMPORT › FROM LAST GAME): the cards to
+pick from with a search (in card text too) and cost, type and set filters, Wild cards,
+card limits, the deck with its count, and saving over the list, as a new version or as
+a new deck. Decks get **notes** and **tags**, a **version history** (what each version
+changed, and putting an old list back), a **screenshot** (saved as a picture or copied),
+**import from any web page** that shows a deck code (and update from it), and moving to
+Arena. Pasting a deck code into the window imports it.
+
 As in HDT, **Settings** and **Stats** slide in over it. Settings has HDT's tree
 (HSReplay.net, Overlay, Tracker, Content Creation) with a search box; the overlay's
 options, which modes to record, card and window language (14 languages each), start
-with Windows, close with Hearthstone, hotkeys, **updates**, and importing your decks and
-games from HDT are in it. Stats has an overview (win rates overall, going first or with
+with Windows or minimized, the **tray icon** (close and minimize to it), starting
+Hearthstone, what happens when your turn starts, HDT's **hotkeys** (any key, any of its
+22 actions), **backups** (one a day, seven kept; by hand; restore), the theme and
+accent, **updates**, and importing your decks and games from HDT are in it. Stats has an overview (win rates overall, going first or with
 the Coin, by opponent class and by deck; Arena runs; Battlegrounds placements) and the
 games (filtered by mode, time, format, deck, result or opponent; notes, delete, a
-turn-by-turn log of a game).
+turn-by-turn log of a game). Arena stats show the wins per run from 0 to 12, each
+class, and the **rewards** each run gave (asked for when a run ends).
 
-HDT's features this tracker doesn't have keep their place in the window (greyed in the
-menus, a page saying so in Settings): HSReplay.net sign-in, replays upload and
-statistics, the mulligan guide, the OutFinder, related cards, the deck editor and new
-decks, tags and deck notes, collection syncing, plugins, Discord, Twitch and overlay
-capturing.
+HDT's features this tracker can't have keep their place in the window (greyed in the
+menus, a page saying so in Settings): HSReplay.net sign-in, replay uploads and
+statistics, the mulligan guide, collection syncing and missing cards, plugins, Discord
+and Twitch.
 
 ### Updates
 
@@ -117,11 +149,11 @@ builds `hs-tracker.exe` and attaches it to a new release.
 ### The download page
 
 `site/` is the tracker's download page: what it does, screenshots, install steps and
-questions, with a button for the latest release's `.exe`. It works out the repository
-from its GitHub Pages address (`owner.github.io/repo`), so nothing in it needs editing.
-The **Site** workflow (`.github/workflows/site.yml`) publishes it whenever `site/`
-changes on `master`; once, set the repository's Settings › Pages › Source to *GitHub
-Actions*. To preview it, open `site/index.html` in a browser.
+questions, with a button for the latest release's `.exe` (the repository is set on its
+`<html data-repo="owner/repo">`). It's hosted on **Cloudflare Pages**, project `hsdt`:
+to publish a change, run `npx wrangler pages deploy site --project-name hsdt --branch
+master` (after `npx wrangler login` once). To preview it, open `site/index.html` in a
+browser.
 
 ### Translations
 
@@ -175,6 +207,8 @@ Everything lives in `%LOCALAPPDATA%\hs-tracker`:
 | `decks.json`, `deleted_decks.json` | Your decks, and Hearthstone decks you deleted (so they aren't added back) |
 | `games.json` | Your game history |
 | `replays\` | Each game's log, gzipped, for the turn-by-turn view |
+| `arena_rewards.json` | What each Arena run gave |
+| `backups\` | The daily backups (seven kept) and those made by hand |
 | `cards.<language>.json`, `tiles\`, `renders\` | Card data from [HearthstoneJSON](https://hearthstonejson.com) (refreshed daily), and the card pictures downloaded so far |
 
 ## Building on Windows with the GNU toolchain
@@ -258,5 +292,13 @@ games.
   is known to write). **Arena:** the draft isn't logged, so there's no deck list (the
   overlay shows what you've drawn), and runs are worked out from your games (same class
   until 3 losses or 12 wins).
-- **Still to do:** HDT's Outfinder, and related cards and synergy highlighting (HDT
-  writes a rule for each card; ours would have to be worked out from the card data).
+- **Related cards** are worked out from the card data (tokens and Choose One options by
+  card ID, and the uncollectible cards of the set its text names). HDT writes a rule for
+  each card, so its lists also have what a Discover can offer, all of Ysera's Dream cards
+  and the like, which the card data doesn't say.
+- **Synergies and the Outfinder** read the card's text (English card data): what it
+  names ("a Deathrattle minion", "your Dragons", "Discover a 1-Cost spell"). HDT writes a
+  rule for each card, and adds HSReplay.net's card traits to the Outfinder.
+- **Bob's Buddy** simulates the common combat mechanics; minions with other effects in
+  combat (Avenge, Rally, "whenever" and "after" triggers, other Deathrattles) are played
+  as their stats and keywords and listed, so the odds are a guide when there are many.

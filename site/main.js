@@ -1,6 +1,6 @@
-// Points the download and GitHub links at this site's repository, worked out from its
-// GitHub Pages address (owner.github.io/repo), and shows the latest release's version.
-// The repository can also be set on <html data-repo="owner/repo"> (for a custom domain).
+// Points the download and GitHub links at this site's repository, set on
+// <html data-repo="owner/repo"> (or worked out from a GitHub Pages address,
+// owner.github.io/repo), and shows the latest release's version.
 (function () {
   var repo = document.documentElement.getAttribute("data-repo") || "";
   var host = location.hostname.match(/^([^.]+)\.github\.io$/i);

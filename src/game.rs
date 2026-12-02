@@ -145,6 +145,25 @@ pub struct BgMinion {
     pub reborn: bool,
     pub venomous: bool,
     pub windfury: bool,
+    /// Poisonous (always), as against Venomous (once); `venomous` is set for both.
+    pub poisonous: bool,
+    pub mega_windfury: bool,
+}
+
+/// A Battlegrounds combat as it begins (its first attack): both boards, both tavern
+/// tiers and heroes' health, and who attacks first. Bob's Buddy plays it out.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BgCombat {
+    /// Hearthstone's turn counter then.
+    pub turn: u32,
+    pub mine: Vec<BgMinion>,
+    pub theirs: Vec<BgMinion>,
+    pub my_tier: i64,
+    pub their_tier: i64,
+    pub i_attack_first: bool,
+    /// Health and armor.
+    pub my_health: i64,
+    pub their_health: i64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -233,6 +252,8 @@ pub struct Game {
     no_account_player: Option<u32>,
     /// Battlegrounds: each opponent's board when you last fought them, by their hero.
     pub bg_boards: HashMap<String, BgBoard>,
+    /// The latest Battlegrounds combat, as it began.
+    pub bg_combat: Option<BgCombat>,
     /// The turn the last board was remembered in (one per combat).
     bg_board_turn: u32,
 }
@@ -350,9 +371,13 @@ impl Game {
             E::BlockStart { block_type, entity, target } => {
                 self.setup_done = true;
                 // Battlegrounds: the opponent's board as combat begins (the first attack).
-                if block_type == "ATTACK" && self.is_battlegrounds() && self.bg_board_turn != self.turn {
+                // (Attacks in the tavern, from some minions' effects, aren't a combat: the
+                // game's BOARD_VISUAL_STATE is 2 in combat, 1 while shopping.)
+                let phase = self.entities.get(&self.game_entity_id).map_or(0, |g| g.int_tag("BOARD_VISUAL_STATE"));
+                if block_type == "ATTACK" && self.is_battlegrounds() && self.bg_board_turn != self.turn && phase != 1 {
                     self.bg_board_turn = self.turn;
-                    self.remember_bg_board();
+                    let attacker = entity.as_ref().and_then(|r| self.resolve(r)).and_then(|id| self.entities.get(&id)).and_then(|e| e.controller());
+                    self.remember_bg_board(attacker);
                 }
                 if self.block_depth == 0 {
                     self.begin_action(&block_type, entity.as_ref(), target.as_ref());
@@ -932,20 +957,12 @@ impl Game {
 
     /// Remembers the board of the opponent you're fighting: their hero and minions
     /// in play (in combat they belong to a stand-in player, not the opponent's own).
-    fn remember_bg_board(&mut self) {
-        let Some(me) = self.local_player else { return };
-        let Some((theirs, hero)) = self
-            .entities
-            .values()
-            .find(|e| e.zone() == "PLAY" && e.card_type() == "HERO" && e.controller().is_some_and(|c| c != me))
-            .and_then(|e| Some((e.controller()?, e.card_id.clone()?)))
-        else {
-            return;
-        };
-        let mut minions: Vec<&Entity> = self.entities.values().filter(|e| e.zone() == "PLAY" && e.card_type() == "MINION" && e.controller() == Some(theirs)).collect();
+    /// A player's board on screen, left to right.
+    fn bg_minions_of(&self, player: u32) -> Vec<BgMinion> {
+        let mut minions: Vec<&Entity> = self.entities.values().filter(|e| e.zone() == "PLAY" && e.card_type() == "MINION" && e.controller() == Some(player)).collect();
         minions.sort_by_key(|e| e.int_tag("ZONE_POSITION"));
         let flag = |e: &Entity, tag: &str| e.int_tag(tag) > 0;
-        let minions = minions
+        minions
             .into_iter()
             .map(|e| BgMinion {
                 card_id: e.card_id.clone().unwrap_or_default(),
@@ -957,9 +974,37 @@ impl Game {
                 reborn: flag(e, "REBORN"),
                 venomous: flag(e, "VENOMOUS") || flag(e, "POISONOUS"),
                 windfury: flag(e, "WINDFURY"),
+                poisonous: flag(e, "POISONOUS"),
+                mega_windfury: flag(e, "MEGA_WINDFURY"),
             })
-            .collect();
+            .collect()
+    }
+
+    fn remember_bg_board(&mut self, attacker: Option<u32>) {
+        let Some(me) = self.local_player else { return };
+        let Some((theirs, hero)) = self
+            .entities
+            .values()
+            .find(|e| e.zone() == "PLAY" && e.card_type() == "HERO" && e.controller().is_some_and(|c| c != me))
+            .and_then(|e| Some((e.controller()?, e.card_id.clone()?)))
+        else {
+            return;
+        };
+        let minions = self.bg_minions_of(theirs);
         self.bg_boards.insert(hero, BgBoard { turn: self.turn, minions });
+        let hero_of = |p: u32| self.entities.values().find(|e| e.zone() == "PLAY" && e.card_type() == "HERO" && e.controller() == Some(p));
+        let health = |p: u32| hero_of(p).map_or(0, |h| h.int_tag("HEALTH") - h.int_tag("DAMAGE") + h.int_tag("ARMOR"));
+        let tier = |p: u32| hero_of(p).map(|h| h.int_tag("PLAYER_TECH_LEVEL")).filter(|&t| t > 0).unwrap_or_else(|| self.player_tag(p, "PLAYER_TECH_LEVEL"));
+        self.bg_combat = Some(BgCombat {
+            turn: self.turn,
+            mine: self.bg_minions_of(me),
+            theirs: self.bg_minions_of(theirs),
+            my_tier: tier(me).max(1),
+            their_tier: tier(theirs).max(1),
+            i_attack_first: attacker == Some(me),
+            my_health: health(me),
+            their_health: health(theirs),
+        });
     }
 
     /// Battlegrounds' leaderboard: (place, hero card, the hero's entity), one per

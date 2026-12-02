@@ -1,6 +1,8 @@
 // Release builds are a GUI app with no console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod backup;
+mod bobs_buddy;
 mod cards;
 mod counters;
 mod deckstring;
@@ -8,6 +10,7 @@ mod game;
 mod hdt_import;
 mod logs;
 mod platform;
+mod pools;
 mod power;
 mod record;
 mod replay;

@@ -54,6 +54,10 @@ pub struct Shared {
     pub toasts: Vec<Toast>,
     /// A game just ended and the user wants to be asked for a note.
     pub note_prompt: Option<u64>,
+    /// An Arena run just ended (or its rewards are being edited): the run's key.
+    pub arena_reward_prompt: Option<String>,
+    /// Bob's Buddy's odds for the latest Battlegrounds combat: (game, turn, odds).
+    pub bobs_buddy: Option<(u32, u32, crate::bobs_buddy::Outcome)>,
 }
 
 impl Shared {
@@ -72,6 +76,8 @@ impl Shared {
             notes: Vec::new(),
             toasts: Vec::new(),
             note_prompt: None,
+            arena_reward_prompt: None,
+            bobs_buddy: None,
         }
     }
 
@@ -303,10 +309,15 @@ fn poll_decks(sess: &mut Session, shared: &SharedState) -> bool {
             }
             s.store.deleted_hs_decks.retain(|&d| d != hs_id);
         }
+        // HDT's "update decks": with it off, a deck already here keeps its list.
+        let known = logged.deck_id.is_some_and(|hs| s.store.decks.iter().any(|d| d.hs_deck_id == Some(hs)));
+        if known && !queued && !s.settings.auto_update_decks {
+            continue;
+        }
         match deckstring::decode(&logged.code) {
             Ok(deck) => {
                 let id = s.import_deck(logged.name, logged.code, &deck, logged.deck_id, "hearthstone");
-                if queued {
+                if queued && s.settings.auto_select_deck {
                     s.use_deck(id);
                 }
                 changed = true;
@@ -349,6 +360,7 @@ fn poll_power(sess: &mut Session, shared: &SharedState) -> bool {
         .collect();
 
     let mut s = shared.lock().unwrap();
+    let s = &mut *s;
     for (time, event, line) in parsed {
         if let Some(t) = time {
             s.game.set_time(t);
@@ -366,16 +378,27 @@ fn poll_power(sess: &mut Session, shared: &SharedState) -> bool {
         s.game.apply(event);
 
         if s.game.complete && !was_complete {
-            game_over(sess, &mut s, live);
+            game_over(sess, s, live);
         }
         let my_turn_started = s.game.current_player != whose_turn
             && s.game.current_player.is_some()
             && s.game.current_player == s.game.local_player;
-        if live && my_turn_started && s.settings.flash_on_turn && !s.game.spectating {
+        if live && my_turn_started && !s.game.spectating {
             if let Some(hs) = platform::find_hearthstone().filter(|w| !w.foreground) {
-                platform::flash(hs.handle);
+                match s.settings.turn_start {
+                    crate::settings::HsAction::Flash => platform::flash(hs.handle),
+                    crate::settings::HsAction::Popup => platform::bring_to_front(hs.handle),
+                    crate::settings::HsAction::None => {}
+                }
             }
         }
+    }
+    // Bob's Buddy: a combat that just began is played out once.
+    let fresh = s.game.bg_combat.as_ref().filter(|c| s.bobs_buddy.as_ref().is_none_or(|(g, t, _)| *g != s.game.generation || *t != c.turn));
+    if let Some(combat) = fresh.cloned().filter(|_| s.settings.bobs_buddy && live) {
+        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |d| d.as_nanos() as u64);
+        let odds = crate::bobs_buddy::simulate(&s.db, &combat, 2000, seed);
+        s.bobs_buddy = Some((s.game.generation, combat.turn, odds));
     }
     true
 }
@@ -397,9 +420,26 @@ fn game_over(sess: &mut Session, s: &mut Shared, live: bool) {
     let start = s.game.start_time.unwrap_or(s.game.time);
     let date = if start + 60.0 < sess.started_at { logs::add_days(sess.date, 1) } else { sess.date };
     let Some(record) = record::build(&s.game, &s.db, s.deck.as_ref(), date) else { return };
+    // A game played with a deck of another class: HDT can leave it out.
+    let constructed = ["GT_RANKED", "GT_CASUAL", "GT_VS_FRIEND", "GT_VS_AI"].contains(&game_type.as_str());
+    let wrong_deck = constructed && s.deck.as_ref().is_some_and(|d| d.store_id.is_some()) && record.deck_id.is_none();
+    if wrong_deck && s.settings.wrong_deck_games == crate::settings::WrongDeck::Discard {
+        return;
+    }
     let summary = result_text(&record);
     let good = record.result == GameResult::Win;
+    let deck_id = record.deck_id;
     let Some(id) = s.store.add_game(record) else { return }; // already recorded on an earlier run
+    // HDT's Brawl decks: a deck only ever played in Tavern Brawl is one.
+    if let Some(deck_id) = deck_id.filter(|_| game_type.contains("BRAWL")) {
+        let elsewhere = s.store.games.iter().any(|g| g.deck_id == Some(deck_id) && !g.game_type.contains("BRAWL"));
+        if let Some(d) = s.store.deck_mut(deck_id).filter(|d| d.kind.is_empty() && !elsewhere) {
+            d.kind = "brawl".into();
+            if let Err(e) = s.store.save_decks() {
+                s.notes.push(e);
+            }
+        }
+    }
 
     if s.settings.save_replays {
         match store::save_replay(id, &sess.game_lines) {
@@ -423,6 +463,14 @@ fn game_over(sess: &mut Session, s: &mut Shared, live: bool) {
     }
     if s.settings.note_after_game {
         s.note_prompt = Some(id);
+    }
+    // HDT's Arena reward dialog, once a run is over.
+    if game_type.contains("ARENA") && s.settings.arena_reward_dialog {
+        let runs = store::arena_runs(s.store.games.iter());
+        let ended = runs.iter().find(|r| r.games.iter().any(|g| g.id == id)).filter(|r| r.finished()).map(|r| r.key().to_string());
+        if let Some(key) = ended.filter(|k| s.store.arena_reward(k).is_none()) {
+            s.arena_reward_prompt = Some(key);
+        }
     }
 }
 

@@ -336,7 +336,6 @@ Unlocked, its parts can be dragged where you want them.
 HDT's mulligan guide shows HSReplay.net's statistics for each card, which this tracker doesn't have.
 The OutFinder sorts what a random or Discover effect can give by HSReplay.net's card traits.
 Counters show when your deck (or theirs) has a card that uses them; in Battlegrounds, HDT's Battlegrounds counters.
-HDT keeps a rule for each card that makes or names other cards; this tracker doesn't have them yet.
 Draw chances box (theirs)
 Tavern tier panel, its tier lists and the minion book
 Hovering an opponent in the leaderboard shows their last board; the Battlegrounds counters show by your hero.
@@ -349,3 +348,203 @@ Automatic backups aren't available.
 The window uses HDT's light theme with the blue accent; other themes aren't available.
 HDT can draw its overlay in a window for streaming software to capture; this tracker's overlay is only over the game.
 HDT's Twitch extension goes through HSReplay.net and Twitch.
+Show related cards on your deck list
+Show related cards on the opponent's list
+Hovering a card shows the cards it makes or names beside its picture. They're worked out from the card data: its tokens, its Choose One options and the cards its text names. HDT's hand-made lists, such as what a Discover can offer, aren't available.
+Move to Constructed
+A Tavern Brawl deck is added when you queue with it, and goes under BRAWL once it's only been played there.
+No game with the cards you played has been recorded yet.
+Sort and filter
+Delete "{}" and its games?
+A backup of your decks, games and settings is made on the first start of each day; the last 7 are kept.
+Make a backup now
+Backed up.
+Open the backup folder
+No backups yet.
+daily
+by hand
+Restore
+Your current data is backed up first
+Restored.
+Toggle overlay
+Show main window
+Toggle overlay: card marks
+Toggle overlay: secrets
+Toggle overlay: timers
+Toggle overlay: attack icons
+Toggle overlay: active effects
+Toggle overlay: counters
+Toggle overlay: related cards
+Toggle My Games panel
+Toggle no-deck mode
+Edit active deck
+Import from web
+Import from web: clipboard
+Deck screenshot
+Game screenshot
+Note dialog
+Show stats
+Reload deck
+Close the tracker
+New deck
+Wins per run
+Classes
+{} runs
+{} avg
+best {}
+Rewards
+Gold: {} ({} a run)
+Dust: {} ({} a run)
+Packs: {} ({} a run)
+{} gold
+{} dust
+{} packs
+Rewards…
+in progress
+…with its flavor text
+Show the deck lists
+Keep showing the last game's lists until the next one
+Show the pool of a Discover or random effect by the card's picture
+Shares as percentages (else counts)
+The pool is worked out from the card's text and the card data: its size, card types, costs and keywords. HDT adds HSReplay.net's card traits (removal, card draw…), which aren't available. Works with English card data.
+Session recap
+Both deck lists the same size
+Centre your list vertically
+Centre the opponent's list vertically
+Deck windows
+Your list, the opponent's and the turn timers can each have a window of their own, outside the game.
+Keep them on top
+…only while Hearthstone is in front
+Background
+Cards you created
+Highlight synergies: hovering a card outlines the cards it works with
+…in the Battlegrounds lobby too, between games
+Simulate each combat: the chances to win, tie and lose
+Show during combat
+Show the last combat's while shopping
+Always show the average damage (else on hover)
+Simulated: attack order, Taunt, Divine Shield, Poisonous, Venomous, Windfury, Reborn and Deathrattles that summon minions. Other effects in combat are played as stats and keywords, and named under ⚠ (hover the panel).
+Show the session recap
+The lobby's tribes
+The tribes left out
+The latest games (hover one for its final board)
+The session in a window of its own
+Start a new session
+A session is the latest games with less than two hours between them.
+Not available: HSReplay.net's hero, quest, trinket and composition statistics, Tier 7, and the rating (the game keeps it in its memory).
+Show "My games"
+Show the mana curve
+Show the news bar
+Deck names in capitals
+Date on decks
+Last played
+Last edited
+Pick the deck I queue with
+Use a deck as soon as it's clicked in the list
+Close to the tray
+Minimize to the tray
+Keep a deck's games when deleting it
+A game played with a deck of another class
+is kept, without the deck
+isn't recorded
+Update my decks when Hearthstone changes them
+A deck code pasted into this window
+is added
+opens in the deck editor
+Ask for tags when I import a deck
+When your turn starts
+Nothing
+Flash Hearthstone in the taskbar
+Bring Hearthstone to the front
+Messages stay up for
+s
+…once back in the menus
+Ask what an Arena run gave when it ends
+Friendly challenges: HDT sees them in the game's memory, which this tracker doesn't read.
+Keys
+Action
+Add a hotkey
+Card pictures on hover in this window
+Theme
+Light
+Accent
+Square class pictures
+Compact deck list (one line per deck)
+Start minimized
+Start Hearthstone with the tracker
+Folders
+Data folder
+Hearthstone's folder
+Log folder
+Pictures
+The overlay drawn in a window of its own, the size of Hearthstone's, for streaming software to capture (with a colour key on its background).
+Show the capturable overlay
+Green
+Magenta
+Black
+Show nothing on it while Hearthstone isn't in front
+Show
+Exit
+Saved to {}
+Hand: {}   Deck: {}
+You {}   Opponent {}
+No game going on.
+Battlegrounds session
+Session: {} games
+Average place: {}
+In the lobby: {}
+Left out: {}
+Arena rewards
+Your {} run: {}–{}. What did it give?
+Gold
+Dust
+Packs
+Cards
+Hearthstone isn't running.
+Couldn't capture Hearthstone's window.
+New {} deck
+{} (copy)
+{} from the last game
+Click a card on the left to add it; click one here to take it out.
+Constructed card limits (2 copies, 1 legendary)
+Include Wild cards
+Search card text
+Cost
+Type
+Neutral
+Set
+Save over the current list
+Save as a new version
+Save as a new deck
+The deck needs a name.
+The deck has {} cards; it needs {}.
+Another deck already has this name.
+New tag
+Add
+Done
+Last played (new first)
+Most played
+Name
+Tag
+Sort by
+Sort by class
+Favorites first
+All of them
+Any of them
+Show decks with all the ticked tags, or with any of them
+Delete the tag
+until {}
+now
+since {}
+This deck has one list so far: versions are kept each time it changes.
+Current
+Use this list again
+no changes
+Save as a picture
+Copy to the clipboard
+Open the pictures folder
+Copied to the clipboard.
+That isn't a web address.
+Couldn't open the page: {}
+No deck code was found on that page.
+The address of a page with a deck on it (most deck sites show its deck code):

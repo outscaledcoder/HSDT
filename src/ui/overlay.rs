@@ -5,7 +5,7 @@
 
 use super::images::Images;
 use super::widgets::*;
-use crate::cards::{CardDb, class_name};
+use crate::cards::{Card, CardDb, class_name};
 use crate::settings::{CardTheme, Placement, Settings};
 use crate::tracker::{Effect, HandCard, Mark, Overlay, Row, Status, Timers};
 use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Painter, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
@@ -13,6 +13,7 @@ use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Painter, Pos2, Rec
 /// Hearthstone gives each turn 75 seconds.
 const TURN_SECONDS: f64 = 75.0;
 
+#[derive(Clone, Copy)]
 pub struct Frame<'a> {
     pub view: &'a Overlay,
     pub db: &'a CardDb,
@@ -25,6 +26,19 @@ pub struct Frame<'a> {
     pub cursor: Option<Pos2>,
     /// Wins and losses with the tracked deck.
     pub record: Option<(u32, u32)>,
+    /// The hovered card's flavor text under its picture.
+    pub flavor_text: bool,
+    /// In the Battlegrounds lobby, between games.
+    pub bg_lobby: bool,
+    /// HDT's Battlegrounds session: its games, oldest first.
+    pub session: &'a [crate::store::GameRecord],
+    /// Your class and whether the game (or deck) is Standard: the Outfinder's pools.
+    pub my_class: &'a str,
+    pub standard: bool,
+    /// The Outfinder's pool by the card's picture, with percentages or counts.
+    pub outfinder: Option<bool>,
+    /// Bob's Buddy: the latest combat's odds, and whether it's going on now.
+    pub bobs_buddy: Option<(&'a crate::bobs_buddy::Outcome, bool)>,
 }
 
 /// A card under the mouse, to be shown in full next to `near`.
@@ -32,6 +46,9 @@ struct Hover {
     card_id: String,
     near: Rect,
     left: bool,
+    /// HDT's related cards: show what it makes or names beside it (your list and the
+    /// opponent's, each with its own setting).
+    related: bool,
 }
 
 pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
@@ -50,6 +67,22 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
         mana_crystal: settings.mana_crystal,
     };
     let framed = settings.theme == CardTheme::Framed;
+    // Between Battlegrounds games, in its lobby: only the minion book (HDT's minion
+    // browser) and the session recap.
+    if f.bg_lobby && !f.edit {
+        if settings.bg_book_between_games && settings.battlegrounds.show {
+            hover = battlegrounds_panel(ui, f, images, &style, &mut settings.battlegrounds, win);
+        }
+        if settings.bg_session_recap && settings.bg_session_between_games && settings.bg_session.show {
+            let opts = (settings.bg_session_tribes, settings.bg_session_banned, settings.bg_session_games);
+            bg_session_panel(ui, f, images, &mut settings.bg_session, opts, win);
+        }
+        match hover.filter(|_| settings.card_images) {
+            Some(h) => card_image(ui, images, f, &h, &[], win, base),
+            None => pop_reset(ui, "card"),
+        }
+        return;
+    }
     // HDT keeps created cards in the main list, marked with a gift, sorted in by cost.
     let merged = |rows: &[Row], created: &[Row]| -> Vec<Row> {
         let mut all: Vec<Row> = rows.iter().chain(created).cloned().collect();
@@ -59,7 +92,8 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
 
     if settings.player_deck.show && (constructed || f.edit) {
         let v = &f.view.player;
-        let player_rows = if framed { merged(&v.rows, &v.created_rows) } else { v.rows.clone() };
+        let mine_created: &[Row] = if settings.player_created { &v.created_rows } else { &[] };
+        let player_rows = if framed { merged(&v.rows, mine_created) } else { v.rows.clone() };
         let record = f.record.filter(|(w, l)| settings.deck_record && w + l > 0).map(|(w, l)| format!("{w}–{l}"));
         let with_record = |text: &str| match &record {
             Some(r) if text.is_empty() => r.clone(),
@@ -68,7 +102,7 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
         };
         let subtitle = with_record(&v.subtitle);
         let title = if settings.deck_title { v.title.as_str() } else { "" };
-        let created: &[Row] = if framed { &[] } else { &v.created_rows };
+        let created: &[Row] = if framed { &[] } else { mine_created };
         let mut sections = vec![
             (Some("On top"), v.top_rows.as_slice()),
             (None, player_rows.as_slice()),
@@ -86,6 +120,9 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
             warning: v.warning.as_deref(),
             hand: None,
             images_left: true,
+            related: settings.related_cards,
+            center: settings.center_player_deck,
+            synergies: settings.highlight_synergies,
             max_height: settings.player_deck_height,
             animate: settings.card_animations,
             chances: v.counts.filter(|_| settings.draw_chance_box).map(|(_, deck)| ChanceBox::Player { deck }),
@@ -117,6 +154,9 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
             warning: f.view.opponent.warning.as_deref(),
             hand,
             images_left: false,
+            related: settings.opponent_related_cards,
+            center: settings.center_opponent_deck,
+            synergies: false,
             max_height: settings.opponent_deck_height,
             animate: settings.card_animations,
             chances: v.counts.filter(|_| settings.opponent_draw_chance_box).map(|(hand, deck)| ChanceBox::Opponent {
@@ -188,6 +228,16 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
     if f.view.battlegrounds && f.view.in_game && !f.edit {
         hover = hover.or(bg_opponent_board(ui, f, images, win));
     }
+    if settings.bobs_buddy && settings.bobs_buddy_panel.show && (f.view.battlegrounds && f.view.in_game || f.edit) {
+        let shown = f.bobs_buddy.filter(|(_, now)| if *now { settings.bobs_buddy_in_combat } else { settings.bobs_buddy_in_shop });
+        if shown.is_some() || f.edit {
+            bobs_buddy_panel(ui, f, shown, &mut settings.bobs_buddy_panel, settings.bobs_buddy_damage, win);
+        }
+    }
+    if settings.bg_session_recap && settings.bg_session.show && (f.view.battlegrounds && f.view.in_game || f.edit) {
+        let opts = (settings.bg_session_tribes, settings.bg_session_banned, settings.bg_session_games);
+        bg_session_panel(ui, f, images, &mut settings.bg_session, opts, win);
+    }
 
     if settings.battery.show {
         if let Some((percent, on_battery)) = f.battery.or(f.edit.then_some((100, false))) {
@@ -206,7 +256,10 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
     }
 
     match hover.filter(|_| settings.card_images) {
-        Some(h) => card_image(ui, images, f, &h, win, base),
+        Some(h) => {
+            let related = if h.related { f.db.related(&h.card_id) } else { Vec::new() };
+            card_image(ui, images, f, &h, &related, win, base);
+        }
         None => pop_reset(ui, "card"),
     }
     match related.filter(|_| !f.edit) {
@@ -260,6 +313,12 @@ struct Panel<'a> {
     warning: Option<&'a str>,
     hand: Option<&'a [HandCard]>,
     images_left: bool,
+    /// Whether hovering its cards shows their related cards too.
+    related: bool,
+    /// HDT's "centre vertically": the list in the middle of the height it may take.
+    center: bool,
+    /// HDT's synergy highlighting: hovering a card outlines those it works with.
+    synergies: bool,
     /// The most of the window's height the list may take (HDT: 88% for yours, 72%
     /// for the opponent's); longer lists shrink their rows.
     max_height: f32,
@@ -501,6 +560,7 @@ fn deck_panel(
     let size = vec2(w, fixed + grown * (row_h + gap));
 
     let rect = place(ui, panel.key, panel.label, placement, win, size, f.edit);
+    let rect = if panel.center && !f.edit { rect.translate(vec2(0.0, ((avail - size.y) / 2.0).max(0.0))) } else { rect };
     let p = painter(ui, placement.opacity);
     let mut y;
     if framed {
@@ -546,11 +606,18 @@ fn deck_panel(
         if let Some((r, card)) = hovered_chip {
             hand_tooltip(ui, f, r, card, s);
             if let Some(id) = &card.card_id {
-                hover = Some(Hover { card_id: id.clone(), near: rect, left: panel.images_left });
+                hover = Some(Hover { card_id: id.clone(), near: rect, left: panel.images_left, related: panel.related });
             }
         }
     }
 
+    // HDT's synergy highlighting: what the card under the mouse (last frame) works with.
+    let synergy_key = egui::Id::unique(("synergy", panel.key));
+    let synergy = if panel.synergies {
+        ui.ctx().data(|d| d.get_temp::<String>(synergy_key)).and_then(|id| f.db.get(&id)).and_then(crate::pools::synergy)
+    } else {
+        None
+    };
     for (label, rows) in &sections {
         if let Some(label) = label {
             if framed {
@@ -582,11 +649,25 @@ fn deck_panel(
                     }
                 }
             }
+            if let Some(sf) = synergy.as_ref().filter(|_| !hovered && !row.dimmed) {
+                if f.db.get(&row.card_id).is_some_and(|c| sf.matches(c)) {
+                    rp.rect_filled(r, 3.0 * s, Color32::from_rgba_unmultiplied(255, 205, 60, 40));
+                    rp.rect_stroke(r.shrink(1.0), 3.0 * s, Stroke::new(2.0 * s, Color32::from_rgb(255, 205, 60)), StrokeKind::Inside);
+                }
+            }
             if hovered && !row.card_id.is_empty() {
-                hover = Some(Hover { card_id: row.card_id.clone(), near: rect, left: panel.images_left });
+                hover = Some(Hover { card_id: row.card_id.clone(), near: rect, left: panel.images_left, related: panel.related });
             }
         }
     }
+    ui.ctx().data_mut(|d| match hover.as_ref() {
+        Some(h) => {
+            d.insert_temp(synergy_key, h.card_id.clone());
+        }
+        None => {
+            d.remove::<String>(synergy_key);
+        }
+    });
     if let Some((hand, deck)) = panel.counts.filter(|_| framed) {
         let frame = Rect::from_min_size(pos2(rect.left(), y + 2.0 * scale), vec2(218.0, 40.0) * scale);
         counts_bar(&p, images, frame, hand, deck, scale * BAR_PITCH / ROW_H);
@@ -665,7 +746,7 @@ fn hand_marks(ui: &Ui, f: &Frame, images: &Images, hand: &[HandCard], placement:
     }
     let (r, card) = hovered?;
     hand_tooltip(ui, f, r, card, k * 1.1);
-    card.source.as_ref().map(|id| Hover { card_id: id.clone(), near: r, left: false })
+    card.source.as_ref().map(|id| Hover { card_id: id.clone(), near: r, left: false, related: false })
 }
 
 /// The mark whose icon a hand card's marker shows. As in HDT: a card that's known
@@ -926,7 +1007,7 @@ fn secrets_panel(ui: &mut Ui, f: &Frame, images: &Images, style: &RowStyle, plac
         let hovered = f.cursor.is_some_and(|c| r.contains(c));
         card_row(&p, images, r, row, style, hovered);
         if hovered && !row.card_id.is_empty() {
-            hover = Some(Hover { card_id: row.card_id.clone(), near: rect, left: false });
+            hover = Some(Hover { card_id: row.card_id.clone(), near: rect, left: false, related: false });
         }
     }
     hover
@@ -1161,7 +1242,7 @@ fn effects_panel(ui: &mut Ui, f: &Frame, images: &Images, key: &str, label: &str
         }
         if f.cursor.is_some_and(|c| cell.contains(c)) {
             if let Some(id) = &e.source {
-                hover = Some(Hover { card_id: id.clone(), near: cell, left: false });
+                hover = Some(Hover { card_id: id.clone(), near: cell, left: false, related: false });
             }
         }
     }
@@ -1281,6 +1362,187 @@ fn related_panel(ui: &Ui, images: &Images, f: &Frame, rel: &Related, win: Vec2, 
     }
 }
 
+/// HDT's Bob's Buddy panel at the top of the game: the chances to win, tie and lose
+/// the combat (and of the losing hero dying), the average damage, and a mark when
+/// the boards have effects that aren't simulated. While shopping, the last combat's.
+fn bobs_buddy_panel(ui: &mut Ui, f: &Frame, odds: Option<(&crate::bobs_buddy::Outcome, bool)>, placement: &mut Placement, always_damage: bool, win: Vec2) {
+    let k = widget_scale(placement, win);
+    let size = vec2(330.0, 58.0) * k;
+    let rect = place(ui, "bobs_buddy", "Bob's Buddy", placement, win, size, f.edit);
+    let Some((o, now)) = odds else { return };
+    let mut p = painter(ui, placement.opacity);
+    if !now {
+        p.multiply_opacity(0.75);
+    }
+    let hovered = f.cursor.is_some_and(|c| rect.expand(4.0).contains(c));
+    p.rect_filled(rect, 8.0 * k, Color32::from_rgba_unmultiplied(18, 20, 26, 225));
+    p.rect_stroke(rect, 8.0 * k, Stroke::new(1.5 * k, Color32::from_rgb(196, 152, 60)), StrokeKind::Inside);
+    let pct = |v: f32| format!("{:.0}%", 100.0 * v);
+    let cols = [
+        ("WIN", o.win, o.win_lethal, Color32::from_rgb(110, 205, 90)),
+        ("TIE", o.tie, 0.0, Color32::from_gray(200)),
+        ("LOSS", o.loss, o.loss_lethal, Color32::from_rgb(230, 95, 85)),
+    ];
+    let w = rect.width() / 3.0;
+    for (i, (label, share, lethal, color)) in cols.into_iter().enumerate() {
+        let x = rect.left() + w * (i as f32 + 0.5);
+        p.text(pos2(x, rect.top() + 12.0 * k), Align2::CENTER_CENTER, label, FontId::proportional(10.5 * k), Color32::from_gray(170));
+        outlined_text_font(&p, pos2(x, rect.top() + 30.0 * k), Align2::CENTER_CENTER, &pct(share), card_font(19.0 * k), color);
+        if lethal > 0.0 {
+            p.text(pos2(x, rect.top() + 47.0 * k), Align2::CENTER_CENTER, format!("{} lethal", pct(lethal)), FontId::proportional(9.5 * k), color);
+        }
+    }
+    let caption = if now { "Bob's Buddy" } else { "Last combat" };
+    p.text(rect.left_top() + vec2(8.0, 4.0) * k, Align2::LEFT_TOP, caption, FontId::proportional(9.0 * k), Color32::from_rgb(196, 152, 60));
+    if !o.unsupported.is_empty() {
+        p.text(rect.right_top() + vec2(-8.0, 4.0) * k, Align2::RIGHT_TOP, "⚠", FontId::proportional(11.0 * k), Color32::from_rgb(240, 190, 70));
+    }
+    // Below: the average damage, and what isn't simulated.
+    if always_damage || hovered {
+        let mut lines = vec![format!("Average damage: dealt {:.1} · taken {:.1}", o.damage_dealt, o.damage_taken)];
+        if hovered && !o.unsupported.is_empty() {
+            lines.push(format!("Not simulated: {}", o.unsupported.join(", ")));
+        }
+        let text = lines.join("\n");
+        let galley = p.layout(text, FontId::proportional(11.0 * k), Color32::from_gray(220), rect.width() - 16.0 * k);
+        let r = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 3.0 * k), vec2(rect.width(), galley.size().y + 10.0 * k));
+        p.rect_filled(r, 6.0 * k, Color32::from_rgba_unmultiplied(18, 20, 26, 215));
+        p.galley(r.min + vec2(8.0, 5.0) * k, galley, Color32::from_gray(220));
+    }
+}
+
+/// Every tribe minions in the Battlegrounds pool can have.
+pub fn bg_all_tribes(db: &CardDb) -> Vec<String> {
+    let mut all: Vec<String> = db
+        .battlegrounds_minions_any()
+        .flat_map(|c| c.races.iter().cloned())
+        .filter(|r| r != "ALL" && r != "INVALID")
+        .collect::<std::collections::HashSet<_>>()
+        .into_iter()
+        .collect();
+    all.sort();
+    all
+}
+
+/// HDT's Battlegrounds session recap: the lobby's tribes and those left out, then the
+/// session's latest games (hero and place, a crown for a win; the final board on hover).
+fn bg_session_panel(ui: &mut Ui, f: &Frame, images: &Images, placement: &mut Placement, (tribes_on, banned_on, games_on): (bool, bool, bool), win: Vec2) {
+    let k = widget_scale(placement, win);
+    let w = 270.0 * k;
+    let lobby: Vec<String> = f.view.bg_tribes.clone().filter(|_| f.view.in_game).or_else(|| f.session.last().map(|g| g.bg_tribes.clone())).unwrap_or_default();
+    let banned: Vec<String> = if lobby.is_empty() { Vec::new() } else { bg_all_tribes(f.db).into_iter().filter(|t| !lobby.contains(t)).collect() };
+    let games: Vec<&crate::store::GameRecord> = f.session.iter().rev().take(10).collect();
+    let (title_h, row_h, label_h, emblem) = (30.0 * k, 26.0 * k, 20.0 * k, 34.0 * k);
+    let mut h = title_h + 8.0 * k;
+    let show_tribes = tribes_on && !lobby.is_empty();
+    let show_banned = banned_on && !banned.is_empty();
+    if show_tribes {
+        h += label_h + emblem + 6.0 * k;
+    }
+    if show_banned {
+        h += label_h + emblem + 6.0 * k;
+    }
+    if games_on {
+        h += label_h + games.len().max(1) as f32 * row_h + 4.0 * k;
+    }
+    let rect = place(ui, "bg_session", "Session", placement, win, vec2(w, h), f.edit);
+    let p = painter(ui, placement.opacity);
+    p.rect_filled(rect, 8.0 * k, Color32::from_rgba_unmultiplied(20, 22, 28, 225));
+    p.rect_stroke(rect, 8.0 * k, Stroke::new(1.0, Color32::from_rgb(120, 100, 60)), StrokeKind::Inside);
+    let placed: Vec<u32> = f.session.iter().filter_map(|g| g.placement).collect();
+    let average = if placed.is_empty() { String::new() } else { format!(" · avg {:.1}", placed.iter().sum::<u32>() as f32 / placed.len() as f32) };
+    let title = format!("Session · {} games{average}", f.session.len());
+    outlined_text_font(&p, pos2(rect.left() + 10.0 * k, rect.top() + title_h / 2.0 + 2.0 * k), Align2::LEFT_CENTER, &title, card_font(15.0 * k), Color32::WHITE);
+    let mut y = rect.top() + title_h + 4.0 * k;
+    let label = |p: &Painter, y: f32, text: &str| {
+        p.text(pos2(rect.left() + 10.0 * k, y + label_h / 2.0), Align2::LEFT_CENTER, text, FontId::proportional(12.0 * k), Color32::from_gray(170));
+    };
+    let emblems = |p: &Painter, y: f32, tribes: &[String], out: bool| {
+        for (i, t) in tribes.iter().enumerate() {
+            let r = Rect::from_min_size(pos2(rect.left() + 10.0 * k + i as f32 * (emblem + 6.0 * k), y), vec2(emblem, emblem));
+            let tint = if out { Color32::from_gray(110) } else { Color32::WHITE };
+            match tribe_picture(t).and_then(|file| images.user_picture(file)) {
+                Some(tex) => {
+                    p.image(tex, r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), tint);
+                }
+                None => {
+                    p.circle_filled(r.center(), emblem / 2.0, Color32::from_rgb(40, 66, 116));
+                    let short: String = type_title(t).chars().take(2).collect();
+                    p.text(r.center(), Align2::CENTER_CENTER, short, FontId::proportional(13.0 * k), tint);
+                }
+            }
+            if out {
+                let s = Stroke::new(2.5 * k, Color32::from_rgb(210, 60, 50));
+                p.line_segment([r.left_top() + vec2(4.0, 4.0) * k, r.right_bottom() - vec2(4.0, 4.0) * k], s);
+            }
+            if f.cursor.is_some_and(|c| r.contains(c)) {
+                p.text(r.center_bottom() + vec2(0.0, 2.0 * k), Align2::CENTER_TOP, type_title(t), FontId::proportional(11.0 * k), Color32::WHITE);
+            }
+        }
+    };
+    if show_tribes {
+        label(&p, y, "In this lobby");
+        emblems(&p, y + label_h, &lobby, false);
+        y += label_h + emblem + 6.0 * k;
+    }
+    if show_banned {
+        label(&p, y, "Left out");
+        emblems(&p, y + label_h, &banned, true);
+        y += label_h + emblem + 6.0 * k;
+    }
+    if !games_on {
+        return;
+    }
+    label(&p, y, "Latest games");
+    y += label_h;
+    if games.is_empty() {
+        p.text(pos2(rect.left() + 10.0 * k, y + row_h / 2.0), Align2::LEFT_CENTER, "No games yet", FontId::proportional(12.0 * k), Color32::from_gray(150));
+    }
+    let mut board: Option<(Rect, &crate::store::GameRecord)> = None;
+    for g in games {
+        let r = Rect::from_min_size(pos2(rect.left() + 4.0 * k, y), vec2(w - 8.0 * k, row_h));
+        let hovered = f.cursor.is_some_and(|c| r.contains(c));
+        if hovered {
+            p.rect_filled(r, 4.0 * k, Color32::from_white_alpha(18));
+            board = Some((r, g));
+        }
+        let place_n = g.placement.unwrap_or(0);
+        let won = if g.duos { place_n <= 2 } else { place_n <= 4 };
+        if place_n == 1 {
+            p.text(pos2(r.left() + 8.0 * k, r.center().y), Align2::LEFT_CENTER, "♛", FontId::proportional(15.0 * k), Color32::from_rgb(240, 200, 70));
+        }
+        let hero = f.db.name(&g.player_hero);
+        p.text(pos2(r.left() + 28.0 * k, r.center().y), Align2::LEFT_CENTER, hero, FontId::proportional(13.0 * k), Color32::WHITE);
+        let color = if place_n == 0 { Color32::from_gray(150) } else if won { Color32::from_rgb(110, 200, 90) } else { Color32::from_rgb(220, 90, 80) };
+        let text = if place_n == 0 { "–".to_string() } else { format!("#{place_n}") };
+        p.text(pos2(r.right() - 8.0 * k, r.center().y), Align2::RIGHT_CENTER, text, ui_semibold(14.0 * k), color);
+        y += row_h;
+    }
+    // The final board of the game under the mouse, beside the panel.
+    if let Some((row, g)) = board {
+        let (mw, mh) = (64.0 * k, 75.0 * k);
+        let n = g.bg_board.len().max(1) as f32;
+        let size = vec2(n * (mw + 2.0 * k) + 14.0 * k, mh + 30.0 * k);
+        let left = if rect.left() - size.x - 6.0 * k >= 0.0 { rect.left() - size.x - 6.0 * k } else { rect.right() + 6.0 * k };
+        let top = (row.center().y - size.y / 2.0).clamp(0.0, (win.y - size.y).max(0.0));
+        let r = Rect::from_min_size(pos2(left, top), size);
+        let p = pop_painter(ui, "bg_final_board", &g.start, row.left_center());
+        p.rect_filled(r, 8.0 * k, Color32::from_rgba_unmultiplied(20, 22, 28, 240));
+        p.text(r.left_top() + vec2(8.0, 6.0) * k, Align2::LEFT_TOP, "Final board", FontId::proportional(12.0 * k), Color32::from_gray(190));
+        if g.bg_board.is_empty() {
+            p.text(r.center() + vec2(0.0, 8.0 * k), Align2::CENTER_CENTER, "No minions", FontId::proportional(12.0 * k), Color32::from_gray(150));
+        }
+        for (i, id) in g.bg_board.iter().enumerate() {
+            if let Some(card) = f.db.get(id) {
+                let m = Rect::from_min_size(pos2(r.left() + 7.0 * k + i as f32 * (mw + 2.0 * k), r.top() + 24.0 * k), vec2(mw, mh));
+                game_minion(&p, images, m, card, card.tech_level.unwrap_or(1), mw / 180.0);
+            }
+        }
+    } else {
+        pop_reset(ui, "bg_final_board");
+    }
+}
+
 /// What the Battlegrounds tier panel has open: one tier's minions as card bars, or the
 /// minion book.
 #[derive(Clone, Copy, PartialEq)]
@@ -1318,7 +1580,7 @@ fn battlegrounds_panel(ui: &mut Ui, f: &Frame, images: &Images, style: &RowStyle
     let size = vec2(book.x + gap + max_tier as f32 * (button + gap) - gap, 30.0 * k + button);
     let rect = place(ui, "battlegrounds", "Battlegrounds", placement, win, size, f.edit);
     let p = painter(ui, placement.opacity);
-    let header = format!("Tavern tier {} · Turn {}", f.view.bg_tier.max(1), f.view.bg_turn.max(1));
+    let header = if f.view.in_game { format!("Tavern tier {} · Turn {}", f.view.bg_tier.max(1), f.view.bg_turn.max(1)) } else { "Battlegrounds".to_string() };
     outlined_text_font(&p, rect.left_top(), Align2::LEFT_TOP, &header, card_font(18.0 * k), Color32::WHITE);
     let over = |r: Rect| f.cursor.is_some_and(|c| r.contains(c));
     // What was open last frame, and the area that keeps it open.
@@ -1398,7 +1660,7 @@ fn tier_bars(ui: &Ui, f: &Frame, images: &Images, style: &RowStyle, placement: &
     let p = ui.painter();
     p.rect_filled(column.expand(4.0), 6.0, Color32::from_black_alpha(200));
     let hover = draw_tier_lines(p, images, style, f, column, &lines, bar * fit, label_h * fit, k * fit.max(0.7))
-        .map(|card_id| Hover { card_id, near: column, left: column.center().x > win.x / 2.0 });
+        .map(|card_id| Hover { card_id, near: column, left: column.center().x > win.x / 2.0, related: false });
     let keep = column.union(Rect::from_min_max(anchor.left_top(), pos2(anchor.right(), top))).expand(6.0 * k);
     (keep, hover)
 }
@@ -1699,7 +1961,7 @@ fn minion_book(ui: &Ui, f: &Frame, images: &Images, _panel: Rect, book: Rect, ma
     }
     ui.ctx().data_mut(|m| m.insert_temp(state, (tier, tribe, scroll)));
     let keep = gr(300.0, 40.0, 2217.0, 1323.0).union(Rect::from_min_max(book.left_top(), pos2(book.right(), g(0.0, 170.0).y))).expand(6.0);
-    let hover = hovered.map(|(card_id, r)| Hover { card_id, near: r, left: r.center().x > win.x / 2.0 });
+    let hover = hovered.map(|(card_id, r)| Hover { card_id, near: r, left: r.center().x > win.x / 2.0, related: false });
     (keep, hover)
 }
 
@@ -1876,7 +2138,7 @@ fn bg_opponent_board(ui: &Ui, f: &Frame, images: &Images, win: Vec2) -> Option<H
         let r = Rect::from_min_size(pos2(panel.left() + 12.0 * k + i as f32 * (size + gap), row_top), vec2(size, size));
         bg_minion(p, images, r, m, k);
         if r.contains(cursor) {
-            hover = Some(Hover { card_id: m.card_id.clone(), near: panel, left: false });
+            hover = Some(Hover { card_id: m.card_id.clone(), near: panel, left: false, related: false });
         }
     }
     hover
@@ -1989,16 +2251,129 @@ fn ease_out_back(t: f32) -> f32 {
     1.0 + c3 * (t - 1.0).powi(3) + c1 * (t - 1.0).powi(2)
 }
 
-fn card_image(ui: &Ui, images: &Images, f: &Frame, hover: &Hover, win: Vec2, base: f32) {
+/// Related cards go three down, then another column.
+const RELATED_ROWS: usize = 3;
+
+/// The hovered card's picture beside its list, and, like HDT, its related cards in a
+/// panel on the far side of it; the two pop out of the list together.
+fn card_image(ui: &Ui, images: &Images, f: &Frame, hover: &Hover, related: &[&Card], win: Vec2, base: f32) {
     let Some((texture, px)) = images.render(&hover.card_id, f.locale) else { return };
     let size = px * (0.85 * base * 256.0 / px.x.max(1.0));
-    let x = if hover.left { hover.near.left() - size.x - 6.0 } else { hover.near.right() + 6.0 };
+    let small = vec2(size.x * 0.6, size.x * 0.6 * 1.52); // card pictures are 256x388
+    let (pad, gap, title_h) = (8.0 * base, 4.0 * base, 28.0 * base);
+    let (rows, cols) = (related.len().min(RELATED_ROWS), related.len().div_ceil(RELATED_ROWS));
+    let panel = match related.len() {
+        0 => Vec2::ZERO,
+        _ => vec2(
+            cols as f32 * small.x + (cols - 1) as f32 * gap + 2.0 * pad,
+            title_h + rows as f32 * small.y + (rows - 1) as f32 * gap + 2.0 * pad,
+        ),
+    };
+    let spacing = if related.is_empty() { 0.0 } else { 6.0 * base };
+    let width = size.x + spacing + panel.x;
+    let x = if hover.left { hover.near.left() - 6.0 - width } else { hover.near.right() + 6.0 };
+    let x = x.clamp(0.0, (win.x - width).max(0.0));
     let y = (f.cursor.map_or(hover.near.top(), |c| c.y) - size.y / 2.0).clamp(0.0, (win.y - size.y).max(0.0));
-    let rect = Rect::from_min_size(pos2(x.clamp(0.0, (win.x - size.x).max(0.0)), y), size);
+    let rect = Rect::from_min_size(pos2(if hover.left { x + width - size.x } else { x }, y), size);
     // It pops out of the side facing the list it came from.
     let anchor = if hover.left { rect.right_center() } else { rect.left_center() };
     let p = pop_painter(ui, "card", &hover.card_id, anchor);
-    p.image(texture, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+    let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    p.image(texture, rect, whole, Color32::WHITE);
+    // Boxes under the picture stack down from here (or go above it near the bottom).
+    let mut under = rect.bottom();
+    let mut over = rect.top();
+    // HDT's flavor text: under the picture, or over it near the bottom of the window.
+    let flavor = f.db.get(&hover.card_id).and_then(|c| c.flavor.as_deref()).filter(|t| f.flavor_text && !t.is_empty());
+    if let Some(text) = flavor {
+        let text = crate::secrets::plain_text(text);
+        let text = text.chars().next().map_or(String::new(), |c| c.to_uppercase().chain(text.chars().skip(1)).collect());
+        let pad = 8.0 * base;
+        let galley = p.layout(text, FontId::new(12.0 * base, egui::FontFamily::Proportional), Color32::from_gray(225), rect.width() - 2.0 * pad);
+        let h = galley.size().y + 2.0 * pad;
+        let top = if under + h <= win.y {
+            under += h;
+            under - h
+        } else {
+            over -= h;
+            over
+        };
+        let r = Rect::from_min_size(pos2(rect.left(), top), vec2(rect.width(), h));
+        p.rect_filled(r.shrink2(vec2(6.0 * base, 0.0)), 6.0 * base, Color32::from_rgba_unmultiplied(20, 18, 16, 230));
+        p.galley(r.min + vec2(pad, pad), galley, Color32::from_gray(225));
+    }
+    // The Outfinder: the pool a Discover or random effect draws from, in brief.
+    let pool = f.outfinder.and_then(|percent| {
+        let card = f.db.get(&hover.card_id)?;
+        let filter = crate::pools::random_effect(card)?;
+        let pool = crate::pools::pool(f.db, &filter, f.my_class, f.standard);
+        (!pool.is_empty()).then(|| (crate::pools::summary(&pool), percent))
+    });
+    if let Some((sum, percent)) = pool {
+        let share = |n: usize| if percent { format!("{:.0}%", 100.0 * n as f32 / sum.size.max(1) as f32) } else { n.to_string() };
+        let pad = 8.0 * base;
+        let line = 16.0 * base;
+        let lines = 2 + sum.keywords.len().div_ceil(2);
+        let h = pad * 2.0 + line * lines as f32 + 34.0 * base;
+        let top = if under + h <= win.y { under } else { (over - h).max(0.0) };
+        let r = Rect::from_min_size(pos2(rect.left(), top), vec2(rect.width(), h));
+        p.rect_filled(r, 6.0 * base, Color32::from_rgba_unmultiplied(16, 20, 30, 240));
+        p.rect_stroke(r, 6.0 * base, Stroke::new(1.0, Color32::from_rgb(90, 140, 200)), StrokeKind::Inside);
+        let mut y = r.top() + pad;
+        let text = |p: &Painter, y: f32, x: f32, s: String, c: Color32| {
+            p.text(pos2(x, y), Align2::LEFT_TOP, s, FontId::proportional(12.0 * base), c);
+        };
+        text(&p, y, r.left() + pad, format!("Pool: {} cards", sum.size), Color32::WHITE);
+        y += line;
+        let kinds: Vec<String> = sum.types.iter().map(|(t, n)| format!("{} {}", crate::cards::class_name(t), share(*n))).collect();
+        text(&p, y, r.left() + pad, kinds.join(" · "), Color32::from_gray(200));
+        y += line + 2.0 * base;
+        // Costs 0 to 7+ as small bars.
+        let most = sum.costs.iter().copied().max().unwrap_or(1).max(1);
+        let bw = (r.width() - 2.0 * pad) / 8.0;
+        for (i, n) in sum.costs.iter().enumerate() {
+            let x = r.left() + pad + i as f32 * bw;
+            let bh = 20.0 * base * *n as f32 / most as f32;
+            p.rect_filled(Rect::from_min_max(pos2(x + 2.0, y + 20.0 * base - bh), pos2(x + bw - 2.0, y + 20.0 * base)), 1.0, Color32::from_rgb(90, 140, 200));
+            let label = if i == 7 { "7+".to_string() } else { i.to_string() };
+            p.text(pos2(x + bw / 2.0, y + 22.0 * base), Align2::CENTER_TOP, label, FontId::proportional(9.0 * base), Color32::from_gray(170));
+        }
+        y += 34.0 * base;
+        for (i, (k, n)) in sum.keywords.iter().enumerate() {
+            let x = r.left() + pad + (i % 2) as f32 * (r.width() - 2.0 * pad) / 2.0;
+            let name = crate::cards::class_name(k);
+            text(&p, y + (i / 2) as f32 * line, x, format!("{name} {}", share(*n)), Color32::from_gray(215));
+        }
+    }
+    if related.is_empty() {
+        return;
+    }
+    let left = if hover.left { x } else { rect.right() + spacing };
+    let top = (rect.center().y - panel.y / 2.0).clamp(0.0, (win.y - panel.y).max(0.0));
+    let r = Rect::from_min_size(pos2(left, top), panel);
+    let round = 8.0 * base;
+    p.rect_filled(r, round, Color32::from_rgba_unmultiplied(48, 46, 44, 240));
+    let title = Rect::from_min_size(r.min, vec2(r.width(), title_h));
+    let corner = round as u8;
+    p.rect_filled(title, egui::CornerRadius { nw: corner, ne: corner, sw: 0, se: 0 }, Color32::from_rgb(24, 24, 27));
+    outlined_text_font(&p, title.center(), Align2::CENTER_CENTER, super::i18n::tr("Related Cards"), card_font(14.0 * base), Color32::WHITE);
+    for (i, card) in related.iter().enumerate() {
+        let (col, row) = (i / RELATED_ROWS, i % RELATED_ROWS);
+        let cell = Rect::from_min_size(
+            pos2(r.left() + pad + col as f32 * (small.x + gap), title.bottom() + pad + row as f32 * (small.y + gap)),
+            small,
+        );
+        match images.render(&card.id, f.locale) {
+            Some((t, _)) => {
+                p.image(t, cell, whole, Color32::WHITE);
+            }
+            None => {
+                p.rect_filled(cell.shrink(small.x * 0.08), 6.0 * base, ROW_BG);
+                let name = p.layout(card.name.clone(), FontId::proportional(12.0 * base), MUTED, small.x * 0.8);
+                p.galley(cell.center() - name.size() / 2.0, name, MUTED);
+            }
+        }
+    }
 }
 
 fn edit_banner(ui: &Ui, win: Vec2, base: f32) {

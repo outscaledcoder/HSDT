@@ -24,6 +24,14 @@ pub struct StoredDeck {
     /// The name Hearthstone last gave the deck, so a rename made here survives
     /// Hearthstone listing the deck again.
     pub hs_name: String,
+    pub notes: String,
+    pub tags: Vec<String>,
+    /// The page it was imported from ("FROM WEB"), to open or import again.
+    pub url: String,
+    /// "" for a Constructed deck, "arena", "brawl" or "dungeon" (HDT's deck types).
+    pub kind: String,
+    /// When its list or name was last changed here, "2026-11-17 22:53:03".
+    pub edited: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -74,11 +82,20 @@ pub struct GameRecord {
     pub deck_code: String,
     /// Cards the opponent revealed, with repeats.
     pub opponent_cards: Vec<String>,
+    /// Your own cards seen from your deck (drawn, played…), with repeats: HDT's
+    /// "Import from last game".
+    pub player_cards: Vec<String>,
     pub note: String,
     /// File name under `replays/`, if the game's log was kept.
     pub replay: String,
     /// Battlegrounds finishing place.
     pub placement: Option<u32>,
+    /// Battlegrounds: your board as the game ended, left to right.
+    pub bg_board: Vec<String>,
+    /// Battlegrounds: the lobby's tribes.
+    pub bg_tribes: Vec<String>,
+    /// Battlegrounds Duos.
+    pub duos: bool,
     /// "tracker" or "hdt".
     pub source: String,
 }
@@ -89,6 +106,19 @@ impl GameRecord {
     }
 }
 
+/// What an Arena run gave (HDT's Arena reward dialog).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ArenaReward {
+    /// The run's first game's start, which names the run.
+    pub run: String,
+    pub gold: u32,
+    pub dust: u32,
+    pub packs: u32,
+    /// Cards won, as written.
+    pub cards: String,
+}
+
 #[derive(Debug, Default)]
 pub struct Store {
     pub decks: Vec<StoredDeck>,
@@ -96,6 +126,7 @@ pub struct Store {
     /// Hearthstone's ids of decks the user deleted here. Hearthstone lists every
     /// deck each launch; these aren't added back unless the user queues with one.
     pub deleted_hs_decks: Vec<u64>,
+    pub arena_rewards: Vec<ArenaReward>,
 }
 
 /// Writes the whole file or nothing: to a temporary file first, then renamed over
@@ -129,7 +160,21 @@ fn load_json<T: for<'de> Deserialize<'de> + Default>(name: &str) -> T {
 
 impl Store {
     pub fn load() -> Store {
-        Store { decks: load_json("decks.json"), games: load_json("games.json"), deleted_hs_decks: load_json("deleted_decks.json") }
+        Store {
+            decks: load_json("decks.json"),
+            games: load_json("games.json"),
+            deleted_hs_decks: load_json("deleted_decks.json"),
+            arena_rewards: load_json("arena_rewards.json"),
+        }
+    }
+
+    pub fn save_arena_rewards(&self) -> Result<(), String> {
+        let json = serde_json::to_vec_pretty(&self.arena_rewards).map_err(|e| e.to_string())?;
+        write_atomic(&data_dir().join("arena_rewards.json"), &json)
+    }
+
+    pub fn arena_reward(&self, run: &str) -> Option<&ArenaReward> {
+        self.arena_rewards.iter().find(|r| r.run == run)
     }
 
     pub fn save_decks(&self) -> Result<(), String> {
@@ -201,6 +246,19 @@ impl Store {
         (id, true)
     }
 
+    /// Adds a deck as a new one, whatever is already there (the deck editor's "save as
+    /// new deck", clones), and returns its id.
+    pub fn add_deck(&mut self, mut deck: StoredDeck, now: &str) -> u64 {
+        deck.id = self.next_deck_id();
+        if deck.created.is_empty() {
+            deck.created = now.to_string();
+        }
+        deck.edited = now.to_string();
+        let id = deck.id;
+        self.decks.push(deck);
+        id
+    }
+
     pub fn delete_deck(&mut self, id: u64) {
         if let Some(hs_id) = self.deck(id).and_then(|d| d.hs_deck_id) {
             if !self.deleted_hs_decks.contains(&hs_id) {
@@ -256,6 +314,11 @@ pub struct ArenaRun<'a> {
 }
 
 impl ArenaRun<'_> {
+    /// The run's name: its first game's start.
+    pub fn key(&self) -> &str {
+        self.games.first().map_or("", |g| g.start.as_str())
+    }
+
     /// A run ends at 3 losses or 12 wins.
     pub fn finished(&self) -> bool {
         self.losses >= 3 || self.wins >= 12
@@ -289,6 +352,46 @@ pub fn arena_runs<'a>(games: impl IntoIterator<Item = &'a GameRecord>) -> Vec<Ar
     runs
 }
 
+/// "2026-11-30 14:02:07" as seconds since 1970 (local time, as written).
+pub fn stamp_secs(stamp: &str) -> Option<i64> {
+    let (y, m, d) = (stamp.get(0..4)?.parse::<i64>().ok()?, stamp.get(5..7)?.parse::<i64>().ok()?, stamp.get(8..10)?.parse::<i64>().ok()?);
+    let (h, mi, s) = (stamp.get(11..13)?.parse::<i64>().ok()?, stamp.get(14..16)?.parse::<i64>().ok()?, stamp.get(17..19).and_then(|x| x.parse::<i64>().ok()).unwrap_or(0));
+    // Days from the civil date (Howard Hinnant's algorithm).
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + h * 3600 + mi * 60 + s)
+}
+
+/// HDT's Battlegrounds session: the latest run of Battlegrounds games (Duos or not,
+/// as the latest) with less than two hours between one's end and the next's start,
+/// none before `since` (the session was reset then); empty once two hours have passed
+/// since the last one. Oldest first.
+pub fn bg_session<'a>(games: &'a [GameRecord], now: &str, since: &str) -> Vec<&'a GameRecord> {
+    const GAP: i64 = 2 * 3600;
+    let mut bg: Vec<&GameRecord> = games.iter().filter(|g| g.is_battlegrounds() && g.start.as_str() >= since).collect();
+    bg.sort_by(|a, b| a.start.cmp(&b.start));
+    let Some(last) = bg.last() else { return Vec::new() };
+    let end = |g: &GameRecord| stamp_secs(&g.start).map(|s| s + i64::from(g.duration_secs));
+    if stamp_secs(now).zip(end(last)).is_some_and(|(n, e)| n - e >= GAP) {
+        return Vec::new();
+    }
+    let duos = last.duos;
+    let mut start = bg.len() - 1;
+    while start > 0 {
+        let (before, after) = (bg[start - 1], bg[start]);
+        let gap = stamp_secs(&after.start).zip(end(before)).map(|(s, e)| s - e);
+        if before.duos != duos || gap.is_none_or(|g| g >= GAP) {
+            break;
+        }
+        start -= 1;
+    }
+    bg.split_off(start)
+}
+
 pub fn replay_dir() -> std::path::PathBuf {
     data_dir().join("replays")
 }
@@ -312,6 +415,42 @@ pub fn load_replay(name: &str) -> Result<String, String> {
     let mut text = String::new();
     flate2::read::GzDecoder::new(file).read_to_string(&mut text).map_err(|e| e.to_string())?;
     Ok(text)
+}
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+
+    fn bg(start: &str, minutes: u32, duos: bool) -> GameRecord {
+        GameRecord { start: start.into(), duration_secs: minutes * 60, game_type: "GT_BATTLEGROUNDS".into(), duos, ..GameRecord::default() }
+    }
+
+    #[test]
+    fn times_read_as_seconds() {
+        assert_eq!(stamp_secs("1970-01-01 00:00:10"), Some(10));
+        assert_eq!(stamp_secs("2026-11-30 14:00:00").unwrap() - stamp_secs("2026-11-29 14:00:00").unwrap(), 86_400);
+        assert_eq!(stamp_secs("2024-03-01 00:00:00").unwrap() - stamp_secs("2024-02-28 00:00:00").unwrap(), 2 * 86_400, "leap year");
+    }
+
+    /// The session is the latest games with less than two hours between them, as HDT
+    /// has it; reset, or two hours after the last, it starts over.
+    #[test]
+    fn the_session_is_the_latest_run_of_games() {
+        let games = vec![
+            bg("2026-11-29 20:00:00", 20, false),
+            bg("2026-11-30 10:00:00", 20, false),
+            bg("2026-11-30 11:00:00", 25, false),
+            GameRecord { start: "2026-11-30 11:30:00".into(), game_type: "GT_RANKED".into(), ..GameRecord::default() },
+            bg("2026-11-30 12:30:00", 30, false),
+        ];
+        let starts = |v: Vec<&GameRecord>| v.iter().map(|g| g.start.clone()).collect::<Vec<_>>();
+        assert_eq!(starts(bg_session(&games, "2026-11-30 13:10:00", "")), ["2026-11-30 10:00:00", "2026-11-30 11:00:00", "2026-11-30 12:30:00"]);
+        assert_eq!(starts(bg_session(&games, "2026-11-30 13:10:00", "2026-11-30 10:30:00")), ["2026-11-30 11:00:00", "2026-11-30 12:30:00"]);
+        assert!(bg_session(&games, "2026-11-30 15:30:00", "").is_empty(), "two hours after the last game");
+        let mut duos = games.clone();
+        duos.push(bg("2026-11-30 13:05:00", 20, true));
+        assert_eq!(starts(bg_session(&duos, "2026-11-30 13:30:00", "")), ["2026-11-30 13:05:00"], "Duos is a session of its own");
+    }
 }
 
 #[cfg(test)]

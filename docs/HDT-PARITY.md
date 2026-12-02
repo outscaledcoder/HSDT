@@ -1,89 +1,118 @@
 # Feature parity with Hearthstone Deck Tracker
 
-Built from HDT's source (v1.59.8, November 2026: its settings, overlay controls and log
-handlers) and its installed copy. HDT's code is "All Rights Reserved", so nothing is
-copied from it: it's only a reference for *what* HDT does. Everything here is written
-from scratch, using the game's own logs and card data.
+Built from HDT's source (v1.60.7, November 2026: its 409 settings, every Settings page,
+its menus, dialogs, overlay controls and log handlers) and its installed copy. HDT's
+code is "All Rights Reserved", so nothing is copied from it: it's only a reference for
+*what* HDT does. Everything here is written from scratch, using the game's own logs and
+card data.
 
-Legend: ✅ done · 🔨 in progress · ⏳ planned · ❌ not possible (reason given)
+Legend: ✅ done · ≈ done, worked out differently (see the note) · ❌ not possible (reason given)
 
-Last updated 19 November 2026. Next up, in order: Battlegrounds opponents' boards, then
-the related-card features.
+Last updated 2 December 2026.
 
 ## Overlay
 
 | Feature | HDT setting(s) | Status |
 | --- | --- | --- |
 | Overlay pinned to the Hearthstone window, click-through, scales with it (deck lists at HDT's fixed 217 × 34 bars) | `VisibleOverlay`, `OverlayPlayerScaling`, `OverlayOpponentScaling` | ✅ |
-| Move overlay elements ("edit overlay" mode) | `PlayerDeckLeft/Top`, `OpponentDeckLeft/Top`, … | ✅ |
-| Hide when Hearthstone isn't in front / in menus / spectating | `HideInBackground`, `HideInMenu`, `HideOverlayInSpectator` | ✅ (spectating: matched on the log lines Hearthstone writes for it; not yet seen in a real log here) |
-| Opacity per panel | `PlayerOpacity`, `OpponentOpacity`, `SecretsOpacity` | ✅ (and size per panel) |
-| Your deck: cards left, drawn greyed out | — | ✅ |
-| Remove drawn cards instead of greying them | `RemoveCardsFromDeck` | ✅ |
+| Move overlay elements ("unlock overlay") | `PlayerDeckLeft/Top`, … | ✅ |
+| Hide when Hearthstone isn't in front / in menus / spectating; hide completely | `HideInBackground`, `HideInMenu`, `HideOverlayInSpectator`, `HideOverlay` | ✅ (spectating: matched on the log lines Hearthstone writes for it) |
+| Hide the deck lists, the timers | `HideDecksInOverlay`, `HideTimers` | ✅ |
+| Keep the lists after a game until the next | `KeepDecksVisible` | ✅ |
+| Opacity and size per panel; the same size for both lists | `PlayerOpacity`, `OpponentOpacity`, `SecretsOpacity`, `UseSameScaling` | ✅ |
+| Lists centred vertically | `OverlayCenterPlayerStackPanel`, `OverlayCenterOpponentStackPanel` | ✅ |
+| Your deck: cards left, drawn greyed out or removed | `RemoveCardsFromDeck` | ✅ |
 | Highlight cards in hand / last drawn / discarded | `HighlightCardsInHand`, `HighlightLastDrawn`, `HighlightDiscarded` | ✅ |
-| Draw chances | `HideDrawChances`, `HideOpponentDrawChances` | ✅ (hover) |
-| Deck and hand counts, fatigue | `HidePlayerCardCount`, `HideOpponentCardCount` | ✅ |
-| Cards shuffled in, face-down replacements | — | ✅ |
-| Cards known to be on top / bottom of the deck | `HidePlayerCardsTop/Bottom` | ✅ (from Dredge, which shows which cards it looked at; a shuffle clears it) |
-| E.T.C. / Zilliax sideboards | `HidePlayerSideboards` | ✅ (greyed out once the card is played) |
+| Cards you created in your list | `ShowPlayerGet` | ✅ |
+| Draw chances, deck and hand counts, fatigue | `HideDrawChances`, `HidePlayerCardCount`, … | ✅ |
+| Cards known to be on top / bottom of the deck | `HidePlayerCardsTop/Bottom` | ✅ (from Dredge) |
+| E.T.C. / Zilliax sideboards | `HidePlayerSideboards` | ✅ |
 | Deck title and record on the overlay | `ShowDeckTitle`, `ShowDeckWins` | ✅ |
 | Opponent: cards played from deck, created cards | `OpponentIncludeCreated` | ✅ |
-| Opponent hand: turn drawn, mulligan, coin, returned, created-by, stolen | `HideOpponentCardAge`, `HideOpponentCardMarks` | ✅ in the opponent panel (the Coin is spotted even when it's dealt face down) |
-| …drawn on the opponent's actual hand cards, as HDT does | `HideOpponentCardAge`, `HideOpponentCardMarks` | ✅ on by default (Settings: *…on their cards*); HDT's own badge and icons (read from its .exe), drawn-by and forged marks; positions measured in games; checked in live games |
-| Link the opponent's deck (paste their code, track what's left) | `EnableLinkOpponentDeckInNonFriendly` | ✅ (Friendly games unless allowed everywhere; unlinked when the game ends) |
+| Opponent hand: turn drawn, mulligan, coin, returned, created-by, stolen — on their cards, as HDT draws them | `HideOpponentCardAge`, `HideOpponentCardMarks` | ✅ |
+| Link the opponent's deck | `EnableLinkOpponentDeckInNonFriendly` | ✅ |
 | Secrets helper with automatic elimination | `HideSecrets`, `AutoGrayoutSecrets`, `RemoveSecretsFromList` | ✅ |
 | Turn timer and total time per player, alert | `HideTimers`, `TimerAlert`, `TimerAlertSeconds` | ✅ |
 | Board attack totals | `HidePlayerAttackIcon`, `HideOpponentAttackIcon` | ✅ |
-| Counters (corpses, spells cast, Herald, spell schools, …) | `HidePlayerCounters`, `HideOpponentCounters` | ✅ (corpses, spells cast, minions died, armor, healing, Hero Power uses, Herald, mana spent, spell schools, Jade Golem, Excavate tier; shown when the deck can use them, with the card that uses them as an icon. Hovering shows a panel of cards, e.g. the treasures the next Excavate can give) |
-| Card images on hover | `OverlayCardToolTips` | ✅ |
-| Game result notification | `ShowGameResultNotifications` | ✅ |
+| Counters | `HidePlayerCounters`, `HideOpponentCounters` | ✅ |
+| Card images on hover, with flavor text | `OverlayCardToolTips`, `ShowFlavorText` | ✅ |
+| Game result notification, how long it stays | `ShowGameResultNotifications`, `NotificationFadeOutDelay` | ✅ |
 | Battery level | `ShowBatteryLife`, `ShowBatteryLifePercent` | ✅ |
-| Card bar themes | `CardBarTheme`, `RarityCardGems` | ✅ (framed, dark, classic, minimal; cost gems coloured by rarity) |
-| Active effects | `HidePlayerActiveEffects`, `HideOpponentActiveEffects` | ✅ (read from the enchantments the game puts on each player and hero, so no per-card list is needed; hover shows the card behind one) |
-| Max resources widget | `HidePlayerMaxResourcesWidget`, `HideOpponentMaxResourcesWidget` | ✅ (max mana, max health and hand size when a card changes them) |
-| Related cards (per-card "what this generates") | `HidePlayerRelatedCards`, `HideOpponentRelatedCards` | ⏳ partly possible: HDT keeps or downloads per-card data; an approximation from the card data is planned |
-| Highlight synergies | `HidePlayerHighlightSynergies` | ⏳ partly possible, same reason |
-| The Outfinder (pool of cards a random or Discover effect can give) | `OutfinderEnabled` | ⏳ partly possible: the pool can be worked out, but HDT's trait tags (removal, card draw…) come from HSReplay.net |
-| Board entry order | `ShowBoardEntryOrder` | ✅ HDT's badges and layout; where minions are on screen comes from the log's on-screen copy (HDT reads the game's memory) |
-| Mulligan guide (stats per card) | `EnableMulliganGuide` | ❌ HSReplay.net premium data |
+| Card bar themes, rarity gems | `CardBarTheme`, `RarityCardGems` | ✅ |
+| Card animations | `OverlayCardAnimations` | ✅ |
+| Active effects, max resources widget | `HidePlayerActiveEffects`, `HidePlayerMaxResourcesWidget`, … | ✅ |
+| Board entry order | `ShowBoardEntryOrder` | ✅ |
+| Related cards | `HidePlayerRelatedCards`, `HideOpponentRelatedCards` | ≈ from the card data: tokens, Choose One options, cards the text names (HDT writes a rule per card, e.g. Discover pools) |
+| Highlight synergies | `HidePlayerHighlightSynergies` | ≈ from the card's text ("a Deathrattle minion that costs (3) or less", "your Dragons", "a Fire spell"); HDT writes a rule per card |
+| The Outfinder | `OutfinderEnabled`, `OutfinderUsePercentages` | ≈ the pool a Discover or random effect draws from, worked out from its text: size, types, costs, keywords. HDT's trait tags (removal, card draw) are HSReplay.net's. In-hand hover ❌ (needs the game's memory) |
+| Mulligan guide | `EnableMulliganGuide`, `EnableMulliganGV2` | ❌ HSReplay.net premium data |
 | Opponent deck prediction | — | ❌ HSReplay.net archetype data |
+
+## Deck and timer windows, streaming
+
+| Feature | HDT setting(s) | Status |
+| --- | --- | --- |
+| Your deck, the opponent's and the turn timers in windows of their own | `PlayerWindowOnStart`, `OpponentWindowOnStart`, `TimerWindowOnStartup` | ✅ |
+| On top (only while Hearthstone is in front), background colour, card pictures on hover | `WindowsTopmost`, `WindowsTopmostIfHsForeground`, `WindowsBackgroundHex` | ✅ |
+| Capturable overlay for streaming software, colour key, masked when Hearthstone isn't in front | `ShowCapturableOverlay`, `StreamingOverlayBackground`, `MaskCapturableOverlay` | ✅ |
+| Twitch extension | `SendTwitchExtensionData` | ❌ HSReplay/Twitch service |
 
 ## Game modes
 
 | Feature | Status |
 | --- | --- |
 | Constructed (Ranked, Casual, Friendly, vs AI, Brawl) | ✅ |
-| Arena: track games and runs | ✅ games and runs; runs are worked out from the games (same class until 3 losses or 12 wins), since the logs don't mark a new draft. No deck list in Arena: the overlay shows what you've drawn |
-| Arena draft helper (Arenasmith), pick overlay | ❌ memory reading + HSReplay.net premium |
-| Battlegrounds: minions by tier and tribe, turn counter, results | ✅ (Duos-only minions only in Duos, and only the lobby's tribes: HDT reads them from the game's memory; here they're worked out from the minions the game shows, once five tribes have turned up, with every tribe listed until then) |
-| Battlegrounds minion book (every tier's minions as the game draws them, by type) | ✅ like the game's own book: tier shields, types, the minions in their frames, hovered instead of clicked (the overlay lets clicks through to the game) |
-| Battlegrounds: opponents' last-seen boards | ✅ hover an opponent in the leaderboard: their board as your last combat with them began, and how many turns ago |
-| Battlegrounds counters (Blood Gem, Eternal Knight, Undead, Beetles, free refreshes, gold next turn, Deity, …) | ✅ HDT's 17, for you, each shown when HDT would; read from the values the game keeps on your player and its hidden enchantments. Constructed counters, max mana and the game's bookkeeping enchantments are left out in Battlegrounds |
-| Bob's Buddy combat simulator | ❌ closed-source DLL; a simulator is a project of its own |
-| Battlegrounds hero/quest/trinket stats, comp guides, meta snapshot, tier 7 | ❌ HSReplay.net services |
-| Mercenaries tasks and ability overlay | ❌ memory reading; mode is retired |
+| Arena: games and runs, Arena stats (wins per run, classes), rewards asked for when a run ends | ✅ runs are worked out from the games (same class until 3 losses or 12 wins) |
+| Arena draft helper (Arenasmith), opponent packages | ❌ memory reading + HSReplay.net premium |
+| Battlegrounds: minions by tier and tribe, turn counter, results, minion book | ✅ |
+| Battlegrounds: the minion book between games, in the lobby | ✅ (`ShowMinionBrowserBetweenGames`) |
+| Battlegrounds: opponents' last-seen boards | ✅ |
+| Battlegrounds counters | ✅ HDT's 17 |
+| Battlegrounds session recap: the lobby's tribes and those left out, the latest games with their final boards, between games too, in a window, reset | ✅ (`ShowSessionRecap*`); the rating (MMR) ❌ (the game's memory) |
+| Bob's Buddy | ≈ a combat simulator of its own: attack order, Taunt, Divine Shield, Poisonous, Venomous, Windfury, Mega-Windfury, Reborn, summoning Deathrattles; other effects are played as stats and named. On 62 real combats the most likely outcome was right in 53 |
+| Battlegrounds hero/quest/trinket/comp stats, guides, meta snapshot, Tier 7, tavern markers | ❌ HSReplay.net services |
+| Mercenaries | ❌ memory reading; mode is retired |
 
-## App
+## Main window and decks
 
 | Feature | HDT setting(s) | Status |
 | --- | --- | --- |
-| Main window | — | ✅ HDT's layout and light theme: title bar commands, HDT's menu, deck picker (deck types, class buttons, HDT's deck rows, active deck, no-deck mode), My games, the deck's list and mana curve; Settings (HDT's tree) and Stats slide in; HDT's features not here keep a greyed or placeholder spot |
-| Deck manager: list, import code/clipboard, rename, archive, delete, export code | — | ✅ |
-| Auto-import all your decks when Hearthstone logs them, auto-select the one you queue | `ConstructedAutoImportNew`, `AutoDeckDetection` | ✅ (deck changes are kept as versions) |
-| Mana curve, deck stats, matchups | — | ✅ |
-| Game history with filters, notes, delete | `ShowNoteDialogAfterGame` | ✅ (plus a turn-by-turn log of each game) |
-| Stats with filters (mode, format, time, class, opponent, coin, result) | `ConstructedStats*Filter` | ✅ (filters: mode, format, time, deck; split by opponent class, coin and deck. History also filters by result and opponent) |
-| Which modes to record | `RecordRanked`, `RecordCasual`, … | ✅ (spectated games are never recorded) |
-| Discard zero-turn games | `DiscardZeroTurnGame` | ✅ |
+| HDT's main window: title bar, menus, deck picker, My Games, deck list and curve, flyouts | — | ✅ |
+| Deck editor: NEW deck of a class, EDIT DECK, CLONE, FROM LAST GAME; card search (with card text), cost/type/set filters, Wild, card limits; save over, as a new version or as a new deck | `CardDbIncludeWildOnlyCards`, `UseFullTextSearch` | ✅ |
+| Notes, tags (edit, quick set, add, delete, reorder), tag filter (all/any), favourites first | `TagOperation`, `SortDecksFavoritesFirst` | ✅ |
+| Deck sorting (last played, new first, last edited, most played, name, win rate, tag), by class | `SelectedDeckSorting`, `SortDecksByClass` | ✅ |
+| Deck types: Arena (move to arena), Brawl (decks only played there) | — | ✅ |
+| Version history, with changes, and putting an old list back | — | ✅ |
+| Deck screenshot (save, copy) | — | ✅ |
+| Import from web (any page with a deck code), update from web, open website | `TagDecksOnImport` | ✅ |
+| Pasting a deck code into the window | `PasteImportingChoice` | ✅ |
+| Export: deck code, card names | `ExportIncludeVersion` | ✅ |
+| Show missing cards | — | ❌ needs the collection (memory reading or HSReplay.net) |
+| Auto-import decks, auto-select the queued deck, follow Hearthstone's changes | `ConstructedAutoImportNew`, `AutoDeckDetection`, `ConstructedAutoUpdate` | ✅ |
+| Use a deck when clicked | `AutoUseDeck` | ✅ |
+| Show My Games, mana curve, news bar; deck names in capitals; date on decks | `ShowMyGamesPanel`, `ManaCurveMyDecks`, `DeckPickerCaps`, `SelectedDateOnDecks` | ✅ |
+| Card pictures on hover in the window | `WindowCardToolTips` | ✅ |
+| Themes (light, dark), accent colours, class icons (round, square), compact deck list | `AppTheme`, `AccentName`, `ClassIconStyle`, `DeckPickerItemLayout` | ✅ |
+| Stats with filters, game history, notes, game log | `ConstructedStats*Filter` | ✅ |
+| Keep a deck's games when deleting it | `KeepStatsWhenDeletingDeck` | ✅ |
+| Discard games played with a deck of another class | `DiscardGameIfIncorrectDeck` | ✅ |
+| Which modes to record, discard zero-turn games, keep game logs | `Record*`, `DiscardZeroTurnGame`, `RecordReplays` | ✅ |
+| Note after each game, or once back in the menus | `ShowNoteDialogAfterGame`, `NoteDialogDelayed` | ✅ |
 | Import decks and games from HDT | — | ✅ |
-| Store each game's log (replay file) | `RecordReplays` | ✅ |
-| Flash the taskbar when your turn starts | `TurnStartAction` | ✅ |
-| Hotkeys | — | ✅ (show/hide overlay, edit overlay, bring the window back) |
-| Start Hearthstone, close with Hearthstone, start with Windows | `StartHearthstoneWithHDT`, `CloseWithHearthstone`, `StartWithWindows` | ✅ |
-| Card language | `SelectedLanguage` | ✅ |
-| Rank, MMR, collection, reward-track XP | ❌ memory reading (HearthMirror, closed source) |
-| HSReplay.net upload, collection sync, sign-in | ❌ needs HSReplay's API and account |
-| Twitch extension | ❌ HSReplay/Twitch service |
-| Plugins | ❌ HDT's are C#/.NET |
-| Auto-update | ✅ from GitHub Releases (the repository set in Settings) |
-| UI translations | ✅ the 14 card languages |
+
+## Tracker
+
+| Feature | HDT setting(s) | Status |
+| --- | --- | --- |
+| Tray icon (show, start Hearthstone, exit); close and minimize to the tray; start minimized | `CloseToTray`, `MinimizeToTray`, `StartMinimized` | ✅ |
+| Start with Windows, start Hearthstone, close with Hearthstone | `StartWithWindows`, `StartHearthstoneWithHDT`, `CloseWithHearthstone` | ✅ |
+| When your turn starts: nothing, flash Hearthstone, bring it to the front | `TurnStartAction` | ✅ |
+| Friendly challenge alert | `ChallengeAction` | ❌ HDT reads challenges from the game's memory |
+| Hotkeys: any key, any of HDT's 22 actions (toggles, edit deck, import, screenshots, note, start Hearthstone, stats, reload, close) | — | ✅ |
+| Backups: one on the first start of each day (7 kept), by hand, restore, delete | — | ✅ |
+| Folders: data, Hearthstone, logs, pictures | — | ✅ |
+| Card language, window language (14) | `SelectedLanguage` | ✅ |
+| Auto-update | — | ✅ from GitHub Releases |
+| Rank, MMR, collection, reward-track XP | — | ❌ memory reading (HearthMirror, closed source) |
+| HSReplay.net upload, collection sync, sign-in | `HsReplayAutoUpload`, `SyncCollection` | ❌ needs HSReplay's API and account |
+| Plugins | — | ❌ HDT's are C#/.NET |

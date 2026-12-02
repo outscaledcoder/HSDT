@@ -27,6 +27,9 @@ pub struct Card {
     pub id: String,
     #[serde(rename = "dbfId", default)]
     pub dbf_id: u32,
+    /// MINION, SPELL, WEAPON, HERO, HERO_POWER, LOCATION, ENCHANTMENT…
+    #[serde(rename = "type", default)]
+    pub card_type: Option<String>,
     #[serde(default)]
     pub name: String,
     #[serde(default)]
@@ -44,8 +47,14 @@ pub struct Card {
     pub collectible: bool,
     #[serde(default)]
     pub text: Option<String>,
+    /// The card's flavor text (HDT shows it under the card's picture).
+    #[serde(default)]
+    pub flavor: Option<String>,
     #[serde(default)]
     pub mechanics: Vec<String>,
+    /// The keywords its text names without having them ("Give a minion Taunt").
+    #[serde(rename = "referencedTags", default)]
+    pub referenced_tags: Vec<String>,
     #[serde(rename = "spellSchool", default)]
     pub spell_school: Option<String>,
     #[serde(default)]
@@ -100,6 +109,32 @@ pub struct CardDb {
     /// Every collectible secret, cheapest first: the secrets helper asks for them
     /// every frame, and scanning all cards each time is wasteful.
     secret_ids: Vec<String>,
+    /// Uncollectible cards by the card whose ID they extend: the tokens a card makes
+    /// ("EX1_573t" for "EX1_573") and its Choose One options ("EX1_573a").
+    tokens_by_base: HashMap<String, Vec<String>>,
+    /// Each set's uncollectible cards, by their name in lower case, to spot the ones a
+    /// card's text names.
+    tokens_by_set: HashMap<String, Vec<(String, String)>>,
+}
+
+/// The card an uncollectible card's ID extends: "EX1_573" for "EX1_573t", "EX1_573t2"
+/// or the Choose One option "EX1_573a".
+fn token_base(id: &str) -> Option<String> {
+    let (prefix, seg) = id.rsplit_once('_')?;
+    let digits = seg.len() - seg.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let (number, rest) = seg.split_at(digits);
+    let token = rest.strip_prefix('t').is_some_and(|r| r.len() <= 4 && r.chars().all(|c| c.is_ascii_digit() || c.is_ascii_lowercase()));
+    let option = rest.len() == 1 && ('a'..='d').contains(&rest.chars().next()?);
+    (!number.is_empty() && (token || option)).then(|| format!("{prefix}_{number}"))
+}
+
+/// Whether `name` is in `text` as a word (both lower case).
+fn names(text: &str, name: &str) -> bool {
+    text.match_indices(name).any(|(at, _)| {
+        let before = text[..at].chars().next_back();
+        let after = text[at + name.len()..].chars().next();
+        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+    })
 }
 
 impl CardDb {
@@ -117,6 +152,33 @@ impl CardDb {
         let mut secrets: Vec<&Card> = db.by_id.values().filter(|c| c.collectible && c.is_secret()).collect();
         secrets.sort_by(|a, b| a.cost.cmp(&b.cost).then_with(|| a.name.cmp(&b.name)));
         db.secret_ids = secrets.into_iter().map(|c| c.id.clone()).collect();
+        // Some sets have uncollectible cards named after a keyword ("Battlecry",
+        // "Deathrattle"): every card's text would name them.
+        let keywords: HashSet<String> = db
+            .by_id
+            .values()
+            .flat_map(|c| c.mechanics.iter().chain(&c.referenced_tags))
+            .map(|m| m.to_lowercase().replace('_', " "))
+            .collect();
+        for c in db.by_id.values() {
+            if c.collectible || c.card_type.as_deref().is_none_or(|t| t == "ENCHANTMENT") {
+                continue;
+            }
+            if let Some(base) = token_base(&c.id) {
+                db.tokens_by_base.entry(base).or_default().push(c.id.clone());
+            }
+            let named = c.name.chars().count() >= 4 && !keywords.contains(&c.name.to_lowercase());
+            if let Some(set) = c.set.as_ref().filter(|_| named) {
+                db.tokens_by_set.entry(set.clone()).or_default().push((c.name.to_lowercase(), c.id.clone()));
+            }
+        }
+        for v in db.tokens_by_base.values_mut() {
+            v.sort();
+        }
+        // Longest names first, so "Wisp Spirit" is found before the "Spirit" inside it.
+        for v in db.tokens_by_set.values_mut() {
+            v.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then_with(|| a.cmp(b)));
+        }
         Ok(db)
     }
 
@@ -173,6 +235,62 @@ impl CardDb {
             .map_or(card_id, |c| c.id.as_str())
     }
 
+    /// The cards a card makes or names, worked out from the card data (HDT writes a rule
+    /// for each card; those aren't available): the tokens and Choose One options whose
+    /// ID extends its own (or its original's, for a reprint), then the uncollectible
+    /// cards of its set its text names. One of each name, at most eight.
+    pub fn related(&self, card_id: &str) -> Vec<&Card> {
+        let Some(card) = self.get(card_id) else { return Vec::new() };
+        let original = self.original(card_id);
+        let mut ids: Vec<&str> = Vec::new();
+        for base in [card_id, original] {
+            ids.extend(self.tokens_by_base.get(base).into_iter().flatten().map(String::as_str));
+        }
+        let mut text = card.text.as_deref().map(crate::secrets::plain_text).unwrap_or_default();
+        if !text.is_empty() {
+            let own = card.name.to_lowercase();
+            let sets = [card.set.as_deref(), self.get(original).and_then(|c| c.set.as_deref())];
+            for set in sets.into_iter().flatten() {
+                for (name, id) in self.tokens_by_set.get(set).into_iter().flatten() {
+                    if *name != own && names(&text, name) {
+                        ids.push(id);
+                        // A name found is used up: the shorter names inside it aren't others.
+                        text = text.replace(name.as_str(), &" ".repeat(name.len()));
+                    }
+                }
+            }
+        }
+        let mut seen = HashSet::new();
+        ids.into_iter()
+            .filter_map(|id| self.get(id))
+            .filter(|c| c.id != card.id && c.name != card.name && seen.insert(c.name.clone()))
+            .take(8)
+            .collect()
+    }
+
+    /// The card a reprint was first printed as: the one it counts as, or else the card
+    /// of the same name whose ID its own ends with ("EX1_573" for "CORE_EX1_573"), which
+    /// is where its tokens are.
+    fn original<'a>(&'a self, card_id: &'a str) -> &'a str {
+        let counted = self.canonical_id(card_id);
+        if counted != card_id {
+            return counted;
+        }
+        let Some(card) = self.get(card_id) else { return card_id };
+        let mut rest = card_id;
+        while let Some((_, tail)) = rest.split_once('_') {
+            // The last part alone is a number, never a card.
+            if !tail.contains('_') {
+                break;
+            }
+            if self.get(tail).is_some_and(|c| c.name == card.name) {
+                return tail;
+            }
+            rest = tail;
+        }
+        card_id
+    }
+
     /// The card a reprint counts as, so a Core copy matches the original in a deck list.
     pub fn canonical_id<'a>(&'a self, card_id: &'a str) -> &'a str {
         self.get(card_id)
@@ -205,6 +323,16 @@ impl CardDb {
         deck.heroes.first().and_then(|&h| self.by_dbf(h)?.card_class.clone()).unwrap_or_default()
     }
 
+    /// The cards a deck can hold: collectible, not a hero portrait.
+    pub fn deck_cards(&self) -> impl Iterator<Item = &Card> {
+        self.by_id.values().filter(|c| c.collectible && c.set.as_deref() != Some("HERO_SKINS") && c.card_type.as_deref() != Some("HERO_POWER"))
+    }
+
+    /// Whether a card is in a Standard set (best guess, see `guess_standard_sets`).
+    pub fn is_standard(&self, card: &Card) -> bool {
+        card.set.as_deref().is_some_and(|s| self.standard_sets.contains(s))
+    }
+
     pub fn secrets(&self, class: &str, format: Option<&str>) -> Vec<&Card> {
         let standard = format == Some("FT_STANDARD");
         let mut out: Vec<&Card> = self
@@ -216,6 +344,11 @@ impl CardDb {
             .collect();
         out.dedup_by(|a, b| a.name == b.name);
         out
+    }
+
+    /// Every minion in the Battlegrounds tavern pool, any tier.
+    pub fn battlegrounds_minions_any(&self) -> impl Iterator<Item = &Card> {
+        self.by_id.values().filter(|c| c.bg_pool_minion)
     }
 
     /// Battlegrounds minions currently in the tavern pool, for one tier (the Duos-only
@@ -342,6 +475,38 @@ pub fn default_hero_dbf(class: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A card's related cards: its tokens and Choose One options by ID (a reprint finds
+    /// its original's), and the uncollectible cards of its set its text names; never
+    /// enchantments, the card itself, or a name twice.
+    #[test]
+    fn related_cards_from_the_card_data() {
+        let db = CardDb::from_json(
+            br#"[{"id":"AA_001","dbfId":1,"name":"Grove Caller","set":"AA","type":"MINION","collectible":true,"mechanics":["BATTLECRY"],"text":"<b>Battlecry:</b> Summon a 2/2 Treant. Add a <b>Wisp Spirit</b> to your hand."},
+                 {"id":"AA_090t","dbfId":11,"name":"Battlecry","set":"AA","type":"SPELL"},
+                 {"id":"CORE_AA_003","dbfId":12,"name":"Choice","set":"CORE","type":"SPELL","collectible":true,"text":"<b>Choose One -</b> Draw a card; or gain 3 Armor."},
+                 {"id":"AA_001t","dbfId":2,"name":"Treant","set":"AA","type":"MINION"},
+                 {"id":"AA_001e","dbfId":3,"name":"Grove Blessing","set":"AA","type":"ENCHANTMENT"},
+                 {"id":"AA_050t","dbfId":4,"name":"Wisp Spirit","set":"AA","type":"SPELL"},
+                 {"id":"AA_060t","dbfId":5,"name":"Spirit","set":"AA","type":"MINION"},
+                 {"id":"BB_070t","dbfId":6,"name":"Wisp Spirit","set":"BB","type":"SPELL"},
+                 {"id":"AA_003","dbfId":7,"name":"Choice","set":"AA","type":"SPELL","collectible":true,"text":"<b>Choose One -</b> Draw a card; or gain 3 Armor."},
+                 {"id":"AA_003a","dbfId":8,"name":"Draw","set":"AA","type":"SPELL"},
+                 {"id":"AA_003b","dbfId":9,"name":"Armor Up","set":"AA","type":"SPELL"},
+                 {"id":"CORE_AA_001","dbfId":10,"name":"Grove Caller","set":"CORE","type":"MINION","collectible":true,"countAsCopyOfDbfId":1,"text":"<b>Battlecry:</b> Summon a 2/2 Treant."}]"#,
+        )
+        .unwrap();
+        let ids = |id| db.related(id).iter().map(|c| c.id.as_str()).collect::<Vec<_>>();
+        assert_eq!(
+            ids("AA_001"),
+            ["AA_001t", "AA_050t"],
+            "the token, then the named card of its set (not \"Spirit\" inside it, not the keyword, not the enchantment)"
+        );
+        assert_eq!(ids("AA_003"), ["AA_003a", "AA_003b"], "Choose One options");
+        assert_eq!(ids("CORE_AA_001"), ["AA_001t"], "a reprint finds the token of the card it counts as");
+        assert_eq!(ids("CORE_AA_003"), ["AA_003a", "AA_003b"], "and of the card its ID ends with");
+        assert!(ids("AA_001t").is_empty());
+    }
 
     /// A tier's minions are the pool minions of that tier; Duos-only ones only in Duos.
     #[test]

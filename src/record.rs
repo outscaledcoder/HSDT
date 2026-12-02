@@ -6,6 +6,13 @@ use crate::logs::{Date, format_datetime};
 use crate::store::{GameRecord, GameResult};
 use crate::tracker::ActiveDeck;
 
+/// Your board as the game ended, left to right.
+fn final_board(game: &Game, local: u32) -> Vec<String> {
+    let mut minions: Vec<_> = game.minions(local).collect();
+    minions.sort_by_key(|e| e.int_tag("ZONE_POSITION"));
+    minions.into_iter().filter_map(|e| e.card_id.clone()).filter(|id| !id.is_empty()).collect()
+}
+
 pub fn build(game: &Game, db: &CardDb, deck: Option<&ActiveDeck>, date: Date) -> Option<GameRecord> {
     let local = game.local_player?;
     let opponent = game.opponent_id();
@@ -42,6 +49,14 @@ pub fn build(game: &Game, db: &CardDb, deck: Option<&ActiveDeck>, date: Date) ->
         })
         .unwrap_or_default();
     opponent_cards.sort();
+    // Yours seen from your deck, for HDT's "Import from last game".
+    let mut player_cards: Vec<String> = game
+        .entities
+        .values()
+        .filter(|e| e.is_starting_deck_card() && e.initial_controller == Some(local))
+        .filter_map(|e| e.deck_card_id().map(str::to_string))
+        .collect();
+    player_cards.sort();
 
     let started = format_datetime(date, start);
     Some(GameRecord {
@@ -64,6 +79,10 @@ pub fn build(game: &Game, db: &CardDb, deck: Option<&ActiveDeck>, date: Date) ->
         deck_name: deck.map(|d| d.name.clone()).unwrap_or_default(),
         deck_code: deck.map(|d| d.code.clone()).unwrap_or_default(),
         opponent_cards,
+        player_cards: if game.is_battlegrounds() { Vec::new() } else { player_cards },
+        bg_board: if game.is_battlegrounds() { final_board(game, local) } else { Vec::new() },
+        bg_tribes: if game.is_battlegrounds() { crate::tracker::bg_lobby_tribes(game, db).unwrap_or_default() } else { Vec::new() },
+        duos: game.is_battlegrounds() && game.game_type.as_deref().is_some_and(|t| t.contains("DUO")),
         placement: game
             .is_battlegrounds()
             .then(|| game.player_tag(local, "PLAYER_LEADERBOARD_PLACE"))
