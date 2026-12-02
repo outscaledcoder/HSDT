@@ -11,9 +11,14 @@
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return; // a local preview: links stay on the page
 
   var base = "https://github.com/" + repo;
-  document.querySelectorAll("[data-download]").forEach(function (a) {
-    a.href = base + "/releases/latest/download/hs-tracker.exe";
-  });
+  // The releases page until GitHub confirms the latest release has the .exe: a direct
+  // link to a file that isn't there yet (a release still building) is a 404 page.
+  var setDownload = function (href) {
+    document.querySelectorAll("[data-download]").forEach(function (a) {
+      a.href = href;
+    });
+  };
+  setDownload(base + "/releases/latest");
   document.querySelectorAll("[data-github]").forEach(function (a) {
     a.href = base;
   });
@@ -27,7 +32,10 @@
         parts.push(new Date(release.published_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }));
       }
       var exe = (release.assets || []).filter(function (a) { return /\.exe$/i.test(a.name); })[0];
-      if (exe) parts.push((exe.size / 1048576).toFixed(1) + " MB");
+      if (exe) {
+        parts.push((exe.size / 1048576).toFixed(1) + " MB");
+        setDownload(exe.browser_download_url);
+      }
       document.querySelectorAll("[data-version]").forEach(function (el) {
         el.textContent = parts.join(" · ");
       });
