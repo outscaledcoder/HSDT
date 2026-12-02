@@ -150,7 +150,7 @@ builds `hs-tracker.exe` and attaches it to a new release.
 
 `site/` is the tracker's download page: what it does, screenshots, install steps and
 questions, with a button for the latest release's `.exe` (the repository is set on its
-`<html data-repo="owner/repo">`). It's hosted on **Cloudflare Pages**, project `hsdt`:
+`<html data-repo="owner/repo">`). It's hosted on **Cloudflare Pages** at https://hsdt.pages.dev (project `hsdt`):
 to publish a change, run `npx wrangler pages deploy site --project-name hsdt --branch
 master` (after `npx wrangler login` once). To preview it, open `site/index.html` in a
 browser.
