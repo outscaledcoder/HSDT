@@ -4,6 +4,7 @@
 mod backup;
 mod bobs_buddy;
 mod cards;
+mod counter_cards;
 mod counters;
 mod deckstring;
 mod game;

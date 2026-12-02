@@ -34,7 +34,7 @@ Last updated 2 December 2026.
 | Secrets helper with automatic elimination | `HideSecrets`, `AutoGrayoutSecrets`, `RemoveSecretsFromList` | ✅ |
 | Turn timer and total time per player, alert | `HideTimers`, `TimerAlert`, `TimerAlertSeconds` | ✅ |
 | Board attack totals | `HidePlayerAttackIcon`, `HideOpponentAttackIcon` | ✅ |
-| Counters | `HidePlayerCounters`, `HideOpponentCounters` | ✅ |
+| Counters | `HidePlayerCounters`, `HideOpponentCounters` | ✅ 61 of HDT's 66, with HDT's cards for each (every printing) and its rules: shown for you when your deck has one of its cards, for the opponent once it counts enough and their class could have them. Among them C'Thun, Galakrond, Jade Golem, Excavate, Herald, Imbue, Pogo-Hopper, Chaotic Tendril, Elemental streak, Libram and Leyline discounts, Silver Hand Recruit buffs, Wheel of DEATH, Abyssal Curse, Kil'jaeden, cards drawn and played (this turn, this game), Dragons/Beasts/Deathrattles summoned, minions died, spell schools, minion types, Holy and 5+ Cost spells, blood runes, Y'Shaarj's mana, The Ceaseless Expanse. Not kept: Anachronos, Ashalon's adaptations, Animal Companion's cost, self-damage (needs damage events) and the Deathwing discount |
 | Card images on hover, with flavor text | `OverlayCardToolTips`, `ShowFlavorText` | ✅ |
 | Game result notification, how long it stays | `ShowGameResultNotifications`, `NotificationFadeOutDelay` | ✅ |
 | Battery level | `ShowBatteryLife`, `ShowBatteryLifePercent` | ✅ |

@@ -142,6 +142,7 @@ pub fn play_by_play(log: &str, db: &CardDb) -> Vec<String> {
         let (turn, player) = match event {
             Event::Played { turn, player, .. } => (*turn, *player),
             Event::Attack { turn, attacker, .. } => (*turn, controller(*attacker)),
+            Event::Moved { .. } => continue,
         };
         if turn_seen != Some(turn) {
             turn_seen = Some(turn);
@@ -151,6 +152,7 @@ pub fn play_by_play(log: &str, db: &CardDb) -> Vec<String> {
             Event::Played { entity, target: Some(t), .. } => format!("    played {} → {}", card(*entity), card(*t)),
             Event::Played { entity, .. } => format!("    played {}", card(*entity)),
             Event::Attack { attacker, defender, .. } => format!("    {} attacked {}", card(*attacker), card(*defender)),
+            Event::Moved { .. } => continue,
         });
     }
     match game.result() {

@@ -1,7 +1,8 @@
 //! Counters: running totals that some cards care about ("for each spell you've cast
 //! this game"), shown for a player only when one of their cards mentions it.
 
-use crate::cards::CardDb;
+use crate::cards::{Card, CardDb};
+use crate::counter_cards as cc;
 use crate::game::{Entity, Event, Game};
 use crate::secrets::plain_text;
 use std::collections::HashSet;
@@ -38,50 +39,58 @@ struct Def {
     keywords: &'static [&'static str],
     /// Also shown for every hero of this class.
     class: Option<&'static str>,
+    /// HDT's cards for it: one of them in the deck makes it show too.
+    cards: &'static [&'static str],
 }
 
 const DEFS: &[Def] = &[
-    Def { label: "Corpses", source: Source::Tag("CORPSES"), keywords: &["corpse"], class: Some("DEATHKNIGHT") },
+    Def { label: "Corpses", source: Source::Tag("CORPSES"), keywords: &["corpse"], class: Some("DEATHKNIGHT"), cards: &[] },
     Def {
         label: "Spells cast",
         source: Source::Tag("NUM_SPELLS_PLAYED_THIS_GAME"),
         keywords: &["spells you've cast this game", "spell you've cast this game", "spells cast this game"],
         class: None,
+        cards: cc::PLAYED_SPELLS,
     },
     Def {
         label: "Minions died",
         source: Source::Tag("NUM_FRIENDLY_MINIONS_THAT_DIED_THIS_GAME"),
         keywords: &["minions that died this game", "minions died this game"],
         class: None,
+        cards: cc::FRIENDLY_MINIONS_DIED_THIS_GAME,
     },
     Def {
         label: "Armor gained",
         source: Source::Tag("ARMOR_GAINED_THIS_GAME"),
         keywords: &["armor this game", "armor you've gained"],
         class: None,
+        cards: &[],
     },
     Def {
         label: "Healed",
         source: Source::Tag("AMOUNT_HEALED_THIS_GAME"),
         keywords: &["healed this game", "restored this game", "health this game"],
         class: None,
+        cards: cc::AMOUNT_HEALED_THIS_GAME,
     },
     Def {
         label: "Hero Power used",
         source: Source::Tag("NUM_TIMES_HERO_POWER_USED_THIS_GAME"),
         keywords: &["hero power this game", "used your hero power"],
         class: None,
+        cards: cc::HERO_POWERS_THIS_GAME,
     },
-    Def { label: "Herald", source: Source::Tag("HERALD_COLOSSAL_AMOUNT"), keywords: &["herald"], class: None },
+    Def { label: "Herald", source: Source::Tag("HERALD_COLOSSAL_AMOUNT"), keywords: &["herald"], class: None, cards: cc::HERALD },
     Def {
         label: "Mana spent",
         source: Source::Tag("NUM_RESOURCES_SPENT_THIS_GAME"),
         keywords: &["mana this game", "you've spent this game"],
         class: None,
+        cards: &[],
     },
-    Def { label: "Spell schools", source: Source::SpellSchools, keywords: &["spell school"], class: None },
-    Def { label: "Jade Golem", source: Source::JadeGolem, keywords: &["jade golem"], class: None },
-    Def { label: "Excavate Tier", source: Source::Excavate, keywords: &["excavate"], class: None },
+    Def { label: "Spell schools", source: Source::SpellSchools, keywords: &["spell school"], class: None, cards: cc::PLAYED_SPELL_SCHOOLS },
+    Def { label: "Jade Golem", source: Source::JadeGolem, keywords: &["jade golem"], class: None, cards: cc::JADE_GOLEM },
+    Def { label: "Excavate Tier", source: Source::Excavate, keywords: &["excavate"], class: None, cards: cc::EXCAVATE_TIER },
 ];
 
 /// Counters worth showing for `player`. `cards` are the card IDs that player is known
@@ -97,16 +106,24 @@ pub fn counters(game: &Game, db: &CardDb, player: u32, cards: &[&str]) -> Vec<Co
     ids.sort_unstable();
     let texts: Vec<(&str, String)> =
         ids.into_iter().filter_map(|id| Some((id, plain_text(db.get(id)?.text.as_deref()?)))).collect();
-    DEFS.iter()
+    let known: HashSet<&str> = cards.iter().copied().collect();
+    let mut out: Vec<Counter> = DEFS
+        .iter()
         .filter_map(|d| {
-            let about = texts.iter().find(|(_, t)| d.keywords.iter().any(|k| t.contains(k))).map(|(id, _)| id.to_string());
+            let about = texts
+                .iter()
+                .find(|(_, t)| d.keywords.iter().any(|k| t.contains(k)))
+                .map(|(id, _)| id.to_string())
+                .or_else(|| d.cards.iter().find(|id| known.contains(*id)).map(|id| id.to_string()));
             if about.is_none() && d.class.is_none_or(|c| c != class) {
                 return None;
             }
             let (value, related) = value_of(d, game, db, player, &class);
             Some(Counter { label: d.label, value, icon: about, related })
         })
-        .collect()
+        .collect();
+    out.extend(hdt_counters(game, db, player, cards, &class));
+    out
 }
 
 fn value_of(def: &Def, game: &Game, db: &CardDb, player: u32, class: &str) -> (String, Vec<String>) {
@@ -139,6 +156,557 @@ fn value_of(def: &Def, game: &Game, db: &CardDb, player: u32, class: &str) -> (S
         }
     };
     (value, Vec::new())
+}
+
+// ---- HDT's other counters ---------------------------------------------------------------
+
+/// What a counter sees: the game, the card data, and whose counter it is.
+struct Ctx<'a> {
+    game: &'a Game,
+    db: &'a CardDb,
+    player: u32,
+}
+
+/// A counter's value: as shown, and as a number (for when it starts to matter).
+struct Count {
+    shown: String,
+    amount: i64,
+}
+
+fn count(n: i64) -> Option<Count> {
+    Some(Count { shown: n.to_string(), amount: n })
+}
+
+impl<'a> Ctx<'a> {
+    fn entity(&self, id: u32) -> Option<&'a Entity> {
+        self.game.entities.get(&id)
+    }
+
+    fn card_of(&self, id: u32) -> Option<&'a Card> {
+        self.db.get(self.entity(id)?.card_id.as_deref()?)
+    }
+
+    fn mine(&self, id: u32) -> bool {
+        self.entity(id).and_then(|e| e.controller()) == Some(self.player)
+    }
+
+    /// The cards this player played (not hero powers): (turn, entity, card).
+    fn played(&self) -> impl Iterator<Item = (u32, u32, &'a Card)> + '_ {
+        self.game.events.iter().filter_map(move |e| match e {
+            Event::Played { turn, player, entity, .. } if *player == self.player => {
+                let card = self.card_of(*entity)?;
+                (card.card_type.as_deref() != Some("HERO_POWER")).then_some((*turn, *entity, card))
+            }
+            _ => None,
+        })
+    }
+
+    /// Cards moving between zones once play has begun: (turn, entity, from, to).
+    fn moves(&self) -> impl Iterator<Item = (u32, u32, &'a str, &'a str)> + '_ {
+        self.game.events.iter().filter_map(|e| match e {
+            Event::Moved { turn, entity, from, to, setup: false } => Some((*turn, *entity, from.as_str(), to.as_str())),
+            _ => None,
+        })
+    }
+
+    /// Minions that came into play on this player's side.
+    fn summoned(&self) -> impl Iterator<Item = &'a Card> + '_ {
+        self.moves()
+            .filter(|(_, id, from, to)| *to == "PLAY" && *from != "PLAY" && self.mine(*id))
+            .filter_map(|(_, id, _, _)| self.card_of(id))
+            .filter(|c| c.card_type.as_deref() == Some("MINION"))
+    }
+
+    /// Minions that died (either side, or this player's): (turn, card).
+    fn died(&self, mine_only: bool) -> impl Iterator<Item = (u32, &'a Card)> + '_ {
+        self.moves()
+            .filter(move |(_, id, from, to)| *from == "PLAY" && *to == "GRAVEYARD" && (!mine_only || self.mine(*id)))
+            .filter_map(|(turn, id, _, _)| Some((turn, self.card_of(id)?)))
+            .filter(|(_, c)| c.card_type.as_deref() == Some("MINION"))
+    }
+
+    /// How many of these cards (enchantments, tokens) came into play on this side.
+    fn entered(&self, ids: &[&str]) -> i64 {
+        self.moves()
+            .filter(|(_, id, from, to)| *to == "PLAY" && *from != "PLAY" && self.mine(*id))
+            .filter(|(_, id, _, _)| self.entity(*id).and_then(|e| e.card_id.as_deref()).is_some_and(|c| ids.contains(&c)))
+            .count() as i64
+    }
+
+    /// A tag on the newest of these cards on `side`'s side (an enchantment or token
+    /// carrying a counter's number), if there is one.
+    fn on_card(&self, ids: &[&str], tag: &str, side: u32) -> Option<i64> {
+        self.game
+            .entities
+            .iter()
+            .filter(|(_, e)| e.controller() == Some(side) && e.card_id.as_deref().is_some_and(|c| ids.contains(&c)))
+            .max_by_key(|(id, _)| **id)
+            .map(|(_, e)| e.int_tag(tag))
+    }
+
+    /// A tag the game keeps on the player, or on one of their entities.
+    fn tag_anywhere(&self, tag: &str) -> i64 {
+        let on_player = self.game.player_tag(self.player, tag);
+        let on_cards = self.game.entities.values().filter(|e| e.controller() == Some(self.player)).map(|e| e.int_tag(tag)).max().unwrap_or(0);
+        on_player.max(on_cards)
+    }
+
+    /// The enchantments among some cards.
+    fn enchantments(&self, ids: &'static [&'static str]) -> Vec<&'static str> {
+        ids.iter().copied().filter(|id| self.db.get(id).is_some_and(|c| c.card_type.as_deref() == Some("ENCHANTMENT"))).collect()
+    }
+
+    fn other(&self) -> u32 {
+        self.game.players.iter().map(|p| p.player_id).find(|&p| p != self.player).unwrap_or(0)
+    }
+}
+
+/// One of HDT's counters.
+struct HdtDef {
+    label: &'static str,
+    /// Its cards: one of them known in the player's deck makes it show.
+    cards: &'static [&'static str],
+    value: fn(&Ctx) -> Option<Count>,
+    /// For the opponent: shown once the value reaches this, if their class could have
+    /// its cards (0: only shown for you, as HDT).
+    opponent_from: i64,
+    /// For you: shown once it has a value, cards known or not.
+    when_counted: bool,
+}
+
+fn has_race(c: &Card, race: &str) -> bool {
+    c.races.iter().any(|r| r == race || r == "ALL")
+}
+
+fn is_spell(c: &Card) -> bool {
+    c.card_type.as_deref() == Some("SPELL")
+}
+
+/// HDT's counters beyond the classic ones above, with HDT's rules for each.
+const HDT_DEFS: &[HdtDef] = &[
+    HdtDef { label: "Invoked", cards: cc::GALAKROND, value: |x| count(x.game.player_tag(x.player, "INVOKE_COUNTER")), opponent_from: 1, when_counted: false },
+    HdtDef {
+        label: "C'Thun",
+        cards: cc::CTHUN,
+        value: |x| {
+            let (a, h) = (x.tag_anywhere("CTHUN_ATTACK_BUFF"), x.tag_anywhere("CTHUN_HEALTH_BUFF"));
+            Some(Count { shown: format!("{}/{}", 6 + a, 6 + h), amount: a + h })
+        },
+        opponent_from: 3,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "C'Thun's powers",
+        cards: cc::CTHUN_ABILITIES_TRIGGERED,
+        value: |x| {
+            let n = (1..=4).filter(|i| x.tag_anywhere(&format!("CTHUN_ABILITY{i}_USED")) > 0).count() as i64;
+            Some(Count { shown: format!("{n}/4"), amount: n })
+        },
+        opponent_from: 1,
+        when_counted: false,
+    },
+    HdtDef { label: "Overloaded", cards: cc::OVERLOAD_THIS_GAME, value: |x| count(x.game.player_tag(x.player, "OVERLOAD_THIS_GAME")), opponent_from: 0, when_counted: false },
+    HdtDef {
+        label: "Abyssal Curse",
+        cards: cc::ABYSSAL_CURSE,
+        // The curse sits in the cursed player's hand; it's its warlock's counter.
+        value: |x| x.on_card(cc::ABYSSAL_CURSE_TOKEN, "TAG_SCRIPT_DATA_NUM_1", x.other()).and_then(count),
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Kil'jaeden",
+        cards: cc::KILJAEDEN,
+        value: |x| x.on_card(cc::KILJAEDEN_PORTAL, "TAG_SCRIPT_DATA_NUM_2", x.player).map(|n| Count { shown: format!("+{n}/+{n}"), amount: n.max(1) }),
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Golakka Depths",
+        cards: cc::DIVE_THE_GOLAKKA_DEPTHS_BUFF,
+        value: |x| x.on_card(cc::DIVE_GOLAKKA, "TAG_SCRIPT_DATA_NUM_1", x.player).filter(|&n| n > 0).map(|n| Count { shown: format!("+{n}/+{n}"), amount: n }),
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Moon Cycle",
+        cards: cc::AVIANA_ELUNES_CHOSEN_TURN,
+        value: |x| x.on_card(cc::MOON_CYCLE, "TAG_SCRIPT_DATA_NUM_1", x.player).map(|v| Count { shown: format!("{}/3", (3 - v).max(0)), amount: 1 }),
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Wheel of DEATH",
+        cards: cc::WHEEL_OF_DEATH_TURNS,
+        value: |x| x.on_card(cc::WHEEL_OF_DEATH_COUNTER, "TAG_SCRIPT_DATA_NUM_1", x.player).map(|n| Count { shown: format!("{n} turns"), amount: 1 }),
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef { label: "Extra companions", cards: cc::EXTRA_ANIMAL_COMPANION, value: |x| count(x.tag_anywhere("4629")).filter(|c| c.amount > 0), opponent_from: 1, when_counted: true },
+    HdtDef { label: "Leyline effect", cards: cc::LEYLINE_EFFECT_INCREASE, value: |x| count(x.tag_anywhere("4288")).filter(|c| c.amount > 0), opponent_from: 1, when_counted: true },
+    HdtDef { label: "Leyline triggers", cards: cc::LEYLINE_EXTRA_TRIGGER, value: |x| count(x.tag_anywhere("4283")).filter(|c| c.amount > 0), opponent_from: 1, when_counted: true },
+    HdtDef {
+        label: "Asteroid damage",
+        cards: cc::ASTEROID_EXTRA_DAMAGE,
+        value: |x| Some(x.tag_anywhere("3559")).filter(|&n| n > 0).map(|n| Count { shown: (2 + n).to_string(), amount: n }),
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Holy spells",
+        cards: cc::HOLY_SPELLS_PLAYED,
+        value: |x| count(x.played().filter(|(_, _, c)| is_spell(c) && c.spell_school.as_deref() == Some("HOLY")).count() as i64),
+        opponent_from: 1,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "5+ Cost spells",
+        cards: cc::EXPENSIVE_SPELLS_PLAYED,
+        value: |x| count(x.played().filter(|(_, _, c)| is_spell(c) && c.cost >= 5).count() as i64),
+        opponent_from: 0,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Paladin cards",
+        cards: cc::PALADIN_CARDS_PLAYED,
+        value: |x| count(x.played().filter(|(_, _, c)| c.has_class("PALADIN")).count() as i64),
+        opponent_from: 1,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Played this turn",
+        cards: cc::CARDS_PLAYED_THIS_TURN,
+        value: |x| count(x.played().filter(|(t, _, _)| *t == x.game.turn).count() as i64),
+        opponent_from: 0,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Not from your deck",
+        cards: cc::CARDS_THAT_DIDNT_START_IN_DECK_PLAYED,
+        value: |x| count(x.played().filter(|(_, id, _)| x.entity(*id).is_some_and(|e| !e.is_starting_deck_card())).count() as i64),
+        opponent_from: 0,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Dragons played",
+        cards: cc::PLAYED_DRAGONS,
+        value: |x| count(x.played().filter(|(_, _, c)| c.card_type.as_deref() == Some("MINION") && has_race(c, "DRAGON")).count() as i64),
+        opponent_from: 2,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Minion types",
+        cards: cc::MINION_TYPES_PLAYED_THIS_GAME,
+        value: |x| {
+            let minions: Vec<&Card> = x.played().map(|(_, _, c)| c).filter(|c| c.card_type.as_deref() == Some("MINION")).collect();
+            let types: HashSet<&str> = minions.iter().flat_map(|c| c.races.iter().map(String::as_str)).filter(|r| *r != "ALL").collect();
+            // An Amalgam (every type) fills one type not played yet.
+            let wild = minions.iter().filter(|c| c.races.iter().any(|r| r == "ALL")).count();
+            let n = (types.len() + wild).min(13) as i64;
+            count(n)
+        },
+        opponent_from: 2,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Pogo-Hopper",
+        cards: cc::POGO_HOPPER,
+        value: |x| {
+            let n = x.played().filter(|(_, _, c)| cc::POGO_HOPPER_CARD.contains(&c.id.as_str())).count() as i64;
+            Some(Count { shown: format!("{0}/{0}", 1 + 2 * n), amount: n })
+        },
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Chaotic Tendril",
+        cards: cc::CHAOTIC_TENDRIL,
+        value: |x| {
+            let n = x.played().filter(|(_, _, c)| cc::CHAOTIC_TENDRIL_CARD.contains(&c.id.as_str())).count() as i64;
+            Some(Count { shown: format!("({})", (n + 1).min(10)), amount: n })
+        },
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Void Souls",
+        cards: cc::VOID_SOUL,
+        value: |x| count(x.played().filter(|(_, _, c)| cc::VOID_SOUL_CARD.contains(&c.id.as_str())).count() as i64),
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Discovers",
+        cards: cc::DISCOVERS_THIS_GAME,
+        value: |x| count(x.played().filter(|(_, _, c)| c.mechanics.iter().any(|m| m == "DISCOVER")).count() as i64),
+        opponent_from: 2,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Played for (2)",
+        cards: cc::CARDS_PLAYED_FOR2_MANA,
+        value: |x| count(x.played().filter(|(_, id, _)| x.entity(*id).is_some_and(|e| e.int_tag("COST") == 2)).count() as i64),
+        opponent_from: 3,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Mana on minions",
+        cards: cc::MANA_SPENT_ON_MINIONS_THIS_GAME,
+        value: |x| {
+            let n: i64 = x.played().filter(|(_, _, c)| c.card_type.as_deref() == Some("MINION")).map(|(_, id, c)| x.entity(id).map_or(i64::from(c.cost), |e| e.int_tag("COST"))).sum();
+            Some(Count { shown: format!("{}/30", n.min(30)), amount: n })
+        },
+        opponent_from: 21,
+        when_counted: false,
+    },
+    HdtDef { label: "Beasts summoned", cards: cc::BEASTS_SUMMONED_THIS_GAME, value: |x| count(x.summoned().filter(|c| has_race(c, "BEAST")).count() as i64), opponent_from: 0, when_counted: false },
+    HdtDef { label: "Dragons summoned", cards: cc::SUMMONED_DRAGONS, value: |x| count(x.summoned().filter(|c| has_race(c, "DRAGON")).count() as i64), opponent_from: 2, when_counted: false },
+    HdtDef {
+        label: "Deathrattles summoned",
+        cards: cc::DEATHRATTLE_MINIONS_SUMMONED_THIS_GAME,
+        value: |x| count(x.summoned().filter(|c| c.mechanics.iter().any(|m| m == "DEATHRATTLE")).count() as i64),
+        opponent_from: 5,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Cards drawn",
+        cards: cc::CARDS_DRAWN_THIS_GAME,
+        value: |x| count(x.moves().filter(|(_, id, from, to)| *from == "DECK" && *to == "HAND" && x.mine(*id)).count() as i64),
+        opponent_from: 0,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Drawn this turn",
+        cards: cc::CARDS_DRAWN_THIS_TURN,
+        value: |x| count(x.moves().filter(|(t, id, from, to)| *t == x.game.turn && *from == "DECK" && *to == "HAND" && x.mine(*id)).count() as i64),
+        opponent_from: 0,
+        when_counted: false,
+    },
+    HdtDef { label: "All minions died", cards: cc::MINIONS_DIED_THIS_GAME, value: |x| count(x.died(false).count() as i64), opponent_from: 0, when_counted: false },
+    HdtDef {
+        label: "Died this turn",
+        cards: cc::MINIONS_DIED_THIS_TURN,
+        value: |x| count(x.died(false).filter(|(t, _)| *t == x.game.turn).count() as i64),
+        opponent_from: 0,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Elwynn Boars died",
+        cards: cc::ELWYNN_BOAR,
+        value: |x| count(x.died(true).filter(|(_, c)| cc::ELWYNN_BOAR_CARD.contains(&c.id.as_str())).count() as i64),
+        opponent_from: 1,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Archmages died",
+        cards: cc::CAPTURED_ARCHMAGE,
+        value: |x| count(x.died(true).filter(|(_, c)| cc::CAPTURED_ARCHMAGE_CARD.contains(&c.id.as_str())).count() as i64),
+        opponent_from: 1,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Ysondre died",
+        cards: cc::YSONDRE,
+        value: |x| count(x.died(true).filter(|(_, c)| cc::YSONDRE_CARD.contains(&c.id.as_str())).count() as i64),
+        opponent_from: 1,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Astral Automaton",
+        cards: cc::ASTRAL_AUTOMATON,
+        value: |x| {
+            let n = x.entered(cc::DEFENSE_MATRIX);
+            Some(Count { shown: format!("{}/{}", n + 1, n + 2), amount: n })
+        },
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Jade Display",
+        cards: cc::JADE_DISPLAY,
+        value: |x| {
+            let n = x.entered(cc::JADE_SALES);
+            let base = cc::JADE_DISPLAY_CARD.first().and_then(|id| x.db.get(id)).and_then(|c| c.attack).unwrap_or(1);
+            Some(Count { shown: format!("{0}/{0}", base + n), amount: n })
+        },
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Libram discount",
+        cards: cc::LIBRAM_COST_REDUCTION,
+        value: |x| count(x.entered(cc::ALDOR_ATTENDANT_E) + 2 * x.entered(cc::ALDOR_TRUTHSEEKER_E) + x.entered(cc::INTERSTELLAR_LIBRAM_E)).filter(|c| c.amount > 0),
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Silver Hand Recruits",
+        cards: cc::SILVER_HAND_RECRUIT_BUFF,
+        value: |x| {
+            let both = x.entered(cc::EMBOLDENED);
+            let (a, h) = (both + x.entered(cc::RECRUITS_MIGHT), both + x.entered(cc::RECRUITS_RESILIENCE));
+            (a + h > 0).then(|| Count { shown: format!("+{a}/+{h}"), amount: a + h })
+        },
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef { label: "Leyline discount", cards: cc::LEYLINE_COST_REDUCTION, value: |x| count(x.entered(cc::UNBLOCK_LEYLINE)).filter(|c| c.amount > 0), opponent_from: 1, when_counted: true },
+    HdtDef {
+        label: "Attacks",
+        cards: cc::FRIENDLY_ATTACKS_THIS_GAME,
+        value: |x| count(x.game.events.iter().filter(|e| matches!(e, Event::Attack { attacker, .. } if x.mine(*attacker))).count() as i64),
+        opponent_from: 0,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Infest the Scullery",
+        cards: cc::INFEST_THE_SCULLERY,
+        value: |x| {
+            let hero_attacks = x
+                .game
+                .events
+                .iter()
+                .filter(|e| matches!(e, Event::Attack { attacker, .. } if x.mine(*attacker) && x.entity(*attacker).is_some_and(|a| a.card_type() == "HERO")))
+                .count() as i64;
+            Some(Count { shown: format!("{}-Cost", (2 + hero_attacks).min(10)), amount: hero_attacks })
+        },
+        opponent_from: 1,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Elemental streak",
+        cards: cc::ELEMENTAL_TURN_SEQUENCE,
+        value: |x| {
+            let turns: HashSet<u32> =
+                x.played().filter(|(_, _, c)| c.card_type.as_deref() == Some("MINION") && has_race(c, "ELEMENTAL")).map(|(t, _, _)| t).collect();
+            // Your turns are every other one; this turn counts once an Elemental is played.
+            let mut t = x.game.turn;
+            if !turns.contains(&t) {
+                t = t.saturating_sub(if x.game.current_player == Some(x.player) { 2 } else { 1 });
+            }
+            let mut n = 0;
+            while t > 0 && turns.contains(&t) {
+                n += 1;
+                t = t.saturating_sub(2);
+            }
+            count(n)
+        },
+        opponent_from: 3,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Spells on your side",
+        cards: cc::SPELLS_PLAYED_IN_CHARACTERS,
+        value: |x| {
+            let on_mine = x.game.events.iter().filter(|e| match e {
+                Event::Played { player, entity, target: Some(t), .. } => *player == x.player && x.card_of(*entity).is_some_and(is_spell) && x.mine(*t),
+                _ => false,
+            });
+            count(on_mine.count() as i64)
+        },
+        opponent_from: 1,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Fatigue",
+        cards: cc::FATIGUE,
+        value: |x| Some(Count { shown: (x.game.player_tag(x.player, "FATIGUE") + 1).to_string(), amount: x.game.player_tag(x.player, "FATIGUE") }),
+        opponent_from: 1,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Blood runes",
+        cards: cc::BLOOD_RUNES_PLAYED,
+        value: |x| count(x.played().filter_map(|(_, _, c)| c.rune_cost.as_ref().map(|r| r.blood)).sum()),
+        opponent_from: 6,
+        when_counted: false,
+    },
+    HdtDef { label: "Imbued", cards: cc::IMBUE, value: |x| count(x.tag_anywhere("3527")).filter(|c| c.amount > 0), opponent_from: 1, when_counted: true },
+    HdtDef {
+        label: "Rafaams played",
+        cards: cc::TIMETHIEF_RAFAAM,
+        value: |x| {
+            let distinct: HashSet<&str> = x.played().filter(|(_, _, c)| cc::TIMETHIEF_RAFAAM.contains(&c.id.as_str())).map(|(_, _, c)| c.id.as_str()).collect();
+            count(distinct.len() as i64)
+        },
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Protoss discount",
+        cards: cc::PROTOSS_MINION_COST_REDUCTION,
+        value: |x| count(x.entered(&x.enchantments(cc::PROTOSS_MINION_COST_REDUCTION))).filter(|c| c.amount > 0),
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Protoss spells",
+        cards: cc::COLOSSUS,
+        value: |x| count(x.played().filter(|(_, id, c)| is_spell(c) && x.entity(*id).is_some_and(|e| e.int_tag("PROTOSS") > 0)).count() as i64),
+        opponent_from: 2,
+        when_counted: false,
+    },
+    HdtDef {
+        label: "Tyrande",
+        cards: cc::TYRANDE_SPELLS_PLAYED,
+        value: |x| {
+            let pull = x.enchantments(cc::TYRANDE_SPELLS_PLAYED);
+            x.game
+                .entities
+                .values()
+                .filter(|e| e.zone() == "PLAY" && e.controller() == Some(x.player) && e.card_id.as_deref().is_some_and(|c| pull.contains(&c)))
+                .map(|e| e.int_tag("TAG_SCRIPT_DATA_NUM_1"))
+                .max()
+                .map(|n| Count { shown: format!("{n}/3"), amount: 1 })
+        },
+        opponent_from: 1,
+        when_counted: true,
+    },
+    HdtDef {
+        label: "Ceaseless Expanse",
+        cards: cc::THE_CEASELESS_EXPANSE,
+        // Each card drawn, played or destroyed (either side) makes it cost (1) less.
+        value: |x| {
+            let drawn = x.moves().filter(|(_, _, from, to)| *from == "DECK" && *to == "HAND").count();
+            let played = x.game.events.iter().filter(|e| matches!(e, Event::Played { .. })).count();
+            let destroyed = x.moves().filter(|(_, _, from, to)| *from == "PLAY" && *to == "GRAVEYARD").count();
+            count((drawn + played + destroyed) as i64)
+        },
+        opponent_from: 0,
+        when_counted: false,
+    },
+];
+
+/// HDT's counters for one player: yours when your deck has their cards (or, for some,
+/// once they count something); the opponent's once they count enough and their class
+/// could have the cards.
+fn hdt_counters(game: &Game, db: &CardDb, player: u32, cards: &[&str], class: &str) -> Vec<Counter> {
+    let x = Ctx { game, db, player };
+    let mine = game.local_player == Some(player);
+    let known: HashSet<&str> = cards.iter().copied().collect();
+    let known_names: HashSet<&str> = cards.iter().filter_map(|id| db.get(id)).map(|c| c.name.as_str()).collect();
+    let is_known = |id: &str| known.contains(id) || db.get(id).is_some_and(|c| c.collectible && known_names.contains(c.name.as_str()));
+    HDT_DEFS
+        .iter()
+        .filter_map(|d| {
+            let value = (d.value)(&x);
+            let in_deck: Vec<&str> = d.cards.iter().copied().filter(|id| is_known(id)).collect();
+            let shown = if mine {
+                !in_deck.is_empty() || (d.when_counted && value.as_ref().is_some_and(|v| v.amount > 0))
+            } else {
+                d.opponent_from > 0
+                    && value.as_ref().is_some_and(|v| v.amount >= d.opponent_from)
+                    && d.cards.iter().any(|id| db.get(id).is_some_and(|c| c.collectible && (c.has_class(class) || c.card_class.as_deref() == Some("NEUTRAL"))))
+            };
+            if !shown {
+                return None;
+            }
+            let value = value.unwrap_or(Count { shown: "0".into(), amount: 0 });
+            let icon = in_deck.first().copied().or_else(|| d.cards.iter().copied().find(|id| db.get(id).is_some_and(|c| c.collectible)));
+            let related = if in_deck.is_empty() { Vec::new() } else { in_deck.iter().map(|s| s.to_string()).collect() };
+            Some(Counter { label: d.label, value: value.shown, icon: icon.map(str::to_string), related })
+        })
+        .collect()
 }
 
 /// Battlegrounds counters, the ones HDT shows there: buffs and sizes the game keeps
@@ -372,6 +940,66 @@ mod tests {
         assert_eq!(excavate(&game).value, "Common", "no legendary treasure for this class: back to Common");
     }
 
+    /// HDT's other counters, from a game as the log tells it: two cards drawn, a Holy
+    /// spell played, a Beast summoned that then dies. Each shows for you because your
+    /// deck has one of its cards; the opponent has none of these.
+    #[test]
+    fn hdt_counters_count_from_the_log() {
+        let (giant, lightbot, knight, reska) =
+            (cc::CARDS_DRAWN_THIS_GAME[0], cc::HOLY_SPELLS_PLAYED[0], cc::BEASTS_SUMMONED_THIS_GAME[0], cc::MINIONS_DIED_THIS_GAME[0]);
+        let json = format!(
+            r#"[{{"id":"HOLY1","dbfId":1,"name":"Holy Bolt","type":"SPELL","spellSchool":"HOLY","cost":1,"collectible":true}},
+                {{"id":"BEAST1","dbfId":2,"name":"Boar","type":"MINION","races":["BEAST"],"cost":1,"collectible":true}},
+                {{"id":"{giant}","dbfId":3,"name":"Giant","type":"MINION","collectible":true}},
+                {{"id":"{lightbot}","dbfId":4,"name":"Lightbot","type":"MINION","collectible":true}},
+                {{"id":"{knight}","dbfId":5,"name":"Knight","type":"MINION","collectible":true}},
+                {{"id":"{reska}","dbfId":6,"name":"Reska","type":"MINION","collectible":true}}]"#
+        );
+        let db = CardDb::from_json(json.as_bytes()).unwrap();
+        let mut game = Game::default();
+        let lines = [
+            "CREATE_GAME",
+            "    GameEntity EntityID=1",
+            "    Player EntityID=2 PlayerID=1 GameAccountId=[hi=1 lo=1]",
+            "    Player EntityID=3 PlayerID=2 GameAccountId=[hi=2 lo=2]",
+            "    FULL_ENTITY - Creating ID=11 CardID=HOLY1",
+            "        tag=CONTROLLER value=1",
+            "        tag=ZONE value=DECK",
+            "    FULL_ENTITY - Creating ID=12 CardID=BEAST1",
+            "        tag=CONTROLLER value=1",
+            "        tag=ZONE value=DECK",
+            "TAG_CHANGE Entity=1 tag=STEP value=MAIN_READY",
+            "TAG_CHANGE Entity=1 tag=TURN value=3",
+            "TAG_CHANGE Entity=11 tag=ZONE value=HAND",
+            "TAG_CHANGE Entity=12 tag=ZONE value=HAND",
+            "BLOCK_START BlockType=PLAY Entity=11 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    TAG_CHANGE Entity=11 tag=ZONE value=PLAY",
+            "    TAG_CHANGE Entity=11 tag=ZONE value=GRAVEYARD",
+            "BLOCK_END",
+            "BLOCK_START BlockType=PLAY Entity=12 EffectCardId=x EffectIndex=0 Target=0 SubOption=-1",
+            "    TAG_CHANGE Entity=12 tag=ZONE value=PLAY",
+            "BLOCK_END",
+            "TAG_CHANGE Entity=12 tag=ZONE value=GRAVEYARD",
+        ];
+        for l in lines {
+            if let Some(ev) = parse_line(&format!("D 00:00:00.0 GameState.DebugPrintPower() - {l}")) {
+                game.apply(ev);
+            }
+        }
+        // (In a game, you're the player whose cards are shown in hand.)
+        game.local_player = Some(1);
+        let mine = counters(&game, &db, 1, &[giant, lightbot, knight, reska]);
+        let value = |label: &str| mine.iter().find(|c| c.label == label).map(|c| c.value.clone());
+        assert_eq!(value("Cards drawn").as_deref(), Some("2"), "{mine:?}");
+        assert_eq!(value("Holy spells").as_deref(), Some("1"));
+        assert_eq!(value("Beasts summoned").as_deref(), Some("1"));
+        assert_eq!(value("All minions died").as_deref(), Some("1"));
+        assert_eq!(value("Died this turn").as_deref(), None, "no card of its in the deck");
+        assert_eq!(mine.iter().find(|c| c.label == "Cards drawn").and_then(|c| c.icon.as_deref()), Some(giant));
+        let theirs = counters(&game, &db, 2, &[]);
+        assert!(theirs.iter().all(|c| !["Cards drawn", "Beasts summoned"].contains(&c.label)), "{theirs:?}");
+    }
+
     /// Battlegrounds shows its own counters, for you only, each once it matters: here
     /// the Undead attack bonus and free refreshes, and Eternal Knight once Eternal
     /// Summoner (golden here) can bring one back. Not Constructed's counters, even when
@@ -428,5 +1056,40 @@ mod tests {
 
         feed(&mut game, &entity(76, "BG25_009_G", "MINION", "PLAY", &[]));
         assert!(shown(&game, 3).contains(&("Eternal Knight", "19 / 17".to_string())));
+    }
+}
+
+/// Replays a real log (`HS_POWER_LOG`) and prints each game's counters at its end, and
+/// how long working them out takes. Run by hand:
+/// `HS_POWER_LOG=...\Power.log cargo test counters_on_a_real_log -- --ignored --nocapture`.
+#[cfg(test)]
+mod replay {
+    use super::*;
+    use crate::power::parse_line;
+
+    #[test]
+    #[ignore]
+    fn counters_on_a_real_log() {
+        let Ok(path) = std::env::var("HS_POWER_LOG") else { return };
+        let db = CardDb::load("enUS", false).expect("card data");
+        let text = String::from_utf8_lossy(&std::fs::read(path).expect("log")).to_string();
+        let mut game = Game::default();
+        let mut report = |game: &Game| {
+            let (Some(me), Some(them)) = (game.local_player, game.opponent_id()) else { return };
+            let known = |p: u32| -> Vec<&str> { game.entities.values().filter(|e| e.controller() == Some(p)).filter_map(|e| e.card_id.as_deref()).collect() };
+            let start = std::time::Instant::now();
+            let (mine, theirs) = (counters(game, &db, me, &known(me)), counters(game, &db, them, &known(them)));
+            let took = start.elapsed();
+            let show = |v: &[Counter]| v.iter().map(|c| format!("{}={}", c.label, c.value)).collect::<Vec<_>>().join(", ");
+            println!("{} events, {:?}: you [{}] · them [{}]", game.events.len(), took, show(&mine), show(&theirs));
+        };
+        for line in text.lines() {
+            let Some(e) = parse_line(line) else { continue };
+            let complete = game.complete;
+            game.apply(e);
+            if game.complete && !complete {
+                report(&game);
+            }
+        }
     }
 }

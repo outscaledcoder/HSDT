@@ -32,9 +32,10 @@ long list shrinks to fit). Every part can be dragged elsewhere, resized, faded o
   be. Secrets are ruled out (darkened, or left out) as you do things that would have set
   them off.
 - **By each hero, as in HDT** (same look, same places, scaled with the window):
-  **counters** the deck cares about (corpses, spells cast, Herald, spell schools, the
-  next **Excavate** treasure, …) as pills with the card's art, hovering one shows its
-  cards; **active effects** ("costs (3) less", extra attack…) as framed squares with the
+  **counters** the deck cares about: 61 of HDT's 66 (corpses, spells cast, Herald,
+  spell schools, the next **Excavate** treasure, C'Thun, Galakrond, Imbue, Pogo-Hopper,
+  the Elemental streak, Libram discounts, cards drawn this turn, Dragons summoned, …) as
+  pills with the card's art, hovering one shows its cards; **active effects** ("costs (3) less", extra attack…) as framed squares with the
   card behind each; **max mana / max health / hand size** when a card changes them, with
   HDT's icons; the **board's attack**; and fatigue.
 - **Board entry order** (off unless turned on, like HDT): a number on each minion and

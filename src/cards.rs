@@ -70,6 +70,9 @@ pub struct Card {
     /// Reprints (e.g. Core versions) name the card they count as a copy of.
     #[serde(rename = "countAsCopyOfDbfId", default)]
     pub copy_of_dbf: Option<u32>,
+    /// Death Knight runes: blood, frost, unholy.
+    #[serde(rename = "runeCost", default)]
+    pub rune_cost: Option<RuneCost>,
     /// Legendary minions (the dragon around their portrait).
     #[serde(default)]
     pub elite: bool,
@@ -80,6 +83,13 @@ pub struct Card {
     /// Battlegrounds: a golden minion names its normal version.
     #[serde(rename = "battlegroundsNormalDbfId", default)]
     pub bg_normal_dbf: Option<u32>,
+}
+
+/// A Death Knight card's rune cost (only blood runes are counted, for G'huun).
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct RuneCost {
+    #[serde(default)]
+    pub blood: i64,
 }
 
 impl Card {

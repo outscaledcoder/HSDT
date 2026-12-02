@@ -122,6 +122,10 @@ pub enum Event {
     /// A card or hero power was played. `turn` is Hearthstone's counter.
     Played { turn: u32, player: u32, entity: u32, target: Option<u32> },
     Attack { turn: u32, attacker: u32, defender: u32 },
+    /// A card changed zones ("" when it was just made): drawn (DECK to HAND), summoned
+    /// (into PLAY), died (PLAY to GRAVEYARD)… `setup` before play began (the deck being
+    /// dealt, the mulligan).
+    Moved { turn: u32, entity: u32, from: String, to: String, setup: bool },
 }
 
 /// An opponent's board in Battlegrounds as it was when your last combat with them
@@ -725,6 +729,13 @@ impl Game {
             }
         }
         if let Some(old) = zone_change {
+            self.events.push(Event::Moved {
+                turn: self.turn,
+                entity: id,
+                from: old.clone().unwrap_or_default(),
+                to: value.to_string(),
+                setup: !self.play_started,
+            });
             self.on_zone_change(id, old.as_deref(), value);
         }
         // Secrets only go off on their owner's opponent's turn, i.e. ours.
