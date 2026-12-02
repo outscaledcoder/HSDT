@@ -3,137 +3,220 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HS Tracker</title>
-  <meta name="description" content="A free Hearthstone deck tracker for Windows. It reads the game's own logs and shows your deck, your opponent's cards, secrets, counters and Battlegrounds tiers over the game.">
+  <title>HS Tracker · a free Hearthstone deck tracker</title>
+  <meta name="description" content="A free Hearthstone deck tracker for Windows, laid out like Hearthstone Deck Tracker: your deck and the opponent's cards over the game, secrets, 61 counters, Bob's Buddy odds in Battlegrounds, a deck editor and full stats.">
+  <meta name="theme-color" content="#0b0e14">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="HS Tracker · a free Hearthstone deck tracker">
+  <meta property="og:description" content="Your deck, their cards, every turn. HDT's overlay, counters and Battlegrounds tools, in a single program for Windows.">
+  <meta property="og:image" content="https://hsdt.pages.dev/img/window-dark.jpg">
+  <meta property="og:url" content="https://hsdt.pages.dev/">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="ambient" aria-hidden="true"><span class="glow g1"></span><span class="glow g2"></span><span class="glow g3"></span></div>
+
   <header class="top">
-    <nav class="wrap nav">
-      <a class="brand" href="#"><img src="favicon.svg" alt="" width="28" height="28"> HS Tracker</a>
+    <nav class="wrap nav" aria-label="Main">
+      <a class="brand" href="#top"><img src="favicon.svg" alt="" width="28" height="28"> HS Tracker</a>
       <div class="links">
         <a href="#features">Features</a>
         <a href="#battlegrounds">Battlegrounds</a>
+        <a href="#window">The window</a>
         <a href="#install">Install</a>
-        <a href="#faq">FAQ</a>
-        <a data-github href="#">GitHub</a>
+        <a href="#faq">Questions</a>
       </div>
+      <a class="nav-cta" data-download href="#install">Download</a>
     </nav>
   </header>
 
-  <main>
-    <section class="hero wrap">
+  <main id="main">
+    <section class="hero wrap" id="top">
       <div class="hero-text">
-        <h1>Your deck, their cards, every turn.</h1>
-        <p class="lead">A free Hearthstone deck tracker for Windows. It reads the game's own logs and draws clean, HDT-style lists right over the game: what's left in your deck, what your opponent has played, their secrets, the counters your cards care about, and Battlegrounds tiers.</p>
-        <div class="cta">
-          <a class="button primary" data-download href="#install">Download for Windows</a>
-          <a class="button ghost" data-github href="#">View on GitHub</a>
+        <p class="eyebrow reveal">Free · Windows 10 and 11 · No account</p>
+        <h1 class="reveal" data-split>Your deck, their cards, every turn.</h1>
+        <p class="lead reveal">A Hearthstone deck tracker laid out like Hearthstone Deck Tracker. It reads the game's own logs and draws your deck, the opponent's cards, their secrets and the counters your cards care about right over the game. In Battlegrounds it adds tier lists, every opponent's last board and Bob's Buddy's odds.</p>
+        <div class="cta reveal">
+          <a class="button primary" data-download href="#install"><span>Download for Windows</span></a>
+          <a class="textlink" data-github href="#">See the code on GitHub <span aria-hidden="true">→</span></a>
         </div>
-        <p class="meta"><span data-version>Latest release</span> · Windows 10 and 11 · No account needed</p>
+        <p class="meta reveal"><span data-version>Latest release</span></p>
       </div>
-      <div class="hero-art">
-        <img class="window" src="img/window.jpg" width="1500" height="875" alt="The tracker's window: your decks on the left, your games with the selected deck in the middle, its card list and mana curve on the right.">
-        <img class="float" src="img/deck.png" width="235" height="727" alt="The deck list over the game: cards still in your deck, drawn ones greyed out, and the cards left in hand and deck at the bottom.">
+
+      <div class="hero-art reveal" data-tilt>
+        <img class="window" src="img/window-dark.jpg" width="1150" height="700" alt="The tracker's window in its dark theme: your decks on the left and the selected deck's games in the middle.">
+        <div class="overlay-demo" aria-label="The deck list over the game: cards are drawn and grey out as the game goes on.">
+          <p class="demo-title">Elemental Shaman</p>
+          <ol class="bars" data-deck>
+            <li data-card="CS2_037" data-cost="1" data-n="2">Frost Shock</li>
+            <li data-card="CS2_171" data-cost="1" data-n="1">Stonetusk Boar</li>
+            <li data-card="CS2_045" data-cost="2" data-n="2">Rockbiter Weapon</li>
+            <li data-card="CS2_039" data-cost="2" data-n="2">Windfury</li>
+            <li data-card="EX1_246" data-cost="3" data-n="2">Hex</li>
+            <li data-card="CS2_182" data-cost="4" data-n="2">Chillwind Yeti</li>
+            <li data-card="CS2_187" data-cost="5" data-n="1">Booty Bay Bodyguard</li>
+            <li data-card="CS2_226" data-cost="5" data-n="1">Frostwolf Warlord</li>
+          </ol>
+          <div class="demo-counts"><span title="Cards in hand">✋ <b data-hand>3</b></span><span title="Cards left in the deck">▤ <b data-left>13</b></span></div>
+        </div>
       </div>
+    </section>
+
+    <section class="strip wrap" aria-label="In numbers">
+      <div class="stat reveal"><b data-count="61">61</b><span>of HDT's 66 counters</span></div>
+      <div class="stat reveal"><b data-count="14">14</b><span>languages for cards and the window</span></div>
+      <div class="stat reveal"><b data-count="22">22</b><span>hotkey actions, on any keys</span></div>
+      <div class="stat reveal"><b data-count="2000">2000</b><span>combats simulated each Battlegrounds fight</span></div>
     </section>
 
     <section id="features" class="wrap">
-      <h2>What it shows</h2>
-      <div class="grid">
-        <article class="card">
+      <header class="section-head reveal">
+        <h2>Everything Hearthstone Deck Tracker shows</h2>
+        <p>Built feature by feature from HDT's own option list, minus what needs HSReplay.net's paid data or reading the game's memory.</p>
+      </header>
+
+      <div class="bento">
+        <article class="tile t-wide reveal" data-spot>
           <h3>Your deck, live</h3>
-          <p>Cards still in your deck, drawn ones greyed out, the chance to draw each, cards in your hand highlighted, and the cards known to be on top or at the bottom.</p>
+          <p>Cards still in your deck, drawn ones greyed out, the chance of drawing each, cards in hand outlined, and what Dredge showed you on top or at the bottom. E.T.C. and Zilliax sideboards too.</p>
+          <ul class="chips"><li>Draw chances</li><li>Last drawn</li><li>Created cards</li><li>Sideboards</li></ul>
         </article>
-        <article class="card">
-          <h3>Their cards and hand</h3>
-          <p>Everything your opponent has played or created, and a mark on each card in their hand: the turn it was drawn, the Coin, a mulligan, or the card that made it.</p>
+        <article class="tile t-narrow reveal" data-spot>
+          <h3>Their hand, marked</h3>
+          <p>On each card in their hand: the turn it arrived, the Coin, a mulligan, or the card that made or drew it. Hover to see it.</p>
         </article>
-        <article class="card">
-          <h3>Secrets</h3>
-          <p>What the enemy's face-down secrets can still be, ruled out one by one as you do things that would have set them off.</p>
+        <article class="tile t-narrow reveal" data-spot>
+          <h3>Secrets, ruled out</h3>
+          <p>What their secrets can still be, crossed off as you do things that would have set them off.</p>
         </article>
-        <article class="card">
-          <h3>Counters and effects</h3>
-          <p>Corpses, spells cast, the next Excavate treasure and more, when your deck uses them. Active effects, max mana changes, board attack and a turn timer.</p>
+        <article class="tile t-wide counters-tile reveal" data-spot>
+          <h3>61 of HDT's 66 counters</h3>
+          <p>Each appears when your deck has a card that uses it, the way HDT does it. The opponent's show once they count enough.</p>
+          <ul class="pills" data-pills aria-label="Some of the counters">
+            <li><i>✦</i>Corpses <b data-to="7">7</b></li>
+            <li><i>✦</i>Spells cast <b data-to="12">12</b></li>
+            <li><i>✦</i>Excavate <b>Rare</b></li>
+            <li><i>✦</i>C'Thun <b>14/14</b></li>
+            <li><i>✦</i>Elemental streak <b data-to="3">3</b></li>
+            <li><i>✦</i>Libram discount <b data-to="4">4</b></li>
+            <li><i>✦</i>Pogo-Hopper <b>7/7</b></li>
+            <li><i>✦</i>Drawn this turn <b data-to="2">2</b></li>
+          </ul>
         </article>
-        <article class="card">
-          <h3>Battlegrounds</h3>
-          <p>Tier lists for your lobby's tribes, a minion book, every opponent's board from your last fight, and counters like Blood Gems, free refreshes and gold next turn.</p>
+        <article class="tile t-half reveal" data-spot>
+          <h3>Related cards and synergies</h3>
+          <p>Hover a card and see the tokens it makes and the cards it names beside its picture. The cards in your deck it works with light up.</p>
         </article>
-        <article class="card">
+        <article class="tile t-half reveal" data-spot>
+          <h3>The Outfinder</h3>
+          <p>For a Discover or random card: the pool it can give, its size, card types, costs and keywords.</p>
+        </article>
+        <article class="tile t-third reveal" data-spot>
+          <h3>Deck tools</h3>
+          <p>A deck editor, notes, tags, version history, screenshots and importing from any deck site.</p>
+        </article>
+        <article class="tile t-third reveal" data-spot>
           <h3>Stats and history</h3>
-          <p>Every game recorded: win rates by class, deck and Coin, Arena runs, Battlegrounds placements, notes, and a turn-by-turn log of any game.</p>
+          <p>Win rates by class, deck and Coin, Arena runs with their rewards, Battlegrounds places, and a turn-by-turn log of any game.</p>
         </article>
-        <article class="card">
+        <article class="tile t-third reveal" data-spot>
           <h3>Coming from HDT?</h3>
-          <p>Bring your decks, games and overlay layout over from Hearthstone Deck Tracker in a couple of clicks. If it's installed, its bar pictures are used, so the lists look the same.</p>
-        </article>
-        <article class="card">
-          <h3>14 languages</h3>
-          <p>Cards and the window in every language Hearthstone is in: English, Deutsch, Español, Français, Italiano, 日本語, 한국어, Polski, Português, Русский, ไทย, 中文 and more.</p>
-        </article>
-        <article class="card">
-          <h3>Updates itself</h3>
-          <p>A new version shows up in the window; one click downloads it and restarts.</p>
+          <p>Bring your decks, games and overlay layout across in two clicks. With HDT installed, its own bar pictures are used.</p>
         </article>
       </div>
     </section>
 
-    <section class="wrap show">
-      <div class="show-text">
-        <h2>On the game</h2>
-        <p>Your list sits on the right, your opponent's on the left, in the same bars as Hearthstone Deck Tracker. Drag them anywhere, resize them, and change what they show.</p>
-        <p>Everything follows the game window and gets out of the way when Hearthstone isn't in front or you're in the menus.</p>
+    <section id="battlegrounds" class="wrap split">
+      <div class="split-text reveal">
+        <h2>Battlegrounds, with Bob's Buddy</h2>
+        <p>As each combat starts, both boards are played out two thousand times: the chance to win, tie or lose sits at the top of the game, with the chance of either hero dying and the average damage.</p>
+        <p>Hover a tier for its minions, only your lobby's tribes. Hover an opponent on the leaderboard for their board from your last fight. Between games, the session recap shows the lobby's tribes and your latest places.</p>
       </div>
-      <div class="show-art pair">
-        <img src="img/opponent.png" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck.">
-        <img src="img/deck.png" width="235" height="727" alt="Your deck list with drawn cards greyed out.">
+      <div class="split-art bg-art reveal">
+        <div class="bb-panel" data-bb aria-label="Bob's Buddy: the chances to win, tie and lose a combat.">
+          <span class="bb-caption">Bob's Buddy</span>
+          <div class="bb-col win"><span>Win</span><b data-bb-win>0%</b><small data-bb-wl>0% lethal</small></div>
+          <div class="bb-col tie"><span>Tie</span><b data-bb-tie>0%</b></div>
+          <div class="bb-col loss"><span>Loss</span><b data-bb-loss>0%</b><small data-bb-ll>0% lethal</small></div>
+          <div class="bb-bar" aria-hidden="true"><i data-bb-bw></i><i data-bb-bt></i><i data-bb-bl></i></div>
+        </div>
+        <img class="bg-board" src="img/bg-board.png" width="749" height="198" alt="An opponent's last board: six minions with their attack and health.">
+        <div class="recap" aria-label="Session recap">
+          <p class="recap-title">Session · 4 games · avg 3.0</p>
+          <ol>
+            <li><span class="crown" aria-hidden="true">♛</span> Patchwerk <b class="good">#1</b></li>
+            <li>Ysera <b class="good">#3</b></li>
+            <li>Rakanishu <b class="bad">#6</b></li>
+            <li>Sire Denathrius <b class="good">#2</b></li>
+          </ol>
+        </div>
       </div>
     </section>
 
-    <section id="battlegrounds" class="wrap show reverse">
-      <div class="show-text">
-        <h2>Battlegrounds</h2>
-        <p>Hover a tier for its minions, grouped by tribe, only the tribes in your lobby. Hover an opponent on the leaderboard to see their board from the last time you fought them, with attack, health, golden and keywords.</p>
-        <p>The minion book shows the whole pool the way the game draws it, and HDT's Battlegrounds counters sit by your hero.</p>
+    <section class="wrap split reverse">
+      <div class="split-text reveal">
+        <h2>On the game, out of the way</h2>
+        <p>Your list on the right, the opponent's on the left, in the same bars as Hearthstone Deck Tracker. Drag any part anywhere, resize it, fade it, or give a list its own window.</p>
+        <p>It follows the game window and steps aside when Hearthstone isn't in front or you're in the menus. Streaming? The capturable overlay draws it all in a window for OBS.</p>
       </div>
-      <div class="show-art stack">
-        <img src="img/bg-board.png" width="749" height="198" alt="An opponent's last board: six minions with their attack and health.">
-        <img class="tall" src="img/bg-tiers.png" width="360" height="767" alt="The tier panel and a tier's minions listed by tribe.">
+      <div class="split-art pair reveal">
+        <img src="img/opponent.png" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck." loading="lazy">
+        <img src="img/deck.png" width="235" height="727" alt="Your deck list with drawn cards greyed out." loading="lazy">
       </div>
     </section>
 
-    <section class="wrap show">
-      <div class="show-text">
+    <section id="window" class="wrap">
+      <header class="section-head reveal">
         <h2>The window</h2>
-        <p>Your decks, picked up automatically when Hearthstone shows them or you queue. Your record with each, and its list and mana curve.</p>
-        <p>Stats slide in with win rates going first or with the Coin, by opponent class and by deck, plus every game with notes and a full game log.</p>
+        <p>HDT's layout: your decks, your games with the deck, its list and curve. Light or dark, with HDT's accent colours.</p>
+      </header>
+      <div class="viewer reveal">
+        <div class="tabs" role="tablist" aria-label="Screens">
+          <button role="tab" aria-selected="true" data-shot="img/window-dark.jpg" data-alt="The window in its dark theme.">Dark</button>
+          <button role="tab" aria-selected="false" data-shot="img/window.jpg" data-alt="The window in its light theme: decks, games and the deck's list.">Light</button>
+          <button role="tab" aria-selected="false" data-shot="img/editor.jpg" data-alt="The deck editor: the card search on the left, the deck in the middle, filters and saving on the right.">Deck editor</button>
+          <button role="tab" aria-selected="false" data-shot="img/stats.jpg" data-alt="Stats: win rate overall, going first and with the Coin, and by opponent class.">Stats</button>
+        </div>
+        <figure class="screen">
+          <img data-screen src="img/window-dark.jpg" width="1150" height="700" alt="The window in its dark theme." loading="lazy">
+        </figure>
       </div>
-      <div class="show-art">
-        <img class="shot" src="img/stats.jpg" width="1200" height="700" alt="The Stats panel: win rate overall, going first and with the Coin, and by opponent class.">
-      </div>
+      <ul class="comforts">
+        <li class="reveal"><b>Tray icon</b> Close or minimise to it, start minimised, start Hearthstone with it.</li>
+        <li class="reveal"><b>Hotkeys</b> Any of HDT's 22 actions on the keys you choose.</li>
+        <li class="reveal"><b>Backups</b> One on the first start of each day, seven kept, one click to restore.</li>
+        <li class="reveal"><b>Your turn</b> Flash Hearthstone or bring it to the front when your turn starts.</li>
+        <li class="reveal"><b>Updates</b> A new version shows up in the window; one click installs it.</li>
+        <li class="reveal"><b>14 languages</b> English, Deutsch, Español, Français, Italiano, 日本語, 한국어, Polski, Português, Русский, ไทย, 中文.</li>
+      </ul>
     </section>
 
     <section id="install" class="wrap">
-      <h2>Install</h2>
+      <header class="section-head reveal">
+        <h2>Install in a minute</h2>
+      </header>
       <ol class="steps">
-        <li>
+        <li class="reveal">
           <h3>Download</h3>
-          <p><a data-download href="#install">hs-tracker.exe</a> from the latest release. It's a single program; there's nothing to install.</p>
+          <p><a data-download href="#install">hs-tracker.exe</a> from the latest release. It's one program; there's nothing to install.</p>
         </li>
-        <li>
+        <li class="reveal">
           <h3>Run it</h3>
           <p>Windows may say it doesn't recognise the app, because it isn't signed. Choose <em>More info</em>, then <em>Run anyway</em>.</p>
         </li>
-        <li>
+        <li class="reveal">
           <h3>Play</h3>
-          <p>Start Hearthstone in windowed or borderless fullscreen mode. On the first run the tracker turns on the game's logs; if Hearthstone was already open, restart it once.</p>
+          <p>Hearthstone in windowed or borderless mode. The first run turns on the game's logs; if Hearthstone was already open, restart it once.</p>
         </li>
       </ol>
-      <table class="keys">
-        <thead><tr><th>Hotkey</th><th>Does</th></tr></thead>
+      <table class="keys reveal">
+        <caption>Hotkeys to start with (change them, or add any of 22 actions, in Settings)</caption>
+        <thead><tr><th scope="col">Keys</th><th scope="col">Does</th></tr></thead>
         <tbody>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></td><td>Show or hide the overlay</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Move the overlay's parts</td></tr>
@@ -143,33 +226,28 @@
     </section>
 
     <section id="faq" class="wrap">
-      <h2>Questions</h2>
-      <details>
-        <summary>Is it safe to use?</summary>
-        <p>It reads the log files Hearthstone writes on your PC; the only thing it changes is Hearthstone's log settings file, to turn those logs on (the old one is kept as a backup). It doesn't read the game's memory, change the game, or play for you.</p>
-      </details>
-      <details>
-        <summary>Do I need Hearthstone Deck Tracker?</summary>
-        <p>No. If HDT is installed, the tracker uses its bar pictures so the lists look the same, and it can import your HDT decks, games and overlay layout.</p>
-      </details>
-      <details>
-        <summary>Where are my games and decks kept?</summary>
-        <p>On your PC, in <code>%LOCALAPPDATA%\hs-tracker</code>. Nothing is uploaded. The tracker only downloads card data and card art, and checks for new versions.</p>
-      </details>
-      <details>
-        <summary>What doesn't it do?</summary>
-        <p>Anything that needs HSReplay.net's data or reading the game's memory: the mulligan guide, deck prediction, Battlegrounds hero and comp stats, your rank, MMR and collection, and the Arena draft helper.</p>
-      </details>
-      <details>
-        <summary>Does it work on Mac?</summary>
-        <p>No, only on Windows.</p>
-      </details>
+      <header class="section-head reveal">
+        <h2>Questions</h2>
+      </header>
+      <dl class="qa">
+        <div class="reveal"><dt>Is it safe to use?</dt><dd>It reads the log files Hearthstone writes on your PC. The only thing it changes is Hearthstone's log settings file, to turn those logs on (the old one is kept as a backup). It doesn't read the game's memory, change the game, or play for you.</dd></div>
+        <div class="reveal"><dt>Do I need Hearthstone Deck Tracker?</dt><dd>No. If HDT is installed, its bar pictures are used so the lists look the same, and your HDT decks, games and overlay layout can be imported.</dd></div>
+        <div class="reveal"><dt>Where are my games and decks kept?</dt><dd>On your PC, in <code>%LOCALAPPDATA%\hs-tracker</code>, with a backup each day. Nothing is uploaded: the tracker only downloads card data and card art, and checks for new versions.</dd></div>
+        <div class="reveal"><dt>What doesn't it do?</dt><dd>What needs HSReplay.net's paid data or the game's memory: the mulligan guide, deck prediction, Battlegrounds hero and comp stats, your rank, MMR and collection, and the Arena draft helper.</dd></div>
+        <div class="reveal"><dt>How good are Bob's Buddy's odds?</dt><dd>On 62 real combats, the outcome it called most likely happened in 53. Minions with effects it doesn't play out are named under a ⚠ on the panel.</dd></div>
+        <div class="reveal"><dt>Does it work on Mac?</dt><dd>No, it's for Windows only.</dd></div>
+      </dl>
+    </section>
+
+    <section class="wrap final reveal">
+      <h2>Ready when your next game is.</h2>
+      <a class="button primary" data-download href="#install"><span>Download for Windows</span></a>
     </section>
   </main>
 
   <footer class="wrap foot">
-    <p>HS Tracker is a fan project. It isn't affiliated with or endorsed by Blizzard Entertainment or HearthSim. Hearthstone is a trademark of Blizzard Entertainment, Inc. Card data and art come from <a href="https://hearthstonejson.com">HearthstoneJSON</a>.</p>
-    <p><a data-github href="#">Source on GitHub</a></p>
+    <p>HS Tracker is a fan project, not affiliated with or endorsed by Blizzard Entertainment or HearthSim. Hearthstone is a trademark of Blizzard Entertainment, Inc. Card data and art: <a href="https://hearthstonejson.com">HearthstoneJSON</a>.</p>
+    <p>This page sets no cookies and collects nothing. · <a data-github href="#">Source on GitHub</a></p>
   </footer>
 
   <script src="main.js"></script>
