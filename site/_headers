@@ -1,0 +1,12 @@
+# How long browsers keep each file (Cloudflare Pages reads this; it isn't served).
+# Pages, style.css and main.js keep the default: checked on every visit, so a change shows at once.
+
+# Fonts never change under the same name: give a changed font a new file name.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/img/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/favicon.svg
+  Cache-Control: public, max-age=86400

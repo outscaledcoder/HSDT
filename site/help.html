@@ -10,12 +10,14 @@
   <meta property="og:site_name" content="HS Tracker">
   <meta property="og:title" content="Questions · HS Tracker">
   <meta property="og:description" content="Answers about HS Tracker: is it safe, where it keeps your games, what it doesn't do, how good Bob's Buddy is, moving the overlay, streaming and updates.">
-  <meta property="og:image" content="https://hsdt.pages.dev/img/window-dark.jpg">
+  <meta property="og:image" content="https://hsdt.pages.dev/img/og/help.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:url" content="https://hsdt.pages.dev/help">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#2b1c5c">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/fonts/Outfit.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script>
     document.documentElement.classList.add("js");
@@ -40,7 +42,7 @@
       <a class="nav-cta" href="/download">Download</a>
     </nav>
     <div class="notice" data-notice>
-      <p>New in 0.1.1: a mulligan guide from your own games, and a sharper Bob's Buddy. <a data-github="/releases/latest" href="/download">See what's new</a></p>
+      <p>New in 0.1.1: a mulligan guide<span class="notice-more"> from your own games, and a sharper Bob's Buddy</span>. <a href="/whats-new">See what's new</a></p>
       <button class="notice-x" type="button" data-dismiss aria-label="Hide this notice"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </header>
@@ -70,12 +72,12 @@
       <h2 class="band reveal">Setting it up</h2>
       <div class="panel solo reveal">
         <dl class="qa">
-          <div><dt>The overlay doesn't show. Why?</dt><dd>Hearthstone has to run in windowed or borderless mode for the overlay to sit on top of it. The tracker turns on the game's logs the first time it runs; if Hearthstone was already open then, restart it once.</dd></div>
-          <div><dt>How do I move the overlay's parts?</dt><dd>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>, drag the outlined parts where you want them, and press it again when you're done. Size and opacity are in Settings › Overlay › Windows.</dd></div>
-          <div><dt>Why does Windows warn me about it?</dt><dd>The program isn't signed, so Windows doesn't recognise it. Choose <em>More info</em>, then <em>Run anyway</em>.</dd></div>
-          <div><dt>Do I need Hearthstone Deck Tracker?</dt><dd>No. If HDT is installed, its bar pictures are used so the lists look the same, and your HDT decks, games and overlay layout can be <a href="/download#hdt">brought across</a>.</dd></div>
-          <div><dt>Can I stream with it?</dt><dd>Yes. The capturable overlay draws all of it in a window the size of Hearthstone's, on a colour key, for streaming software. Your list, the opponent's and the turn timers can each have a window of their own.</dd></div>
-          <div><dt>How does it update?</dt><dd>At each start it looks for a newer release on GitHub. If there is one, <em>Install and restart</em> downloads it, swaps it in and restarts.</dd></div>
+          <div id="overlay-doesnt-show"><dt>The overlay doesn't show. Why?<a class="qa-link" href="#overlay-doesnt-show" aria-label="Link to this answer">#</a></dt><dd>Hearthstone has to run in windowed or borderless mode for the overlay to sit on top of it. The tracker turns on the game's logs the first time it runs; if Hearthstone was already open then, restart it once.</dd></div>
+          <div id="move-the-overlay"><dt>How do I move the overlay's parts?<a class="qa-link" href="#move-the-overlay" aria-label="Link to this answer">#</a></dt><dd>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>, drag the outlined parts where you want them, and press it again when you're done. Size and opacity are in Settings › Overlay › Windows.</dd></div>
+          <div id="windows-warning"><dt>Why does Windows warn me about it?<a class="qa-link" href="#windows-warning" aria-label="Link to this answer">#</a></dt><dd>The program isn't signed, so Windows doesn't recognise it. Choose <em>More info</em>, then <em>Run anyway</em>.</dd></div>
+          <div id="need-hdt"><dt>Do I need Hearthstone Deck Tracker?<a class="qa-link" href="#need-hdt" aria-label="Link to this answer">#</a></dt><dd>No. If HDT is installed, its bar pictures are used so the lists look the same, and your HDT decks, games and overlay layout can be <a href="/download#hdt">brought across</a>.</dd></div>
+          <div id="streaming"><dt>Can I stream with it?<a class="qa-link" href="#streaming" aria-label="Link to this answer">#</a></dt><dd>Yes. The capturable overlay draws all of it in a window the size of Hearthstone's, on a colour key, for streaming software. Your list, the opponent's and the turn timers can each have a window of their own.</dd></div>
+          <div id="updates"><dt>How does it update?<a class="qa-link" href="#updates" aria-label="Link to this answer">#</a></dt><dd>At each start it looks for a newer release on GitHub. If there is one, <em>Install and restart</em> downloads it, swaps it in and restarts.</dd></div>
         </dl>
       </div>
     </section>
@@ -84,12 +86,12 @@
       <h2 class="band reveal">Safety and your data</h2>
       <div class="panel solo reveal">
         <dl class="qa">
-          <div><dt>Is it safe to use?</dt><dd>It reads the log files Hearthstone writes on your PC. The only thing it changes is Hearthstone's log settings file, to turn those logs on (the old one is kept as a backup). It doesn't read the game's memory, change the game, or play for you.</dd></div>
-          <div><dt>Where are my games and decks kept?</dt><dd>On your PC, in <code>%LOCALAPPDATA%\hs-tracker</code>, with a backup each day. Nothing is uploaded: the tracker only downloads card data and card art, and checks for new versions.</dd></div>
-          <div><dt>What doesn't it do?</dt><dd>What needs HSReplay.net's paid data or the game's memory: its global mulligan statistics (the <a href="/mulligan">guide here</a> uses your own games), deck prediction, Battlegrounds hero and comp stats, your rank, MMR and collection, and the Arena draft helper.</dd></div>
-          <div><dt>How good are Bob's Buddy's odds?</dt><dd>On 85 real combats, the outcome it called most likely happened in 77. It plays out the Deities waking, the Eternal Knights and the common keywords; minions with effects it doesn't play out are named under a ⚠ on the panel. <a href="/battlegrounds#bobs-buddy">More on it</a>.</dd></div>
-          <div><dt>Does it work on Mac?</dt><dd>No, it's for Windows 10 and 11 only.</dd></div>
-          <div><dt>Is it from Blizzard or HearthSim?</dt><dd>No. It's a separate, free project, built from Hearthstone Deck Tracker's option list. <a href="/#about">About it</a>.</dd></div>
+          <div id="is-it-safe"><dt>Is it safe to use?<a class="qa-link" href="#is-it-safe" aria-label="Link to this answer">#</a></dt><dd>It reads the log files Hearthstone writes on your PC. The only thing it changes is Hearthstone's log settings file, to turn those logs on (the old one is kept as a backup). It doesn't read the game's memory, change the game, or play for you. Its source is on GitHub, and the download page gives <a href="/download#check">a way to check the file</a> you downloaded.</dd></div>
+          <div id="where-games-are-kept"><dt>Where are my games and decks kept?<a class="qa-link" href="#where-games-are-kept" aria-label="Link to this answer">#</a></dt><dd>On your PC, in <code>%LOCALAPPDATA%\hs-tracker</code>, with a backup each day. Nothing is uploaded: the tracker only downloads card data and card art, and checks for new versions.</dd></div>
+          <div id="what-it-doesnt-do"><dt>What doesn't it do?<a class="qa-link" href="#what-it-doesnt-do" aria-label="Link to this answer">#</a></dt><dd>What needs HSReplay.net's paid data or the game's memory: its global mulligan statistics (the <a href="/mulligan">guide here</a> uses your own games), deck prediction, Battlegrounds hero and comp stats, your rank, MMR and collection, and the Arena draft helper.</dd></div>
+          <div id="bobs-buddy-odds"><dt>How good are Bob's Buddy's odds?<a class="qa-link" href="#bobs-buddy-odds" aria-label="Link to this answer">#</a></dt><dd>On 85 real combats, the outcome it called most likely happened in 77. It plays out the Deities waking, the Eternal Knights and the common keywords; minions with effects it doesn't play out are named under a ⚠ on the panel. <a href="/battlegrounds#bobs-buddy">More on it</a>.</dd></div>
+          <div id="mac"><dt>Does it work on Mac?<a class="qa-link" href="#mac" aria-label="Link to this answer">#</a></dt><dd>No, it's for Windows 10 and 11 only.</dd></div>
+          <div id="blizzard-or-hearthsim"><dt>Is it from Blizzard or HearthSim?<a class="qa-link" href="#blizzard-or-hearthsim" aria-label="Link to this answer">#</a></dt><dd>No. It's a separate, free project, built from Hearthstone Deck Tracker's option list. <a href="/#about">About it</a>.</dd></div>
         </dl>
       </div>
     </section>
@@ -97,9 +99,9 @@
     <section class="wrap more-pages" aria-labelledby="more-title">
       <h2 class="more-title" id="more-title">More of the tracker</h2>
       <div class="tiles">
-      <a class="tile art-tile reveal" href="/download" data-art-lg="CS2_039"><span class="tile-cap"><b>Download</b>Ready in a minute</span></a>
-      <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
-      <a class="tile art-tile reveal" href="/counters" data-art-lg="GDB_145"><span class="tile-cap"><b>Counters</b>69 by each hero, 17 in Battlegrounds</span></a>
+        <a class="tile art-tile reveal" href="/download" data-art-lg="CS2_039"><span class="tile-cap"><b>Download</b>Ready in a minute</span></a>
+        <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
+        <a class="tile art-tile reveal" href="/counters" data-art-lg="GDB_145"><span class="tile-cap"><b>Counters</b>69 by each hero, 17 in Battlegrounds</span></a>
       </div>
     </section>
   </main>
@@ -135,6 +137,7 @@
         </div>
         <div>
           <p>Project</p>
+          <a href="/whats-new">What's new</a>
           <a data-github href="https://github.com/outscaledcoder/HSDT">Source code</a>
           <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases">All releases</a>
           <a href="https://hearthstonejson.com">HearthstoneJSON</a>

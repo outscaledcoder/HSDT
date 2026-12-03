@@ -10,12 +10,14 @@
   <meta property="og:site_name" content="HS Tracker">
   <meta property="og:title" content="HS Tracker · a free Hearthstone deck tracker">
   <meta property="og:description" content="Your deck, their cards, every turn. HDT's overlay, counters and Battlegrounds tools, in a single program for Windows.">
-  <meta property="og:image" content="https://hsdt.pages.dev/img/window-dark.jpg">
+  <meta property="og:image" content="https://hsdt.pages.dev/img/og/home.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:url" content="https://hsdt.pages.dev/">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#2b1c5c">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/fonts/Outfit.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script>
     document.documentElement.classList.add("js");
@@ -40,7 +42,7 @@
       <a class="nav-cta" href="/download">Download</a>
     </nav>
     <div class="notice" data-notice>
-      <p>New in 0.1.1: a mulligan guide from your own games, and a sharper Bob's Buddy. <a data-github="/releases/latest" href="/download">See what's new</a></p>
+      <p>New in 0.1.1: a mulligan guide<span class="notice-more"> from your own games, and a sharper Bob's Buddy</span>. <a href="/whats-new">See what's new</a></p>
       <button class="notice-x" type="button" data-dismiss aria-label="Hide this notice"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </header>
@@ -52,7 +54,7 @@
         <h1 class="reveal" data-split data-accent="2">Your deck, their cards, every turn.</h1>
         <ul class="promo-list reveal">
           <li>Your deck and the opponent's cards, right over the game</li>
-          <li>All 66 of HDT's counters, and their secrets ruled out as you play</li>
+          <li>All 66 of HDT's counters, and secrets ruled out as you play</li>
           <li>Bob's Buddy's odds as each Battlegrounds combat starts</li>
         </ul>
         <div class="cta reveal">
@@ -155,7 +157,7 @@
     <!-- A row of pictures under the cards, the middle one a short pitch. -->
     <section class="wrap tiles" aria-label="More of the tracker">
       <a class="tile reveal" href="/decks#editor">
-        <img src="/img/editor.jpg" width="1150" height="700" alt="" loading="lazy">
+        <img src="/img/editor.webp" width="1150" height="700" alt="" loading="lazy">
         <span class="tile-cap"><b>Deck editor</b>Build, version and import your decks</span>
       </a>
       <div class="tile pitch reveal">
@@ -173,116 +175,23 @@
         </div>
       </div>
       <a class="tile reveal" href="/decks#stats">
-        <img src="/img/stats.jpg" width="1200" height="700" alt="" loading="lazy">
+        <img src="/img/stats.webp" width="1200" height="700" alt="" loading="lazy">
         <span class="tile-cap"><b>Stats</b>Win rates by class, deck and Coin</span>
       </a>
     </section>
 
-    <!-- The pages, one band each: a title band, then a panel or two, and the way in. -->
-    <section class="wrap feature" id="features">
-      <h2 class="band reveal">Track every card</h2>
-      <div class="panel reveal">
-        <div class="panel-text">
-          <h3>The overlay</h3>
-          <p>Your list on the right, the opponent's on the left, in Hearthstone Deck Tracker's bars. Drawn cards grey out, each shows its chance of being drawn, and what Dredge showed you stays marked.</p>
-          <a class="btn" href="/overlay">See the overlay</a>
-        </div>
-        <div class="panel-art game pair">
-          <img src="/img/opponent.png" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck." loading="lazy">
-          <img src="/img/deck.png" width="235" height="727" alt="Your deck list with drawn cards greyed out." loading="lazy">
-          <a class="play" href="/decks#screens" aria-label="See it in action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11l9-5.5z"/></svg></a>
-        </div>
-      </div>
-      <div class="panel flip reveal">
-        <div class="panel-text">
-          <h3>All of HDT's counters</h3>
-          <p>Each appears when your deck has a card that uses it, the way HDT does it. The opponent's show once they count enough to matter, in all 14 of the game's languages.</p>
-          <a class="btn" href="/counters">Every counter</a>
-        </div>
-        <div class="panel-art soft">
-          <p class="art-label">Counters for this deck</p>
-          <ul class="pills" data-pills aria-label="Some of the counters">
-            <li><i>✦</i>Corpses <b data-to="7">7</b></li>
-            <li><i>✦</i>Spells cast <b data-to="12">12</b></li>
-            <li><i>✦</i>Excavate <b>Rare</b></li>
-            <li><i>✦</i>C'Thun <b>14/14</b></li>
-            <li><i>✦</i>Elemental streak <b data-to="3">3</b></li>
-            <li><i>✦</i>Libram discount <b data-to="4">4</b></li>
-            <li><i>✦</i>Pogo-Hopper <b>7/7</b></li>
-            <li><i>✦</i>Drawn this turn <b data-to="2">2</b></li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <section class="wrap feature" id="mulligan">
-      <h2 class="band reveal">Keep the right hand <span class="tag">New</span></h2>
-      <div class="panel flip reveal">
-        <div class="panel-text">
-          <h3>Mulligan guide</h3>
-          <p>Over each card as you choose your hand: how often you've kept it, and how often you won with it in your opening hand. It counts your own games with the deck, so it knows how you play it.</p>
-          <a class="btn green" href="/mulligan">How the guide works</a>
-        </div>
-        <div class="panel-art plain">
-          <div class="mull">
-            <p class="mull-head">Mulligan guide · 23 games with this deck · 57% won</p>
-            <table>
-              <thead><tr><th scope="col">Card</th><th scope="col">Won with it</th><th scope="col">Kept</th></tr></thead>
-              <tbody>
-                <tr><th scope="row" data-art="CS2_037"><span class="cost">1</span>Frost Shock</th><td class="up">▲ 64%</td><td>88%</td></tr>
-                <tr><th scope="row" data-art="CS2_045"><span class="cost">2</span>Rockbiter Weapon</th><td class="up">▲ 62%</td><td>79%</td></tr>
-                <tr><th scope="row" data-art="CS2_039"><span class="cost">2</span>Windfury</th><td class="down">▼ 50%</td><td>40%</td></tr>
-                <tr><th scope="row" data-art="EX1_246"><span class="cost">3</span>Hex</th><td class="down">▼ 44%</td><td>33%</td></tr>
-                <tr><th scope="row" data-art="CS2_182"><span class="cost">4</span>Chillwind Yeti</th><td class="down">▼ 43%</td><td>21%</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="wrap feature" id="battlegrounds">
-      <h2 class="band reveal">Win the fight before it starts</h2>
-      <div class="panel reveal">
-        <div class="panel-text">
-          <h3>Bob's Buddy</h3>
-          <p>As each combat starts, both boards are played out two thousand times: the chance to win, tie or lose, the chance of either hero dying, and the average damage. The tiers show only your lobby's tribes, and the leaderboard each opponent's last board.</p>
-          <a class="btn" href="/battlegrounds">Battlegrounds tools</a>
-        </div>
-        <div class="panel-art game bg-art">
-          <div class="bb-panel" data-bb aria-label="Bob's Buddy: the chances to win, tie and lose a combat.">
-            <span class="bb-caption">Bob's Buddy</span>
-            <div class="bb-col win"><span>Win</span><b data-bb-win>0%</b><small data-bb-wl>0% lethal</small></div>
-            <div class="bb-col tie"><span>Tie</span><b data-bb-tie>0%</b></div>
-            <div class="bb-col loss"><span>Loss</span><b data-bb-loss>0%</b><small data-bb-ll>0% lethal</small></div>
-            <div class="bb-bar" aria-hidden="true"><i data-bb-bw></i><i data-bb-bt></i><i data-bb-bl></i></div>
-          </div>
-          <img class="bg-board" src="/img/bg-board.png" width="749" height="198" alt="An opponent's last board: six minions with their attack and health." loading="lazy">
-          <div class="recap" aria-label="Session recap">
-            <p class="recap-title">Session · 4 games · avg 3.0</p>
-            <ol>
-              <li><span class="crown" aria-hidden="true">♛</span> Patchwerk <b class="good">#1</b></li>
-              <li>Ysera <b class="good">#3</b></li>
-              <li>Rakanishu <b class="bad">#6</b></li>
-              <li>Sire Denathrius <b class="good">#2</b></li>
-            </ol>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Every page, one tile each, as the way around. -->
+    <!-- Every page, one picture each, as the way around. -->
     <section class="wrap feature" id="pages">
-      <h2 class="band reveal">Find your way around</h2>
+      <h2 class="band reveal">Every part of the tracker</h2>
       <div class="panel solo reveal">
-        <ul class="page-grid">
-          <li><a href="/overlay"><b>Overlay</b><span>Both lists over the game, their hand marked, secrets, synergies and the Outfinder</span></a></li>
-          <li><a href="/counters"><b>Counters</b><span>All 69 by each hero, and 17 more in Battlegrounds, with their cards</span></a></li>
-          <li><a href="/mulligan"><b>Mulligan guide</b><span>Which cards to keep, from your own games with the deck</span></a></li>
-          <li><a href="/battlegrounds"><b>Battlegrounds</b><span>Bob's Buddy, the lobby's tribes, last boards and the session recap</span></a></li>
-          <li><a href="/decks"><b>Decks &amp; stats</b><span>HDT's deck editor, versions and notes, and your win rates</span></a></li>
-          <li><a href="/help"><b>Questions</b><span>Is it safe, where your games are kept, and what it doesn't do</span></a></li>
-        </ul>
+        <div class="tiles all-pages">
+          <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
+          <a class="tile art-tile reveal" href="/counters" data-art-lg="GDB_145"><span class="tile-cap"><b>Counters</b>69 by each hero, 17 in Battlegrounds</span></a>
+          <a class="tile art-tile reveal" href="/mulligan" data-art-lg="CS2_037"><span class="tile-cap"><b>Mulligan guide</b>Your best keeps, from your games</span></a>
+          <a class="tile art-tile reveal" href="/battlegrounds" data-art-lg="BG25_008"><span class="tile-cap"><b>Battlegrounds</b>Bob's Buddy, last boards, the lobby</span></a>
+          <a class="tile art-tile reveal" href="/decks" data-art-lg="CS2_182"><span class="tile-cap"><b>Decks &amp; stats</b>The editor, your games, win rates</span></a>
+          <a class="tile art-tile reveal" href="/help" data-art-lg="CS2_023"><span class="tile-cap"><b>Help</b>Questions and answers</span></a>
+        </div>
       </div>
     </section>
 
@@ -341,6 +250,7 @@
         </div>
         <div>
           <p>Project</p>
+          <a href="/whats-new">What's new</a>
           <a data-github href="https://github.com/outscaledcoder/HSDT">Source code</a>
           <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases">All releases</a>
           <a href="https://hearthstonejson.com">HearthstoneJSON</a>

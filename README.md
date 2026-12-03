@@ -154,17 +154,33 @@ swaps it in for the running one (which is deleted at the next start) and restart
 To publish a version: raise `version` in `Cargo.toml`, commit, and push a tag
 `v<version>` (e.g. `git tag v0.2.0 && git push origin v0.2.0`). The **Release** workflow
 (`.github/workflows/release.yml`) checks the tag against `Cargo.toml`, runs the tests,
-builds `hs-tracker.exe` and attaches it to a new release.
+builds `hs-tracker.exe` and attaches it to a new release, with its SHA-256 beside it
+(`hs-tracker.exe.sha256`) and at the top of the release notes.
 
 ### The website
 
 `site/` is the tracker's website, one page per part of the tracker: the home page
-(`index.html`), `overlay`, `counters`, `mulligan`, `battlegrounds`, `decks`, `download`
-and `help`, plus `404.html`. They share `style.css` and `main.js`, and link to each other
-with clean addresses (`/counters`, not `/counters.html`). The top bar and the footer are
-written out in each page, so a change to them goes in every file. The download buttons
-point at the latest release's `.exe` (the repository is set on each page's
-`<html data-repo="owner/repo">`).
+(`index.html`), `overlay`, `counters`, `mulligan`, `battlegrounds`, `decks`, `download`,
+`help` and `whats-new`, plus `404.html`. They share `style.css` and `main.js`, and link to
+each other with clean addresses (`/counters`, not `/counters.html`). The top bar and the
+footer are written out in each page, so a change to them goes in every file, and so does
+`sitemap.xml` when a page is added. The download buttons point at the latest release's
+`.exe` (the repository is set on each page's `<html data-repo="owner/repo">`), and the
+download page shows the SHA-256 GitHub lists for it, as a PowerShell line that checks
+the downloaded file.
+
+- **A new release:** add its notes at the top of `whats-new.html`, set the version on
+  its `data-newer` (until then, the page says a newer version is out and links to its
+  notes on GitHub), and change the notice in each page's top bar.
+- **Pictures** are WebP; `img/og/` holds each page's 1200 × 630 picture for links shared
+  on social sites and chats.
+- **Fonts** are cut down to the characters the pages use, as WOFF. *HST Slab* is
+  ChunkFive renamed, as its licence asks of a changed copy. A character added outside
+  Latin and common punctuation needs the fonts cut again from the originals: ChunkFive
+  is in `assets/fonts/`, and Outfit comes from its project (github.com/Outfitio/Outfit-Fonts).
+- **`_headers`** tells Cloudflare how long browsers keep files: a year for fonts (so a
+  changed font needs a new file name), a week for pictures, and pages, `style.css` and
+  `main.js` checked on every visit.
 
 It's hosted on **Cloudflare Pages** at https://hsdt.pages.dev (project `hsdt`): to
 publish a change, run `npx wrangler pages deploy site --project-name hsdt --branch

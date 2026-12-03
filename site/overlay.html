@@ -10,12 +10,14 @@
   <meta property="og:site_name" content="HS Tracker">
   <meta property="og:title" content="The overlay · HS Tracker">
   <meta property="og:description" content="Your deck and the opponent's cards over the Hearthstone window, drawn as Hearthstone Deck Tracker draws them: draw chances, their hand marked, secrets ruled out as you play, synergies and the Outfinder.">
-  <meta property="og:image" content="https://hsdt.pages.dev/img/window-dark.jpg">
+  <meta property="og:image" content="https://hsdt.pages.dev/img/og/overlay.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:url" content="https://hsdt.pages.dev/overlay">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#2b1c5c">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/fonts/Outfit.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script>
     document.documentElement.classList.add("js");
@@ -40,7 +42,7 @@
       <a class="nav-cta" href="/download">Download</a>
     </nav>
     <div class="notice" data-notice>
-      <p>New in 0.1.1: a mulligan guide from your own games, and a sharper Bob's Buddy. <a data-github="/releases/latest" href="/download">See what's new</a></p>
+      <p>New in 0.1.1: a mulligan guide<span class="notice-more"> from your own games, and a sharper Bob's Buddy</span>. <a href="/whats-new">See what's new</a></p>
       <button class="notice-x" type="button" data-dismiss aria-label="Hide this notice"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </header>
@@ -177,7 +179,62 @@
           </ul>
         </div>
         <div class="panel-art game solo-art">
-          <img src="/img/opponent.png" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck." loading="lazy">
+          <img src="/img/opponent.webp" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck." loading="lazy">
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap feature" id="look">
+      <h2 class="band reveal">How the bars look</h2>
+      <div class="panel reveal">
+        <div class="panel-text">
+          <h3>HDT's bars, or your own</h3>
+          <ul class="ticks">
+            <li>Framed (HDT) to start with: drawn from HDT's own pictures when it's installed, and a copy of them when it isn't</li>
+            <li>Or Dark, Classic or Minimal bars</li>
+            <li>A mana crystal for the cost, in the card's rarity colour if you like</li>
+            <li>The deck's name above your list</li>
+          </ul>
+        </div>
+        <div class="panel-art game styles-art">
+          <div class="bar-styles">
+            <figure>
+              <figcaption>Framed (HDT)</figcaption>
+              <ol class="bars" data-bars aria-label="Framed bars: a cost box, the card's art fading in from the right">
+                <li data-card="CS2_024" data-cost="2" data-n="2" data-rarity="free">Frostbolt</li>
+                <li data-card="EX1_287" data-cost="3" data-n="1" data-rarity="rare">Counterspell</li>
+                <li data-card="EX1_295" data-cost="3" data-n="1" data-rarity="epic">Ice Block</li>
+                <li data-card="EX1_559" data-cost="7" data-n="1" data-rarity="legendary">Archmage Antonidas</li>
+              </ol>
+            </figure>
+            <figure>
+              <figcaption>Dark</figcaption>
+              <ol class="bars sty sty-dark" data-bars aria-label="Dark bars: a mana crystal, the card's art fading into a dark bar">
+                <li data-card="CS2_024" data-cost="2" data-n="2" data-rarity="free">Frostbolt</li>
+                <li data-card="EX1_287" data-cost="3" data-n="1" data-rarity="rare">Counterspell</li>
+                <li data-card="EX1_295" data-cost="3" data-n="1" data-rarity="epic">Ice Block</li>
+                <li data-card="EX1_559" data-cost="7" data-n="1" data-rarity="legendary">Archmage Antonidas</li>
+              </ol>
+            </figure>
+            <figure>
+              <figcaption>Classic</figcaption>
+              <ol class="bars sty sty-classic" data-bars aria-label="Classic bars: the card's art across the whole bar">
+                <li data-card="CS2_024" data-cost="2" data-n="2" data-rarity="free">Frostbolt</li>
+                <li data-card="EX1_287" data-cost="3" data-n="1" data-rarity="rare">Counterspell</li>
+                <li data-card="EX1_295" data-cost="3" data-n="1" data-rarity="epic">Ice Block</li>
+                <li data-card="EX1_559" data-cost="7" data-n="1" data-rarity="legendary">Archmage Antonidas</li>
+              </ol>
+            </figure>
+            <figure>
+              <figcaption>Minimal, crystals by rarity</figcaption>
+              <ol class="bars sty sty-minimal by-rarity" data-bars aria-label="Minimal bars, without art, each mana crystal in the card's rarity colour">
+                <li data-card="CS2_024" data-cost="2" data-n="2" data-rarity="free">Frostbolt</li>
+                <li data-card="EX1_287" data-cost="3" data-n="1" data-rarity="rare">Counterspell</li>
+                <li data-card="EX1_295" data-cost="3" data-n="1" data-rarity="epic">Ice Block</li>
+                <li data-card="EX1_559" data-cost="7" data-n="1" data-rarity="legendary">Archmage Antonidas</li>
+              </ol>
+            </figure>
+          </div>
         </div>
       </div>
     </section>
@@ -192,6 +249,9 @@
           <article><h3>By each hero</h3><p>The <a href="/counters">counters</a> your deck cares about, active effects like "costs (3) less", max mana, health and hand size when a card changes them, and the board's attack.</p></article>
           <article><h3>Turn timer and order</h3><p>HDT's turn timer, with the time left in the turn and each player's total. A number on each minion for the order it came into play, if you want it.</p></article>
           <article><h3>Streaming</h3><p>The capturable overlay draws all of it in a window on a colour key, for streaming software. Each list and the timers can have a window of its own.</p></article>
+          <article><h3>HDT's animations</h3><p>New cards grow into the list, changed counts flash, and cards that leave flash and fade out, as they do in HDT.</p></article>
+          <article><h3>Flavor text</h3><p>The card's flavor text under its picture when you hover it, if you want it.</p></article>
+          <article><h3>Result and battery</h3><p>A message with the result as a game ends. And your battery level, for a laptop, placed where you like.</p></article>
           <article><h3>Mulligan guide</h3><p>Over each card as you choose your hand: its rank, your win rate with it and how often you keep it. <a href="/mulligan">How it works</a>.</p></article>
           <article><h3>Battlegrounds</h3><p>Bob's Buddy's odds, the tiers with your lobby's tribes, and each opponent's last board. <a href="/battlegrounds">See them</a>.</p></article>
           <article><h3>14 languages</h3><p>Cards, counters and the window, each in the language you choose. Counters named after a card take that card's name.</p></article>
@@ -202,9 +262,9 @@
     <section class="wrap more-pages" aria-labelledby="more-title">
       <h2 class="more-title" id="more-title">More of the tracker</h2>
       <div class="tiles">
-      <a class="tile art-tile reveal" href="/counters" data-art-lg="GDB_145"><span class="tile-cap"><b>Counters</b>69 by each hero, 17 in Battlegrounds</span></a>
-      <a class="tile art-tile reveal" href="/mulligan" data-art-lg="CS2_037"><span class="tile-cap"><b>Mulligan guide</b>Your best keeps, from your games</span></a>
-      <a class="tile art-tile reveal" href="/battlegrounds" data-art-lg="BG25_008"><span class="tile-cap"><b>Battlegrounds</b>Bob's Buddy, last boards, the lobby</span></a>
+        <a class="tile art-tile reveal" href="/counters" data-art-lg="GDB_145"><span class="tile-cap"><b>Counters</b>69 by each hero, 17 in Battlegrounds</span></a>
+        <a class="tile art-tile reveal" href="/mulligan" data-art-lg="CS2_037"><span class="tile-cap"><b>Mulligan guide</b>Your best keeps, from your games</span></a>
+        <a class="tile art-tile reveal" href="/battlegrounds" data-art-lg="BG25_008"><span class="tile-cap"><b>Battlegrounds</b>Bob's Buddy, last boards, the lobby</span></a>
       </div>
     </section>
   </main>
@@ -240,6 +300,7 @@
         </div>
         <div>
           <p>Project</p>
+          <a href="/whats-new">What's new</a>
           <a data-github href="https://github.com/outscaledcoder/HSDT">Source code</a>
           <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases">All releases</a>
           <a href="https://hearthstonejson.com">HearthstoneJSON</a>

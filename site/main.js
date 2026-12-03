@@ -43,11 +43,62 @@
         if (exe) {
           parts.push((exe.size / 1048576).toFixed(1) + " MB");
           setDownload(exe.browser_download_url);
+          showHash(exe);
         }
         $$("[data-version]").forEach(function (el) { el.textContent = parts.join(" · "); });
+        // What's new names the version it was written for: a later one gets a line and a link.
+        var newer = $("[data-newer]");
+        if (newer && release.tag_name && release.tag_name !== newer.getAttribute("data-newer") &&
+            /^https:\/\/github\.com\//.test(release.html_url || "")) {
+          var a = document.createElement("a");
+          a.href = release.html_url;
+          a.textContent = "its notes on GitHub";
+          newer.textContent = release.tag_name + " is out since this page was written: see ";
+          newer.appendChild(a);
+          newer.appendChild(document.createTextNode("."));
+          newer.hidden = false;
+        }
       })
       .catch(function () {});
+
+    // The download page: GitHub's SHA-256 of the .exe ("sha256:…" on each file of a
+    // release), as a PowerShell line that says True when the downloaded file matches.
+    function showHash(exe) {
+      var box = $("[data-hash]");
+      var hash = /^sha256:([0-9a-f]{64})$/i.exec(exe.digest || "");
+      if (!box || !hash || !/^[\w.-]+\.exe$/i.test(exe.name)) return;
+      $("[data-sha256]", box).textContent = hash[1];
+      $("[data-hash-cmd]", box).textContent =
+        '(Get-FileHash "$HOME\\Downloads\\' + exe.name + '").Hash -eq "' + hash[1] + '"';
+      $("[data-hash-off]", box).hidden = true;
+      $("[data-hash-on]", box).hidden = false;
+    }
   })();
+
+  // Copy buttons: the code beside the button.
+  $$("[data-copy]").forEach(function (btn) {
+    var code = btn.parentNode.querySelector("code");
+    var label = btn.textContent;
+    btn.addEventListener("click", function () {
+      var done = function (text) {
+        btn.textContent = text;
+        setTimeout(function () { btn.textContent = label; }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code.textContent).then(function () { done("Copied"); }, function () { select(); done("Press Ctrl+C"); });
+      } else {
+        select();
+        done("Press Ctrl+C");
+      }
+      function select() {
+        var range = document.createRange();
+        range.selectNodeContents(code);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    });
+  });
 
   // Counts a number up from `from` to `to`, writing it with `format`.
   function tween(from, to, ms, step, done) {
@@ -181,12 +232,13 @@
     var count = document.createElement("span");
     count.className = "count";
     li.append(art, cost, label, count);
-    var bar = { li: li, count: count, full: n, n: n };
+    var bar = { li: li, count: count, full: n, n: n, legend: li.getAttribute("data-rarity") === "legendary" };
     paintBar(bar);
     return bar;
   }
+  // The count box: copies left, or a star on a legendary.
   function paintBar(c) {
-    c.count.textContent = c.n > 1 ? c.n : "";
+    c.count.textContent = c.n > 1 ? c.n : c.legend && c.n === 1 ? "★" : "";
     c.li.classList.toggle("out", c.n === 0);
   }
   $$("[data-bars] li").forEach(makeBar);
@@ -440,12 +492,25 @@
   })();
 
   // ---- Card art behind the rows that name a card (larger for tiles and cards) ----
-  $$("[data-art]").forEach(function (el) {
-    el.style.setProperty("--art", "url(https://art.hearthstonejson.com/v1/256x/" + el.getAttribute("data-art") + ".jpg)");
-  });
-  $$("[data-art-lg]").forEach(function (el) {
-    el.style.setProperty("--art", "url(https://art.hearthstonejson.com/v1/512x/" + el.getAttribute("data-art-lg") + ".jpg)");
-  });
+  // Each picture loads as its row comes near the screen: the counters page alone names 90 cards.
+  (function () {
+    var els = $$("[data-art], [data-art-lg]");
+    function load(el) {
+      var lg = el.hasAttribute("data-art-lg");
+      el.style.setProperty("--art", "url(https://art.hearthstonejson.com/v1/" + (lg ? "512x/" : "256x/") +
+        el.getAttribute(lg ? "data-art-lg" : "data-art") + ".jpg)");
+    }
+    if (!("IntersectionObserver" in window)) { els.forEach(load); return; }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { io.unobserve(e.target); load(e.target); }
+      });
+    }, { rootMargin: "800px 0px" });
+    els.forEach(function (el) {
+      // A slide waits outside its clipped track until it's shown, so its art loads at once.
+      if (el.closest("[data-slides]")) load(el); else io.observe(el);
+    });
+  })();
 
   // ---- The secrets list: ruled out one at a time, as you'd play ----
   (function () {

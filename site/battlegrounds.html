@@ -10,12 +10,14 @@
   <meta property="og:site_name" content="HS Tracker">
   <meta property="og:title" content="Battlegrounds · HS Tracker">
   <meta property="og:description" content="Bob's Buddy's odds as each combat starts, the tiers with only your lobby's tribes, every opponent's last board, Battlegrounds counters and a recap of the session.">
-  <meta property="og:image" content="https://hsdt.pages.dev/img/window-dark.jpg">
+  <meta property="og:image" content="https://hsdt.pages.dev/img/og/battlegrounds.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:url" content="https://hsdt.pages.dev/battlegrounds">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#2b1c5c">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/fonts/Outfit.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script>
     document.documentElement.classList.add("js");
@@ -40,7 +42,7 @@
       <a class="nav-cta" href="/download">Download</a>
     </nav>
     <div class="notice" data-notice>
-      <p>New in 0.1.1: a mulligan guide from your own games, and a sharper Bob's Buddy. <a data-github="/releases/latest" href="/download">See what's new</a></p>
+      <p>New in 0.1.1: a mulligan guide<span class="notice-more"> from your own games, and a sharper Bob's Buddy</span>. <a href="/whats-new">See what's new</a></p>
       <button class="notice-x" type="button" data-dismiss aria-label="Hide this notice"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </header>
@@ -107,7 +109,7 @@
           <p>Your tavern tier and turn by your hero. Hover a tier for its minions as card bars, by tribe, with only your lobby's tribes. The book button opens a minion book where the game shows its own.</p>
         </div>
         <div class="panel-art game tiers-art">
-          <img src="/img/bg-tiers.png" width="360" height="767" alt="Tavern tier 3's minions, only the lobby's tribes." loading="lazy">
+          <img src="/img/bg-tiers.webp" width="360" height="767" alt="Tavern tier 3's minions, only the lobby's tribes." loading="lazy">
           <div class="b-tribes">
             <p class="recap-title">This lobby's tribes</p>
             <ul><li>Aberration</li><li>Beast</li><li>Demon</li><li>Dragon</li><li>Elemental</li></ul>
@@ -125,7 +127,7 @@
         </div>
         <div class="panel-art game board-art">
           <p class="board-when">Sire Denathrius · fought 2 turns ago</p>
-          <img src="/img/bg-board.png" width="749" height="198" alt="An opponent's last board: six minions with their attack and health." loading="lazy">
+          <img src="/img/bg-board.webp" width="749" height="198" alt="An opponent's last board: six minions with their attack and health." loading="lazy">
         </div>
       </div>
     </section>
@@ -176,9 +178,9 @@
     <section class="wrap more-pages" aria-labelledby="more-title">
       <h2 class="more-title" id="more-title">More of the tracker</h2>
       <div class="tiles">
-      <a class="tile art-tile reveal" href="/counters" data-art-lg="GDB_145"><span class="tile-cap"><b>Counters</b>69 by each hero, 17 in Battlegrounds</span></a>
-      <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
-      <a class="tile art-tile reveal" href="/decks" data-art-lg="CS2_182"><span class="tile-cap"><b>Decks &amp; stats</b>The editor, your games, win rates</span></a>
+        <a class="tile art-tile reveal" href="/counters" data-art-lg="GDB_145"><span class="tile-cap"><b>Counters</b>69 by each hero, 17 in Battlegrounds</span></a>
+        <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
+        <a class="tile art-tile reveal" href="/decks" data-art-lg="CS2_182"><span class="tile-cap"><b>Decks &amp; stats</b>The editor, your games, win rates</span></a>
       </div>
     </section>
   </main>
@@ -214,6 +216,7 @@
         </div>
         <div>
           <p>Project</p>
+          <a href="/whats-new">What's new</a>
           <a data-github href="https://github.com/outscaledcoder/HSDT">Source code</a>
           <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases">All releases</a>
           <a href="https://hearthstonejson.com">HearthstoneJSON</a>

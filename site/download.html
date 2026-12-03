@@ -10,12 +10,14 @@
   <meta property="og:site_name" content="HS Tracker">
   <meta property="og:title" content="Download · HS Tracker">
   <meta property="og:description" content="Download HS Tracker for Windows 10 and 11: one program, nothing to install, no account. Install steps, hotkeys, and bringing your decks and games across from HDT.">
-  <meta property="og:image" content="https://hsdt.pages.dev/img/window-dark.jpg">
+  <meta property="og:image" content="https://hsdt.pages.dev/img/og/download.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:url" content="https://hsdt.pages.dev/download">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#2b1c5c">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/fonts/Outfit.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script>
     document.documentElement.classList.add("js");
@@ -40,7 +42,7 @@
       <a class="nav-cta" href="/download" aria-current="page">Download</a>
     </nav>
     <div class="notice" data-notice>
-      <p>New in 0.1.1: a mulligan guide from your own games, and a sharper Bob's Buddy. <a data-github="/releases/latest" href="/download">See what's new</a></p>
+      <p>New in 0.1.1: a mulligan guide<span class="notice-more"> from your own games, and a sharper Bob's Buddy</span>. <a href="/whats-new">See what's new</a></p>
       <button class="notice-x" type="button" data-dismiss aria-label="Hide this notice"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </header>
@@ -80,6 +82,15 @@
             <li><h3>Play</h3><p>Hearthstone in windowed or borderless mode. The first run turns on the game's logs; if Hearthstone was already open, restart it once.</p></li>
           </ol>
           <a class="btn green" data-download href="https://github.com/outscaledcoder/HSDT/releases/latest">Download for Windows</a>
+          <div class="hash" id="check" data-hash>
+            <h3>Check the download</h3>
+            <p data-hash-off>GitHub lists the SHA-256 of <code>hs-tracker.exe</code> next to the file on <a data-github="/releases/latest" href="https://github.com/outscaledcoder/HSDT/releases/latest">the release page</a>. <code>Get-FileHash</code> in PowerShell should show the same.</p>
+            <div data-hash-on hidden>
+              <p>With the file in your Downloads folder, paste this in PowerShell. <b>True</b> means it's the file GitHub has.</p>
+              <div class="hash-cmd"><code data-hash-cmd></code><button class="copy-btn" type="button" data-copy>Copy</button></div>
+              <p class="hash-note">SHA-256 <span data-sha256></span></p>
+            </div>
+          </div>
         </div>
         <div class="panel-art plain">
           <table class="keys">
@@ -132,9 +143,9 @@
     <section class="wrap more-pages" aria-labelledby="more-title">
       <h2 class="more-title" id="more-title">More of the tracker</h2>
       <div class="tiles">
-      <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
-      <a class="tile art-tile reveal" href="/decks" data-art-lg="CS2_182"><span class="tile-cap"><b>Decks &amp; stats</b>The editor, your games, win rates</span></a>
-      <a class="tile art-tile reveal" href="/help" data-art-lg="CS2_023"><span class="tile-cap"><b>Help</b>Questions and answers</span></a>
+        <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
+        <a class="tile art-tile reveal" href="/decks" data-art-lg="CS2_182"><span class="tile-cap"><b>Decks &amp; stats</b>The editor, your games, win rates</span></a>
+        <a class="tile art-tile reveal" href="/help" data-art-lg="CS2_023"><span class="tile-cap"><b>Help</b>Questions and answers</span></a>
       </div>
     </section>
   </main>
@@ -170,6 +181,7 @@
         </div>
         <div>
           <p>Project</p>
+          <a href="/whats-new">What's new</a>
           <a data-github href="https://github.com/outscaledcoder/HSDT">Source code</a>
           <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases">All releases</a>
           <a href="https://hearthstonejson.com">HearthstoneJSON</a>

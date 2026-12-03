@@ -10,12 +10,14 @@
   <meta property="og:site_name" content="HS Tracker">
   <meta property="og:title" content="Every counter · HS Tracker">
   <meta property="og:description" content="All of HS Tracker's counters: 69 for constructed games, all 66 of Hearthstone Deck Tracker's among them, and 17 for Battlegrounds. What each counts, its cards, and when it shows.">
-  <meta property="og:image" content="https://hsdt.pages.dev/img/window-dark.jpg">
+  <meta property="og:image" content="https://hsdt.pages.dev/img/og/counters.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:url" content="https://hsdt.pages.dev/counters">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#2b1c5c">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/fonts/Outfit.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script>
     document.documentElement.classList.add("js");
@@ -40,7 +42,7 @@
       <a class="nav-cta" href="/download">Download</a>
     </nav>
     <div class="notice" data-notice>
-      <p>New in 0.1.1: a mulligan guide from your own games, and a sharper Bob's Buddy. <a data-github="/releases/latest" href="/download">See what's new</a></p>
+      <p>New in 0.1.1: a mulligan guide<span class="notice-more"> from your own games, and a sharper Bob's Buddy</span>. <a href="/whats-new">See what's new</a></p>
       <button class="notice-x" type="button" data-dismiss aria-label="Hide this notice"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </header>
@@ -469,9 +471,9 @@
     <section class="wrap more-pages" aria-labelledby="more-title">
       <h2 class="more-title" id="more-title">More of the tracker</h2>
       <div class="tiles">
-      <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
-      <a class="tile art-tile reveal" href="/battlegrounds" data-art-lg="BG25_008"><span class="tile-cap"><b>Battlegrounds</b>Bob's Buddy, last boards, the lobby</span></a>
-      <a class="tile art-tile reveal" href="/mulligan" data-art-lg="CS2_037"><span class="tile-cap"><b>Mulligan guide</b>Your best keeps, from your games</span></a>
+        <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
+        <a class="tile art-tile reveal" href="/battlegrounds" data-art-lg="BG25_008"><span class="tile-cap"><b>Battlegrounds</b>Bob's Buddy, last boards, the lobby</span></a>
+        <a class="tile art-tile reveal" href="/mulligan" data-art-lg="CS2_037"><span class="tile-cap"><b>Mulligan guide</b>Your best keeps, from your games</span></a>
       </div>
     </section>
   </main>
@@ -507,6 +509,7 @@
         </div>
         <div>
           <p>Project</p>
+          <a href="/whats-new">What's new</a>
           <a data-github href="https://github.com/outscaledcoder/HSDT">Source code</a>
           <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases">All releases</a>
           <a href="https://hearthstonejson.com">HearthstoneJSON</a>

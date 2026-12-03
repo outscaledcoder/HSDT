@@ -10,12 +10,14 @@
   <meta property="og:site_name" content="HS Tracker">
   <meta property="og:title" content="Decks and stats · HS Tracker">
   <meta property="og:description" content="The tracker's window, laid out like Hearthstone Deck Tracker's: your decks and games, HDT's deck editor with versions and notes, and win rates by class, deck and Coin.">
-  <meta property="og:image" content="https://hsdt.pages.dev/img/window-dark.jpg">
+  <meta property="og:image" content="https://hsdt.pages.dev/img/og/decks.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:url" content="https://hsdt.pages.dev/decks">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#2b1c5c">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/fonts/Outfit.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script>
     document.documentElement.classList.add("js");
@@ -40,7 +42,7 @@
       <a class="nav-cta" href="/download">Download</a>
     </nav>
     <div class="notice" data-notice>
-      <p>New in 0.1.1: a mulligan guide from your own games, and a sharper Bob's Buddy. <a data-github="/releases/latest" href="/download">See what's new</a></p>
+      <p>New in 0.1.1: a mulligan guide<span class="notice-more"> from your own games, and a sharper Bob's Buddy</span>. <a href="/whats-new">See what's new</a></p>
       <button class="notice-x" type="button" data-dismiss aria-label="Hide this notice"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </header>
@@ -60,7 +62,7 @@
         </div>
       </div>
       <div class="promo-art center">
-        <img class="head-shot" src="/img/window-dark.jpg" width="1150" height="700" alt="The tracker's window in its dark theme: your decks on the left and the selected deck's games in the middle.">
+        <img class="head-shot" src="/img/window-dark.webp" width="1150" height="700" alt="The tracker's window in its dark theme: your decks on the left and the selected deck's games in the middle.">
       </div>
     </section>
 
@@ -71,13 +73,13 @@
           <div class="frame">
             <div class="track" data-track>
               <figure class="slide on" role="group" aria-roledescription="slide" aria-label="1 of 6" data-title="Your decks and games" data-text="The window in its dark theme: your decks on the left, the games with the selected deck in the middle, its list on the right.">
-                <img src="/img/window-dark.jpg" width="1150" height="700" alt="The tracker's window in its dark theme: your decks on the left and the selected deck's games in the middle." loading="lazy">
+                <img src="/img/window-dark.webp" width="1150" height="700" alt="The tracker's window in its dark theme: your decks on the left and the selected deck's games in the middle." loading="lazy">
               </figure>
               <figure class="slide" role="group" aria-roledescription="slide" aria-label="2 of 6" data-title="On the game" data-text="Your list on the right, the opponent's on the left, in Hearthstone Deck Tracker's bars, with the counters your deck uses.">
                 <div class="canvas game-canvas">
                   <div class="board-oval" aria-hidden="true"></div>
-                  <img class="g-opp" src="/img/opponent.png" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck." loading="lazy">
-                  <img class="g-deck" src="/img/deck.png" width="235" height="727" alt="Your deck list with drawn cards greyed out." loading="lazy">
+                  <img class="g-opp" src="/img/opponent.webp" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck." loading="lazy">
+                  <img class="g-deck" src="/img/deck.webp" width="235" height="727" alt="Your deck list with drawn cards greyed out." loading="lazy">
                   <ul class="g-counters" aria-hidden="true">
                     <li><i>✦</i>Corpses <b>7</b></li>
                     <li><i>✦</i>Spells cast <b>12</b></li>
@@ -87,7 +89,7 @@
               </figure>
               <figure class="slide" role="group" aria-roledescription="slide" aria-label="3 of 6" data-title="Battlegrounds" data-text="Bob's Buddy's odds as each combat starts, the tiers with only your lobby's tribes, and every opponent's last board.">
                 <div class="canvas bg-canvas">
-                  <img class="b-tiers" src="/img/bg-tiers.png" width="360" height="767" alt="Tavern tier 3's minions, only the lobby's tribes." loading="lazy">
+                  <img class="b-tiers" src="/img/bg-tiers.webp" width="360" height="767" alt="Tavern tier 3's minions, only the lobby's tribes." loading="lazy">
                   <div class="bb-panel b-panel" aria-label="Bob's Buddy: 62.4% to win, 9.1% to tie, 28.5% to lose.">
                     <span class="bb-caption">Bob's Buddy</span>
                     <div class="bb-col win"><span>Win</span><b>62.4%</b><small>3.2% lethal</small></div>
@@ -95,7 +97,7 @@
                     <div class="bb-col loss"><span>Loss</span><b>28.5%</b><small>0.0% lethal</small></div>
                     <div class="bb-bar" aria-hidden="true"><i style="width:62.4%"></i><i style="width:9.1%"></i><i style="width:28.5%"></i></div>
                   </div>
-                  <img class="b-board" src="/img/bg-board.png" width="749" height="198" alt="An opponent's last board: six minions with their attack and health." loading="lazy">
+                  <img class="b-board" src="/img/bg-board.webp" width="749" height="198" alt="An opponent's last board: six minions with their attack and health." loading="lazy">
                   <div class="b-tribes" aria-hidden="true">
                     <p class="recap-title">This lobby's tribes</p>
                     <ul><li>Aberration</li><li>Beast</li><li>Demon</li><li>Dragon</li><li>Elemental</li></ul>
@@ -112,13 +114,13 @@
                 </div>
               </figure>
               <figure class="slide" role="group" aria-roledescription="slide" aria-label="4 of 6" data-title="Deck editor" data-text="Search the cards, build the list, and save it as a new version of the deck.">
-                <img src="/img/editor.jpg" width="1150" height="700" alt="The deck editor: the card search on the left, the deck in the middle, filters and saving on the right." loading="lazy">
+                <img src="/img/editor.webp" width="1150" height="700" alt="The deck editor: the card search on the left, the deck in the middle, filters and saving on the right." loading="lazy">
               </figure>
               <figure class="slide" role="group" aria-roledescription="slide" aria-label="5 of 6" data-title="Stats" data-text="Win rates overall, going first, with the Coin, by opponent class and by deck.">
-                <img src="/img/stats.jpg" width="1200" height="700" alt="Stats: win rate overall, going first and with the Coin, and by opponent class." loading="lazy">
+                <img src="/img/stats.webp" width="1200" height="700" alt="Stats: win rate overall, going first and with the Coin, and by opponent class." loading="lazy">
               </figure>
               <figure class="slide" role="group" aria-roledescription="slide" aria-label="6 of 6" data-title="Light or dark" data-text="The same window in its light theme, with HDT's accent colours.">
-                <img src="/img/window.jpg" width="1500" height="875" alt="The window in its light theme: decks, games and the deck's list." loading="lazy">
+                <img src="/img/window.webp" width="1500" height="875" alt="The window in its light theme: decks, games and the deck's list." loading="lazy">
               </figure>
             </div>
           </div>
@@ -135,6 +137,68 @@
       </div>
     </section>
 
+    <section class="wrap feature" id="picker">
+      <h2 class="band reveal">Every deck, sorted your way</h2>
+      <div class="panel reveal">
+        <div class="panel-text">
+          <h3>HDT's deck picker</h3>
+          <ul class="ticks">
+            <li>Standard, Wild, Twist, Arena, Dungeon and Brawl decks, or all at once</li>
+            <li>HDT's sorting, favourites first: last played, newest, most played, win rate, tag…</li>
+            <li>Class buttons, archived decks and a search, with your decks in HDT's rows or one line each</li>
+            <li>No-deck mode, to play without a list and still see what you've drawn</li>
+          </ul>
+        </div>
+        <div class="panel-art plain">
+          <article class="card">
+            <header class="card-head"><h2>Your decks</h2><span class="head-tag">Standard · last played</span></header>
+            <ol class="art-rows deck-rows" aria-label="Your Standard decks, favourites first, with your win rate with each">
+              <li data-art="HERO_02"><span class="rank"><span class="fav" aria-label="Favourite">★</span></span><span class="nm">Elemental Shaman</span><span class="left">Today</span><b class="up">61.3%</b></li>
+              <li data-art="HERO_08"><span class="rank"><span class="fav" aria-label="Favourite">★</span></span><span class="nm">Big Spell Mage</span><span class="left">Yesterday</span><b class="up">54.2%</b></li>
+              <li data-art="HERO_04"><span class="rank"></span><span class="nm">Libram Paladin</span><span class="left">3 days ago</span><b class="down">47.8%</b></li>
+              <li data-art="HERO_07"><span class="rank"></span><span class="nm">Zoo Warlock</span><span class="left">Last week</span><b class="up">52.6%</b></li>
+              <li data-art="HERO_05"><span class="rank"></span><span class="nm">Face Hunter</span><span class="left">2 weeks ago</span><b class="down">44.1%</b></li>
+            </ol>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap feature" id="glance">
+      <h2 class="band reveal">The deck, at a glance</h2>
+      <div class="panel flip reveal">
+        <div class="panel-text">
+          <h3>Beside your games</h3>
+          <ul class="ticks">
+            <li>Your record with the deck as a ring, over its latest games</li>
+            <li>Its cards as the overlay's bars, and its mana curve</li>
+            <li>Start Hearthstone from beside the list while it isn't running</li>
+            <li>Right-click a deck to edit, clone, archive or tag it, see its versions, or move it to Arena</li>
+          </ul>
+        </div>
+        <div class="panel-art plain">
+          <article class="card">
+            <header class="card-head"><h2>Elemental Shaman</h2><span class="head-tag">30 cards</span></header>
+            <div class="card-body dark glance">
+              <div class="ring" style="--to: 61.3" role="img" aria-label="Won 19 of 31 games with the deck: 61.3%">
+                <b>61.3%</b><span>19 – 12</span>
+              </div>
+              <div class="curve" role="img" aria-label="Mana curve: none at 0, 5 cards at 1, 7 at 2, 6 at 3, 5 at 4, 4 at 5, 2 at 6, 1 at 7 or more">
+                <span style="--n: 0"><i></i><b>0</b></span>
+                <span style="--n: 5"><i></i><b>1</b></span>
+                <span style="--n: 7"><i></i><b>2</b></span>
+                <span style="--n: 6"><i></i><b>3</b></span>
+                <span style="--n: 5"><i></i><b>4</b></span>
+                <span style="--n: 4"><i></i><b>5</b></span>
+                <span style="--n: 2"><i></i><b>6</b></span>
+                <span style="--n: 1"><i></i><b>7+</b></span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <section class="wrap feature" id="editor">
       <h2 class="band reveal">Build and keep your decks</h2>
       <div class="panel reveal">
@@ -143,12 +207,12 @@
           <ul class="ticks">
             <li>Search the cards, their text too, and filter by cost, type and set</li>
             <li>Save over the list, as a new version, or as a new deck</li>
-            <li>Notes, tags, and a version history: what each version changed, and putting an old list back</li>
-            <li>Import from any page that shows a deck code, or paste a code into the window</li>
+            <li>Notes, tags, and a version history: what each version changed, and putting an old list back. When Hearthstone shows a deck changed, its earlier list is kept too</li>
+            <li>Import from any page that shows a deck code and update the deck from it later, or paste a code into the window</li>
           </ul>
         </div>
         <div class="panel-art shot">
-          <img src="/img/editor.jpg" width="1150" height="700" alt="The deck editor: the card search on the left, the deck in the middle, filters and saving on the right." loading="lazy">
+          <img src="/img/editor.webp" width="1150" height="700" alt="The deck editor: the card search on the left, the deck in the middle, filters and saving on the right." loading="lazy">
         </div>
       </div>
     </section>
@@ -166,7 +230,7 @@
           </ul>
         </div>
         <div class="panel-art shot">
-          <img src="/img/stats.jpg" width="1200" height="700" alt="Stats: win rate overall, going first and with the Coin, and by opponent class." loading="lazy">
+          <img src="/img/stats.webp" width="1200" height="700" alt="Stats: win rate overall, going first and with the Coin, and by opponent class." loading="lazy">
         </div>
       </div>
     </section>
@@ -175,6 +239,9 @@
       <h2 class="band reveal">Around the tracker</h2>
       <div class="panel solo reveal">
         <div class="rest">
+          <article><h3>A picture of the deck</h3><p>A screenshot of the list, saved as a picture or copied, to paste where you share decks.</p></article>
+          <article><h3>Arena decks</h3><p>Move a deck to Arena, or back to Constructed, and it's listed with your Arena decks.</p></article>
+          <article><h3>What gets recorded</h3><p>Ranked, Casual, Friendly, vs AI, Arena, Brawl, Battlegrounds: keep the modes you want, and skip games that end before turn 1.</p></article>
           <article><h3>Coming from HDT?</h3><p>Bring your decks, games and overlay layout across. With HDT installed, its own bar pictures are used. <a href="/download#hdt">How</a>.</p></article>
           <article><h3>Tray and hotkeys</h3><p>Close or minimise to the tray, start with Windows, and put any of HDT's 22 actions on the keys you choose.</p></article>
           <article><h3>Backups</h3><p>One on the first start of each day, seven kept. Make one by hand, or put one back.</p></article>
@@ -188,9 +255,9 @@
     <section class="wrap more-pages" aria-labelledby="more-title">
       <h2 class="more-title" id="more-title">More of the tracker</h2>
       <div class="tiles">
-      <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
-      <a class="tile art-tile reveal" href="/mulligan" data-art-lg="CS2_037"><span class="tile-cap"><b>Mulligan guide</b>Your best keeps, from your games</span></a>
-      <a class="tile art-tile reveal" href="/download" data-art-lg="CS2_039"><span class="tile-cap"><b>Download</b>Ready in a minute</span></a>
+        <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
+        <a class="tile art-tile reveal" href="/mulligan" data-art-lg="CS2_037"><span class="tile-cap"><b>Mulligan guide</b>Your best keeps, from your games</span></a>
+        <a class="tile art-tile reveal" href="/download" data-art-lg="CS2_039"><span class="tile-cap"><b>Download</b>Ready in a minute</span></a>
       </div>
     </section>
   </main>
@@ -226,6 +293,7 @@
         </div>
         <div>
           <p>Project</p>
+          <a href="/whats-new">What's new</a>
           <a data-github href="https://github.com/outscaledcoder/HSDT">Source code</a>
           <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases">All releases</a>
           <a href="https://hearthstonejson.com">HearthstoneJSON</a>
