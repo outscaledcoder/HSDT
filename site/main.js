@@ -26,7 +26,8 @@
       $$("[data-download]").forEach(function (a) { a.href = href; });
     };
     setDownload(base + "/releases/latest");
-    $$("[data-github]").forEach(function (a) { a.href = base; });
+    // data-github="/issues" and the like point under the repository.
+    $$("[data-github]").forEach(function (a) { a.href = base + (a.getAttribute("data-github") || ""); });
 
     fetch("https://api.github.com/repos/" + repo + "/releases/latest")
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -80,13 +81,15 @@
   }
 
   // ---- The headline, word by word ----
+  // data-accent="2" colours the last two words.
   $$("h1[data-split]").forEach(function (h) {
     var words = h.textContent.trim().split(/\s+/);
+    var accent = words.length - (+h.getAttribute("data-accent") || 0);
     h.textContent = "";
     h.setAttribute("aria-label", words.join(" "));
     words.forEach(function (w, i) {
       var s = document.createElement("span");
-      s.className = "w";
+      s.className = i >= accent ? "w accent" : "w";
       s.setAttribute("aria-hidden", "true");
       s.textContent = w;
       s.style.transitionDelay = 120 + i * 70 + "ms";
@@ -149,27 +152,32 @@
     });
   }
 
-  // ---- The window in the hero leans toward the cursor ----
-  var tilt = $("[data-tilt]");
-  var tiltImg = tilt && $(".window", tilt);
-  if (tilt && tiltImg && finePointer && !calm) {
-    var pending = null;
-    tilt.addEventListener("pointermove", function (e) {
-      var r = tilt.getBoundingClientRect();
-      var x = (e.clientX - r.left) / r.width - 0.5;
-      var y = (e.clientY - r.top) / r.height - 0.5;
-      if (pending) return;
-      pending = requestAnimationFrame(function () {
-        pending = null;
-        tiltImg.style.setProperty("--ry", (-9 + x * 10).toFixed(2) + "deg");
-        tiltImg.style.setProperty("--rx", (4 - y * 7).toFixed(2) + "deg");
+  // ---- The window in the hero: leaning back at the top, standing up as you
+  // scroll, and turning a little toward the cursor ----
+  (function () {
+    var stage = $("[data-tilt]");
+    var frame = stage && $(".frame", stage);
+    if (!frame || calm) return;
+    var px = 0, py = 0, pending = null;
+    function apply() {
+      pending = null;
+      var up = Math.max(0, Math.min(1, window.scrollY / 460));
+      frame.style.setProperty("--rx", ((1 - up) * 12 - py * 4).toFixed(2) + "deg");
+      frame.style.setProperty("--ry", (px * 5).toFixed(2) + "deg");
+    }
+    function queue() { if (!pending) pending = requestAnimationFrame(apply); }
+    window.addEventListener("scroll", queue, { passive: true });
+    if (finePointer) {
+      stage.addEventListener("pointermove", function (e) {
+        var r = stage.getBoundingClientRect();
+        px = (e.clientX - r.left) / r.width - 0.5;
+        py = (e.clientY - r.top) / r.height - 0.5;
+        queue();
       });
-    });
-    tilt.addEventListener("pointerleave", function () {
-      tiltImg.style.removeProperty("--ry");
-      tiltImg.style.removeProperty("--rx");
-    });
-  }
+      stage.addEventListener("pointerleave", function () { px = 0; py = 0; queue(); });
+    }
+    apply();
+  })();
 
   // ---- The deck list in the hero: cards are drawn as you watch ----
   (function () {
@@ -243,96 +251,177 @@
     }
   })();
 
-  // ---- Bob's Buddy, combat after combat ----
+  // ---- Card art behind the rows that name a card ----
+  $$("[data-art]").forEach(function (el) {
+    el.style.setProperty("--art", "url(https://art.hearthstonejson.com/v1/256x/" + el.getAttribute("data-art") + ".jpg)");
+  });
+
+  // ---- Bob's Buddy, combat after combat (each panel on its own) ----
   (function () {
-    var panel = $("[data-bb]");
-    if (!panel) return;
+    var panels = $$("[data-bb]");
+    if (!panels.length) return;
     var fights = [
       { win: 62.4, tie: 9.1, loss: 28.5, wl: 3.2, ll: 0 },
       { win: 31.7, tie: 12.6, loss: 55.7, wl: 0, ll: 8.4 },
       { win: 84.9, tie: 4.3, loss: 10.8, wl: 21.6, ll: 0 },
       { win: 47.3, tie: 18.2, loss: 34.5, wl: 1.1, ll: 0.6 }
     ];
-    var el = {
-      win: $("[data-bb-win]", panel), tie: $("[data-bb-tie]", panel), loss: $("[data-bb-loss]", panel),
-      wl: $("[data-bb-wl]", panel), ll: $("[data-bb-ll]", panel),
-      bw: $("[data-bb-bw]", panel), bt: $("[data-bb-bt]", panel), bl: $("[data-bb-bl]", panel)
-    };
-    var now = { win: 0, tie: 0, loss: 0, wl: 0, ll: 0 };
     var pct = function (v) { return v.toFixed(1) + "%"; };
 
-    function show(f) {
-      var from = Object.assign({}, now);
-      tween(0, 1, 1000, function (t) {
-        ["win", "tie", "loss", "wl", "ll"].forEach(function (k) { now[k] = from[k] + (f[k] - from[k]) * t; });
-        el.win.textContent = pct(now.win);
-        el.tie.textContent = pct(now.tie);
-        el.loss.textContent = pct(now.loss);
-        el.wl.textContent = pct(now.wl) + " lethal";
-        el.ll.textContent = pct(now.ll) + " lethal";
-      });
-      el.bw.style.width = f.win + "%";
-      el.bt.style.width = f.tie + "%";
-      el.bl.style.width = f.loss + "%";
-    }
+    panels.forEach(function (panel, n) {
+      var el = {
+        win: $("[data-bb-win]", panel), tie: $("[data-bb-tie]", panel), loss: $("[data-bb-loss]", panel),
+        wl: $("[data-bb-wl]", panel), ll: $("[data-bb-ll]", panel),
+        bw: $("[data-bb-bw]", panel), bt: $("[data-bb-bt]", panel), bl: $("[data-bb-bl]", panel)
+      };
+      var now = { win: 0, tie: 0, loss: 0, wl: 0, ll: 0 };
 
-    var i = 0, timer = null;
-    function next() { show(fights[i]); i = (i + 1) % fights.length; timer = setTimeout(next, 4200); }
-    if (calm) { show(fights[0]); return; }
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (e.isIntersecting && !timer) next();
-          if (!e.isIntersecting && timer) { clearTimeout(timer); timer = null; }
+      function show(f) {
+        var from = Object.assign({}, now);
+        tween(0, 1, 1000, function (t) {
+          ["win", "tie", "loss", "wl", "ll"].forEach(function (k) { now[k] = from[k] + (f[k] - from[k]) * t; });
+          el.win.textContent = pct(now.win);
+          el.tie.textContent = pct(now.tie);
+          el.loss.textContent = pct(now.loss);
+          el.wl.textContent = pct(now.wl) + " lethal";
+          el.ll.textContent = pct(now.ll) + " lethal";
         });
-      }, { rootMargin: "0px 0px -10% 0px" }).observe(panel);
-    } else {
-      show(fights[0]);
-    }
+        el.bw.style.width = f.win + "%";
+        el.bt.style.width = f.tie + "%";
+        el.bl.style.width = f.loss + "%";
+      }
+
+      // Each panel starts on a different fight, so two on screen never match.
+      var i = (n * 2) % fights.length, timer = null;
+      function next() { show(fights[i]); i = (i + 1) % fights.length; timer = setTimeout(next, 4200); }
+      if (calm) { show(fights[i]); return; }
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver(function (entries) {
+          entries.forEach(function (e) {
+            if (e.isIntersecting && !timer) next();
+            if (!e.isIntersecting && timer) { clearTimeout(timer); timer = null; }
+          });
+        }, { rootMargin: "0px 0px -10% 0px" }).observe(panel);
+      } else {
+        show(fights[i]);
+      }
+    });
   })();
 
-  // ---- The window's screens, as tabs ----
+  // ---- The slides at the top: one after another, or as you choose ----
   (function () {
-    var tabs = $$("[data-shot]");
-    var img = $("[data-screen]");
-    if (!tabs.length || !img) return;
+    var stage = $("[data-slides]");
+    if (!stage) return;
+    var track = $("[data-track]", stage);
+    var slides = $$(".slide", track);
+    var dotsBox = $("[data-dots]", stage);
+    var caption = $("[data-caption]", stage);
+    var pauseBtn = $("[data-pause]", stage);
+    var at = 0;
+    stage.style.setProperty("--slide-ms", "6500ms");
+    stage.setAttribute("data-at", "0");
 
-    function select(tab, focus) {
-      if (tab.getAttribute("aria-selected") === "true") return;
-      tabs.forEach(function (t) {
-        var on = t === tab;
-        t.setAttribute("aria-selected", on);
-        t.tabIndex = on ? 0 : -1;
-      });
-      if (focus) tab.focus();
-      img.classList.add("swap");
-      setTimeout(function () {
-        var shown = function () { img.classList.remove("swap"); };
-        img.onload = shown;
-        img.onerror = shown;
-        img.src = tab.getAttribute("data-shot");
-        img.alt = tab.getAttribute("data-alt");
-        if (img.complete) shown();
-      }, calm ? 0 : 230);
-    }
+    // The composed slides are drawn 1150 wide and scaled to the frame.
+    function fit() { track.style.setProperty("--k", (track.clientWidth / 1150).toFixed(4)); }
+    fit();
+    if ("ResizeObserver" in window) new ResizeObserver(fit).observe(track);
+    else window.addEventListener("resize", fit);
 
-    tabs.forEach(function (t, i) {
-      t.tabIndex = t.getAttribute("aria-selected") === "true" ? 0 : -1;
-      t.addEventListener("click", function () { select(t); });
-      t.addEventListener("keydown", function (e) {
-        var j = null;
-        if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
-        if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
-        if (e.key === "Home") j = 0;
-        if (e.key === "End") j = tabs.length - 1;
-        if (j !== null) { e.preventDefault(); select(tabs[j], true); }
-      });
+    var dots = slides.map(function (s, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = i === 0 ? "dot on" : "dot";
+      b.setAttribute("aria-label", "Slide " + (i + 1) + ": " + s.getAttribute("data-title"));
+      if (i === 0) b.setAttribute("aria-current", "true");
+      b.appendChild(document.createElement("i"));
+      b.addEventListener("click", function () { go(i, i > at ? 1 : -1, true); });
+      dotsBox.appendChild(b);
+      if (i) s.setAttribute("aria-hidden", "true");
+      return b;
     });
 
-    // Fetch the other screens once the viewer is near, so switching is instant.
-    onceVisible(img, function () {
-      tabs.forEach(function (t) { new Image().src = t.getAttribute("data-shot"); });
-    }, "300px 0px");
+    function go(n, dir, byHand) {
+      n = (n + slides.length) % slides.length;
+      if (n === at) return;
+      var from = slides[at], to = slides[n];
+      // The new slide comes in from the side you're heading to; the old one leaves the other way.
+      to.style.transition = "none";
+      to.style.setProperty("--from", dir > 0 ? "4%" : "-4%");
+      void to.offsetWidth;
+      to.style.transition = "";
+      from.style.setProperty("--from", dir > 0 ? "-4%" : "4%");
+      from.classList.remove("on");
+      from.setAttribute("aria-hidden", "true");
+      to.classList.add("on");
+      to.removeAttribute("aria-hidden");
+      dots[at].classList.remove("on");
+      dots[at].removeAttribute("aria-current");
+      dots[n].classList.add("on");
+      dots[n].setAttribute("aria-current", "true");
+      at = n;
+      stage.setAttribute("data-at", n);
+
+      // Read out only when it was your choice, not every few seconds.
+      caption.setAttribute("aria-live", byHand || stage.classList.contains("stopped") ? "polite" : "off");
+      var title = document.createElement("b");
+      title.textContent = to.getAttribute("data-title");
+      var text = document.createElement("span");
+      text.textContent = to.getAttribute("data-text");
+      caption.textContent = "";
+      caption.append(title, text);
+      caption.classList.remove("swap");
+      void caption.offsetWidth;
+      caption.classList.add("swap");
+    }
+
+    $("[data-prev]", stage).addEventListener("click", function () { go(at - 1, -1, true); });
+    $("[data-next]", stage).addEventListener("click", function () { go(at + 1, 1, true); });
+    stage.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") { e.preventDefault(); go(at + 1, 1, true); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(at - 1, -1, true); }
+    });
+
+    // The bar filling in the current dot is the timer: when it's full, the next slide.
+    dotsBox.addEventListener("animationend", function (e) {
+      if (e.target.parentNode === dots[at]) go(at + 1, 1, false);
+    });
+
+    // Held while the pointer or focus is on the slides, or they're out of sight.
+    var reasons = {};
+    function hold(why, on) {
+      if (on) reasons[why] = true; else delete reasons[why];
+      stage.classList.toggle("hold", Object.keys(reasons).length > 0);
+    }
+    if (finePointer) {
+      stage.addEventListener("pointerenter", function () { hold("pointer", true); });
+      stage.addEventListener("pointerleave", function () { hold("pointer", false); });
+    }
+    stage.addEventListener("focusin", function () { hold("focus", true); });
+    stage.addEventListener("focusout", function (e) { if (!stage.contains(e.relatedTarget)) hold("focus", false); });
+    document.addEventListener("visibilitychange", function () { hold("hidden", document.hidden); });
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) { hold("away", !entries[0].isIntersecting); }, { threshold: 0.25 }).observe(track);
+    }
+
+    // Stopped for good with the pause button, or from the start for those who'd rather not have motion.
+    function stop(on) {
+      stage.classList.toggle("stopped", on);
+      pauseBtn.setAttribute("aria-label", on ? "Play the slides" : "Pause the slides");
+    }
+    pauseBtn.addEventListener("click", function () { stop(!stage.classList.contains("stopped")); });
+    if (calm) stop(true);
+
+    // Swipe on a phone.
+    var sx = null, sy = 0;
+    track.addEventListener("pointerdown", function (e) { sx = e.clientX; sy = e.clientY; });
+    track.addEventListener("pointerup", function (e) {
+      if (sx === null) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      sx = null;
+      if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.4) go(at + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1, true);
+    });
+    track.addEventListener("pointercancel", function () { sx = null; });
+    track.addEventListener("dragstart", function (e) { e.preventDefault(); });
   })();
 
   // ---- Which section you're in, in the top bar ----
