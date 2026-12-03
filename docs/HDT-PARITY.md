@@ -34,7 +34,7 @@ Last updated 2 December 2026.
 | Secrets helper with automatic elimination | `HideSecrets`, `AutoGrayoutSecrets`, `RemoveSecretsFromList` | ✅ |
 | Turn timer and total time per player, alert | `HideTimers`, `TimerAlert`, `TimerAlertSeconds` | ✅ |
 | Board attack totals | `HidePlayerAttackIcon`, `HideOpponentAttackIcon` | ✅ |
-| Counters | `HidePlayerCounters`, `HideOpponentCounters` | ✅ 61 of HDT's 66, with HDT's cards for each (every printing) and its rules: shown for you when your deck has one of its cards, for the opponent once it counts enough and their class could have them. Among them C'Thun, Galakrond, Jade Golem, Excavate, Herald, Imbue, Pogo-Hopper, Chaotic Tendril, Elemental streak, Libram and Leyline discounts, Silver Hand Recruit buffs, Wheel of DEATH, Abyssal Curse, Kil'jaeden, cards drawn and played (this turn, this game), Dragons/Beasts/Deathrattles summoned, minions died, spell schools, minion types, Holy and 5+ Cost spells, blood runes, Y'Shaarj's mana, The Ceaseless Expanse. Not kept: Anachronos, Ashalon's adaptations, Animal Companion's cost, self-damage (needs damage events) and the Deathwing discount |
+| Counters | `HidePlayerCounters`, `HideOpponentCounters` | ✅ all 66 of HDT's, named in the tracker's language, with HDT's cards for each (every printing) and its rules: shown for you when your deck has one of its cards, for the opponent once it counts enough and their class could have them. Among them C'Thun, Galakrond, Jade Golem, Excavate, Herald, Imbue, Pogo-Hopper, Chaotic Tendril, Elemental streak, Libram and Leyline discounts, Silver Hand Recruit buffs, Wheel of DEATH, Abyssal Curse, Kil'jaeden, cards drawn and played (this turn, this game), Dragons/Beasts/Deathrattles summoned, minions died, spell schools, minion types, Holy and 5+ Cost spells, blood runes, Y'Shaarj's mana, The Ceaseless Expanse, Anachronos's minions, Ashalon's adaptations, Animal Companion's upgrades, damage taken on your turns and the Deathwing discount |
 | Card images on hover, with flavor text | `OverlayCardToolTips`, `ShowFlavorText` | ✅ |
 | Game result notification, how long it stays | `ShowGameResultNotifications`, `NotificationFadeOutDelay` | ✅ |
 | Battery level | `ShowBatteryLife`, `ShowBatteryLifePercent` | ✅ |
@@ -43,9 +43,9 @@ Last updated 2 December 2026.
 | Active effects, max resources widget | `HidePlayerActiveEffects`, `HidePlayerMaxResourcesWidget`, … | ✅ |
 | Board entry order | `ShowBoardEntryOrder` | ✅ |
 | Related cards | `HidePlayerRelatedCards`, `HideOpponentRelatedCards` | ≈ from the card data: tokens, Choose One options, cards the text names (HDT writes a rule per card, e.g. Discover pools) |
-| Highlight synergies | `HidePlayerHighlightSynergies` | ≈ from the card's text ("a Deathrattle minion that costs (3) or less", "your Dragons", "a Fire spell"); HDT writes a rule per card |
+| Highlight synergies | `HidePlayerHighlightSynergies` | ≈ from the cards' text, both ways ("a Deathrattle minion that costs (3) or less", "your Dragons", "a Fire spell", "Overloaded", "after your hero attacks"); HDT writes a rule per card |
 | The Outfinder | `OutfinderEnabled`, `OutfinderUsePercentages` | ≈ the pool a Discover or random effect draws from, worked out from its text: size, types, costs, keywords. HDT's trait tags (removal, card draw) are HSReplay.net's. In-hand hover ❌ (needs the game's memory) |
-| Mulligan guide | `EnableMulliganGuide`, `EnableMulliganGV2` | ❌ HSReplay.net premium data |
+| Mulligan guide | `EnableMulliganGuide`, `EnableMulliganGV2` | ≈ from your own games with the deck, not HSReplay.net's: over each card while you mulligan, its rank, your win rate with it in your opening hand and how often you keep it, placed as HDT places its own. The deck's page lists every card. Games recorded earlier get their opening hands from their saved logs |
 | Opponent deck prediction | — | ❌ HSReplay.net archetype data |
 
 ## Deck and timer windows, streaming
@@ -69,7 +69,7 @@ Last updated 2 December 2026.
 | Battlegrounds: opponents' last-seen boards | ✅ |
 | Battlegrounds counters | ✅ HDT's 17 |
 | Battlegrounds session recap: the lobby's tribes and those left out, the latest games with their final boards, between games too, in a window, reset | ✅ (`ShowSessionRecap*`); the rating (MMR) ❌ (the game's memory) |
-| Bob's Buddy | ≈ a combat simulator of its own: attack order, Taunt, Divine Shield, Poisonous, Venomous, Windfury, Mega-Windfury, Reborn, summoning Deathrattles; other effects are played as stats and named. On 62 real combats the most likely outcome was right in 53 |
+| Bob's Buddy | ≈ a combat simulator of its own: attack order, Taunt, Divine Shield, Poisonous, Venomous, Windfury, Mega-Windfury, Reborn, summoning Deathrattles, the Deities, the Eternal Knights, Plaguerunner, the Undead's Attack bonus, Wildfire Elemental; other effects in combat are played as stats and named. On 85 real combats the most likely outcome was right in 77 |
 | Battlegrounds hero/quest/trinket/comp stats, guides, meta snapshot, Tier 7, tavern markers | ❌ HSReplay.net services |
 | Mercenaries | ❌ memory reading; mode is retired |
 

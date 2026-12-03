@@ -58,6 +58,8 @@ pub fn build(game: &Game, db: &CardDb, deck: Option<&ActiveDeck>, date: Date) ->
         .collect();
     player_cards.sort();
 
+    let hand = if game.is_battlegrounds() { Default::default() } else { game.opening_hand(local) };
+
     let started = format_datetime(date, start);
     Some(GameRecord {
         key: format!("{started}.{:04}", (start.fract() * 10_000.0) as u32),
@@ -80,6 +82,9 @@ pub fn build(game: &Game, db: &CardDb, deck: Option<&ActiveDeck>, date: Date) ->
         deck_code: deck.map(|d| d.code.clone()).unwrap_or_default(),
         opponent_cards,
         player_cards: if game.is_battlegrounds() { Vec::new() } else { player_cards },
+        mulligan_offered: hand.offered,
+        mulligan_kept: hand.kept,
+        mulligan_drawn: hand.drawn,
         bg_board: if game.is_battlegrounds() { final_board(game, local) } else { Vec::new() },
         bg_tribes: if game.is_battlegrounds() { crate::tracker::bg_lobby_tribes(game, db).unwrap_or_default() } else { Vec::new() },
         duos: game.is_battlegrounds() && game.game_type.as_deref().is_some_and(|t| t.contains("DUO")),

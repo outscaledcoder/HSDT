@@ -32,12 +32,18 @@ long list shrinks to fit). Every part can be dragged elsewhere, resized, faded o
   be. Secrets are ruled out (darkened, or left out) as you do things that would have set
   them off.
 - **By each hero, as in HDT** (same look, same places, scaled with the window):
-  **counters** the deck cares about: 61 of HDT's 66 (corpses, spells cast, Herald,
+  **counters** the deck cares about: all 66 of HDT's (corpses, spells cast, Herald,
   spell schools, the next **Excavate** treasure, C'Thun, Galakrond, Imbue, Pogo-Hopper,
-  the Elemental streak, Libram discounts, cards drawn this turn, Dragons summoned, …) as
-  pills with the card's art, hovering one shows its cards; **active effects** ("costs (3) less", extra attack…) as framed squares with the
+  the Elemental streak, Libram discounts, cards drawn this turn, Dragons summoned,
+  Anachronos, Animal Companion's upgrades, …) as pills with the card's art, named in the
+  tracker's language, hovering one shows its cards; **active effects** ("costs (3) less", extra attack…) as framed squares with the
   card behind each; **max mana / max health / hand size** when a card changes them, with
   HDT's icons; the **board's attack**; and fatigue.
+- **Mulligan guide**, from your own games with the deck (HDT's shows HSReplay.net's
+  statistics): over each card while you mulligan, its rank among the deck's cards, your
+  win rate with it in your opening hand and how often you keep it. The deck's page lists
+  the same for every card. Games recorded before this version get theirs from their
+  saved logs.
 - **Board entry order** (off unless turned on, like HDT): a number on each minion and
   weapon for the order it came into play.
 - **Turn timer** (HDT's): the time left in the turn and each player's total.
@@ -60,15 +66,19 @@ long list shrinks to fit). Every part can be dragged elsewhere, resized, faded o
 - **Bob's Buddy** (Battlegrounds): as each combat starts, it's played out 2,000 times
   and the chances to win, tie and lose (and of either hero dying) show at the top of the
   game, with the average damage on hover; while shopping, the last combat's. Attack
-  order, Taunt, Divine Shield, Poisonous, Venomous, Windfury, Mega-Windfury, Reborn and
-  Deathrattles that summon minions are simulated; other effects are played as stats and
-  keywords and named under ⚠. On 62 real combats the most likely outcome was right in 53.
+  order, Taunt, Divine Shield, Poisonous, Venomous, Windfury, Mega-Windfury, Reborn,
+  Deathrattles that summon minions, the Deity waking as Aberrations die (C'Thun, N'Zoth,
+  Y'Shaarj), the Eternal Knights (with their Summoner and Tycoon), Plaguerunner, the
+  Undead's Attack bonus for the game and Wildfire Elemental are simulated; other effects
+  in combat are played as stats and keywords and named under ⚠ (effects only in the
+  shop aren't). On 85 real combats the most likely outcome was right in 77.
 - **Battlegrounds session recap:** the lobby's tribes and those left out, and the
   session's games (hero, place, a crown for a win; hover one for its final board). In
   games, in the lobby between games (with the minion book), or in a window of its own.
 - **Synergies** (your list): hovering a card outlines the cards in your deck it works
-  with, read from its text ("a Deathrattle minion that costs (3) or less", "your
-  Dragons", "a Fire spell").
+  with, both ways: those its text names ("a Deathrattle minion that costs (3) or less",
+  "your Dragons", "a Fire spell", "Overloaded", "after your hero attacks"), and those
+  whose text names it (hover a Dragon for the cards that care about Dragons).
 - **The Outfinder:** by a Discover or random card's picture, the pool it draws from: how
   many cards, their types, costs and keywords.
 - The card's **flavor text** under its picture, if wanted.
@@ -131,8 +141,7 @@ class, and the **rewards** each run gave (asked for when a run ends).
 
 HDT's features this tracker can't have keep their place in the window (greyed in the
 menus, a page saying so in Settings): HSReplay.net sign-in, replay uploads and
-statistics, the mulligan guide, collection syncing and missing cards, plugins, Discord
-and Twitch.
+statistics, collection syncing and missing cards, plugins, Discord and Twitch.
 
 ### Updates
 
@@ -264,6 +273,10 @@ What carries most of the tracking:
 - **The opponent's Coin** is created face down, with nothing to identify it. But it's
   the only card created straight into a hand before the mulligan: every other opening
   card is dealt from the deck.
+- **The mulligan:** the opening hands are dealt before the game's step becomes
+  `BEGIN_MULLIGAN`, so a card drawn between that and the first turn replaces one sent
+  back. (Hearthstone draws each replacement just before the card it replaces goes back,
+  so the order of the two can't tell them apart.)
 - **Top and bottom of your deck:** Dredge copies the bottom three cards for its choice
   (the copies point back at the deck cards), then reveals the chosen card in place.
   That one is now on top; the others stay at the bottom. A shuffle forgets both.
@@ -287,19 +300,23 @@ games.
 ## Limits
 
 - **Not possible from the logs:** HDT's features that use HSReplay.net's data (the
-  Mulligan Guide, deck prediction, Battlegrounds stats and comps, Tier 7), or read the
-  game's memory (rank and MMR, collection, the Arena draft, the experience counter).
+  Mulligan Guide's global statistics, deck prediction, Battlegrounds stats and comps,
+  Tier 7), or read the game's memory (rank and MMR, collection, the Arena draft, the
+  experience counter).
 - **Not yet seen in a real log here:** spectator mode (matched on the lines Hearthstone
   is known to write). **Arena:** the draft isn't logged, so there's no deck list (the
   overlay shows what you've drawn), and runs are worked out from your games (same class
   until 3 losses or 12 wins).
 - **Related cards** are worked out from the card data (tokens and Choose One options by
-  card ID, and the uncollectible cards of the set its text names). HDT writes a rule for
+  card ID, the uncollectible cards of the set its text names, and the collectible cards
+  it names in full, like Rehgar Earthfury's Lightning Bolt). HDT writes a rule for
   each card, so its lists also have what a Discover can offer, all of Ysera's Dream cards
   and the like, which the card data doesn't say.
 - **Synergies and the Outfinder** read the card's text (English card data): what it
   names ("a Deathrattle minion", "your Dragons", "Discover a 1-Cost spell"). HDT writes a
   rule for each card, and adds HSReplay.net's card traits to the Outfinder.
-- **Bob's Buddy** simulates the common combat mechanics; minions with other effects in
-  combat (Avenge, Rally, "whenever" and "after" triggers, other Deathrattles) are played
-  as their stats and keywords and listed, so the odds are a guide when there are many.
+- **Bob's Buddy** simulates the common combat mechanics and some cards; minions with
+  other effects in combat (most Avenge, Rally, "whenever" and "after" triggers, other
+  Deathrattles) are played as their stats and keywords and listed, so the odds are a
+  guide when there are many. Telling shop effects from combat ones reads the card text,
+  so the list is longest in languages other than English.

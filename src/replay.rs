@@ -59,6 +59,13 @@ fn print_game(game: &Game, db: &CardDb, deck: Option<&ActiveDeck>, state: &str) 
         game.format_type.as_deref().unwrap_or("?"),
         game.result().unwrap_or("-"),
     );
+    if let Some(local) = game.local_player {
+        let hand = game.opening_hand(local);
+        if !hand.offered.is_empty() {
+            let names = |ids: &[String]| ids.iter().map(|id| db.name(id).to_string()).collect::<Vec<_>>().join(", ");
+            println!("  opening hand: offered {} | kept {} | drawn {}", names(&hand.offered), names(&hand.kept), names(&hand.drawn));
+        }
+    }
     print_panel("You", &tracker::player_view(game, db, deck));
     print_panel("Opponent", &tracker::opponent_view(game, db));
     let hand = tracker::opponent_hand(game, db);

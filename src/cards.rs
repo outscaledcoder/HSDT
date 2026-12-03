@@ -125,6 +125,9 @@ pub struct CardDb {
     /// Each set's uncollectible cards, by their name in lower case, to spot the ones a
     /// card's text names.
     tokens_by_set: HashMap<String, Vec<(String, String)>>,
+    /// Collectible cards of two words or more, by their name as printed (a Standard
+    /// printing if there is one), longest first: the ones a card's text names.
+    named_cards: Vec<(String, String)>,
 }
 
 /// The card an uncollectible card's ID extends: "EX1_573" for "EX1_573t", "EX1_573t2"
@@ -189,6 +192,16 @@ impl CardDb {
         for v in db.tokens_by_set.values_mut() {
             v.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then_with(|| a.cmp(b)));
         }
+        let mut named: HashMap<&str, &Card> = HashMap::new();
+        for c in db.by_id.values().filter(|c| c.collectible && c.name.contains(' ') && !keywords.contains(&c.name.to_lowercase())) {
+            let better = |old: &Card| (!db.is_standard(c), c.id.len(), &c.id) < (!db.is_standard(old), old.id.len(), &old.id);
+            if named.get(c.name.as_str()).is_none_or(|old| better(old)) {
+                named.insert(&c.name, c);
+            }
+        }
+        let mut named: Vec<(String, String)> = named.into_iter().map(|(name, c)| (name.to_string(), c.id.clone())).collect();
+        named.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then_with(|| a.cmp(b)));
+        db.named_cards = named;
         Ok(db)
     }
 
@@ -233,6 +246,14 @@ impl CardDb {
         self.by_id.is_empty()
     }
 
+    /// A minion by its name in lower case (a Battlegrounds one if there are several).
+    pub fn minion_named(&self, name: &str) -> Option<&Card> {
+        self.by_id
+            .values()
+            .filter(|c| c.name.len() == name.len() && c.card_type.as_deref() == Some("MINION") && c.name.to_lowercase() == name)
+            .min_by_key(|c| (!c.id.starts_with("BG"), c.id.len(), c.id.as_str()))
+    }
+
     pub fn name<'a>(&'a self, card_id: &'a str) -> &'a str {
         self.get(card_id).map_or(card_id, |c| c.name.as_str())
     }
@@ -247,8 +268,9 @@ impl CardDb {
 
     /// The cards a card makes or names, worked out from the card data (HDT writes a rule
     /// for each card; those aren't available): the tokens and Choose One options whose
-    /// ID extends its own (or its original's, for a reprint), then the uncollectible
-    /// cards of its set its text names. One of each name, at most eight.
+    /// ID extends its own (or its original's, for a reprint), the uncollectible cards of
+    /// its set its text names, then the collectible ones it names in full ("Lightning
+    /// Bolt"). One of each name, at most eight.
     pub fn related(&self, card_id: &str) -> Vec<&Card> {
         let Some(card) = self.get(card_id) else { return Vec::new() };
         let original = self.original(card_id);
@@ -267,6 +289,14 @@ impl CardDb {
                         // A name found is used up: the shorter names inside it aren't others.
                         text = text.replace(name.as_str(), &" ".repeat(name.len()));
                     }
+                }
+            }
+            // As printed, capitals and all: "Lightning Bolt", not the words in a sentence.
+            let mut printed: String = card.text.as_deref().unwrap_or("").replace('\n', " ").split('<').map(|p| p.split_once('>').map_or(p, |(_, after)| after)).collect();
+            for (name, id) in &self.named_cards {
+                if *name != card.name && names(&printed, name) {
+                    ids.push(id);
+                    printed = printed.replace(name.as_str(), &" ".repeat(name.len()));
                 }
             }
         }
@@ -503,7 +533,10 @@ mod tests {
                  {"id":"AA_003","dbfId":7,"name":"Choice","set":"AA","type":"SPELL","collectible":true,"text":"<b>Choose One -</b> Draw a card; or gain 3 Armor."},
                  {"id":"AA_003a","dbfId":8,"name":"Draw","set":"AA","type":"SPELL"},
                  {"id":"AA_003b","dbfId":9,"name":"Armor Up","set":"AA","type":"SPELL"},
-                 {"id":"CORE_AA_001","dbfId":10,"name":"Grove Caller","set":"CORE","type":"MINION","collectible":true,"countAsCopyOfDbfId":1,"text":"<b>Battlecry:</b> Summon a 2/2 Treant."}]"#,
+                 {"id":"CORE_AA_001","dbfId":10,"name":"Grove Caller","set":"CORE","type":"MINION","collectible":true,"countAsCopyOfDbfId":1,"text":"<b>Battlecry:</b> Summon a 2/2 Treant."},
+                 {"id":"CC_001","dbfId":13,"name":"Bolt Caller","set":"CC","type":"MINION","collectible":true,"text":"<b>Battlecry:</b> Cast Lightning Bolt."},
+                 {"id":"CC_002","dbfId":14,"name":"Storm Watcher","set":"CC","type":"MINION","collectible":true,"text":"Whenever a lightning bolt strikes, gain +1 Attack."},
+                 {"id":"DD_005","dbfId":15,"name":"Lightning Bolt","set":"DD","type":"SPELL","collectible":true}]"#,
         )
         .unwrap();
         let ids = |id| db.related(id).iter().map(|c| c.id.as_str()).collect::<Vec<_>>();
@@ -516,6 +549,8 @@ mod tests {
         assert_eq!(ids("CORE_AA_001"), ["AA_001t"], "a reprint finds the token of the card it counts as");
         assert_eq!(ids("CORE_AA_003"), ["AA_003a", "AA_003b"], "and of the card its ID ends with");
         assert!(ids("AA_001t").is_empty());
+        assert_eq!(ids("CC_001"), ["DD_005"], "a collectible card of another set, named in full");
+        assert!(ids("CC_002").is_empty(), "the same words in a sentence aren't the card");
     }
 
     /// A tier's minions are the pool minions of that tier; Duos-only ones only in Duos.

@@ -248,6 +248,9 @@ pub struct Overlay {
     pub opponent: PanelView,
     /// The opponent's hand, left to right as it shows on screen.
     pub opponent_hand: Vec<HandCard>,
+    /// During the mulligan, your hand left to right as it shows (not The Coin), by card
+    /// ID: the cards offered while you choose, then the hand you'll start with.
+    pub mulligan: Vec<String>,
     /// HDT's board entry order: the order each minion and weapon came into play.
     pub board_order: BoardOrder,
     /// Battlegrounds: the leaderboard, with each opponent's board when last fought.
@@ -288,6 +291,9 @@ pub fn overlay(
         return out;
     }
     out.opponent_hand = opponent_hand(game, db);
+    if in_game && game.in_mulligan() && !game.is_battlegrounds() {
+        out.mulligan = mulligan_hand(game, local);
+    }
     out.board_order = board_order(game);
     out.bg_players = bg_players(game, db);
     out.secrets = secret_groups(game, db);
@@ -307,6 +313,13 @@ pub fn overlay(
     out.bg_max_tier = game.entities.values().filter(|e| e.card_type() == "HERO").map(|e| e.int_tag("BACON_MAX_PLAYER_TECH_LEVEL")).max().unwrap_or(0);
     out.bg_turn = game.player_turns();
     out
+}
+
+/// See [`Overlay::mulligan`].
+fn mulligan_hand(game: &Game, local: u32) -> Vec<String> {
+    let mut hand: Vec<_> = game.entities.values().filter(|e| e.controller() == Some(local) && e.zone() == "HAND" && !e.is_coin()).collect();
+    hand.sort_by_key(|e| e.int_tag("ZONE_POSITION"));
+    hand.into_iter().map(|e| e.card_id.clone().unwrap_or_default()).collect()
 }
 
 /// Your deck: what's left in it, live.

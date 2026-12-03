@@ -10,6 +10,7 @@ mod deckstring;
 mod game;
 mod hdt_import;
 mod logs;
+mod mulligan;
 mod platform;
 mod pools;
 mod power;

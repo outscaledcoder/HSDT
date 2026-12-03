@@ -4,7 +4,7 @@
 //! windows next to it.
 
 mod decks;
-mod i18n;
+pub(crate) mod i18n;
 mod images;
 mod main_window;
 mod overlay;
@@ -130,6 +130,7 @@ impl App {
             crate::update::check(&settings.update_repo, move || ctx.request_repaint());
         }
         watcher::spawn(shared.clone(), opts, repaint);
+        watcher::fill_mulligans(shared.clone());
 
         let mut app = App {
             shared,
@@ -714,7 +715,7 @@ impl eframe::App for App {
 
         // Work out what to draw while holding the lock briefly.
         let now = platform::local_time().seconds;
-        let (view, mut settings, db, scene, toast, record, spectating, session, my_class, standard, bobs_buddy) = {
+        let (view, mut settings, db, scene, toast, record, spectating, session, my_class, standard, bobs_buddy, mulligan) = {
             let mut s = self.shared.lock().unwrap();
             let opts = ViewOptions {
                 remove_drawn: s.settings.remove_drawn_cards,
@@ -752,7 +753,14 @@ impl eframe::App for App {
             };
             // Bob's Buddy: this game's latest combat, and whether it's the one going on.
             let bobs_buddy = s.bobs_buddy.as_ref().filter(|(g, _, _)| *g == s.game.generation).map(|(_, turn, o)| (o.clone(), s.game.turn == *turn));
-            (view, s.settings.clone(), s.db.clone(), s.scene.clone(), toast, record, s.game.spectating, session, my_class, standard, bobs_buddy)
+            // The mulligan guide: your games with the deck, while you mulligan.
+            let mulligan = s
+                .deck
+                .as_ref()
+                .and_then(|d| d.store_id)
+                .filter(|_| s.settings.mulligan_guide && !view.mulligan.is_empty())
+                .map(|id| crate::mulligan::Guide::from_games(crate::mulligan::deck_games(&s.store.games, id)));
+            (view, s.settings.clone(), s.db.clone(), s.scene.clone(), toast, record, s.game.spectating, session, my_class, standard, bobs_buddy, mulligan)
         };
         // HDT shows its minion browser and the session recap in the Battlegrounds lobby.
         let bg_lobby = scene == "BACON" && !view.in_game;
@@ -784,6 +792,7 @@ impl eframe::App for App {
             standard,
             outfinder: settings.outfinder.then_some(settings.outfinder_percent),
             bobs_buddy: bobs_buddy.as_ref().map(|(o, now)| (o, *now)),
+            mulligan: mulligan.as_ref(),
         };
         if visible {
             overlay::draw(ui, &mut settings, &self.images, &frame);

@@ -85,6 +85,11 @@ pub struct GameRecord {
     /// Your own cards seen from your deck (drawn, played…), with repeats: HDT's
     /// "Import from last game".
     pub player_cards: Vec<String>,
+    /// Your opening hand from your deck (not The Coin): what the mulligan offered, what
+    /// of it you kept, and what you drew in place of the rest. For the mulligan guide.
+    pub mulligan_offered: Vec<String>,
+    pub mulligan_kept: Vec<String>,
+    pub mulligan_drawn: Vec<String>,
     pub note: String,
     /// File name under `replays/`, if the game's log was kept.
     pub replay: String,

@@ -3,6 +3,7 @@
 //! The overlay window is click-through, so nothing here gets mouse events outside
 //! edit mode: hovering is worked out from the cursor position the app passes in.
 
+use super::i18n::{tr, trf};
 use super::images::Images;
 use super::widgets::*;
 use crate::cards::{Card, CardDb, class_name};
@@ -39,6 +40,8 @@ pub struct Frame<'a> {
     pub outfinder: Option<bool>,
     /// Bob's Buddy: the latest combat's odds, and whether it's going on now.
     pub bobs_buddy: Option<(&'a crate::bobs_buddy::Outcome, bool)>,
+    /// The mulligan guide from your games with the deck, during the mulligan.
+    pub mulligan: Option<&'a crate::mulligan::Guide>,
 }
 
 /// A card under the mouse, to be shown in full next to `near`.
@@ -171,6 +174,10 @@ pub fn draw(ui: &mut Ui, settings: &mut Settings, images: &Images, f: &Frame) {
     let on_cards = settings.opponent_hand && settings.opponent_hand_on_cards;
     if on_cards && f.view.in_game && f.view.play_started && !f.view.battlegrounds && !f.edit {
         hover = hover.or(hand_marks(ui, f, images, &f.view.opponent_hand, &settings.opponent_deck, win));
+    }
+
+    if let Some(guide) = f.mulligan.filter(|_| settings.mulligan_guide && !f.view.mulligan.is_empty() && !f.edit) {
+        mulligan_guide(ui, guide, &f.view.mulligan, win);
     }
 
     if settings.secrets.show && (!f.view.secrets.is_empty() || f.edit) {
@@ -614,7 +621,7 @@ fn deck_panel(
     // HDT's synergy highlighting: what the card under the mouse (last frame) works with.
     let synergy_key = egui::Id::unique(("synergy", panel.key));
     let synergy = if panel.synergies {
-        ui.ctx().data(|d| d.get_temp::<String>(synergy_key)).and_then(|id| f.db.get(&id)).and_then(crate::pools::synergy)
+        ui.ctx().data(|d| d.get_temp::<String>(synergy_key)).and_then(|id| f.db.get(&id)).map(|c| (c, crate::pools::synergies(c)))
     } else {
         None
     };
@@ -649,8 +656,8 @@ fn deck_panel(
                     }
                 }
             }
-            if let Some(sf) = synergy.as_ref().filter(|_| !hovered && !row.dimmed) {
-                if f.db.get(&row.card_id).is_some_and(|c| sf.matches(c)) {
+            if let Some((card, kinds)) = synergy.as_ref().filter(|_| !hovered && !row.dimmed) {
+                if f.db.get(&row.card_id).is_some_and(|c| c.id != card.id && crate::pools::works_with(card, kinds, c)) {
                     rp.rect_filled(r, 3.0 * s, Color32::from_rgba_unmultiplied(255, 205, 60, 40));
                     rp.rect_stroke(r.shrink(1.0), 3.0 * s, Stroke::new(2.0 * s, Color32::from_rgb(255, 205, 60)), StrokeKind::Inside);
                 }
@@ -1114,13 +1121,13 @@ fn counters_panel(ui: &mut Ui, f: &Frame, images: &Images, key: &str, label: &st
         .iter()
         .map(|c| Pill {
             icon: c.icon.as_deref(),
-            text: if c.icon.is_some() { c.value.clone() } else { format!("{} {}", c.label, c.value) },
-            title: c.label,
+            text: if c.icon.is_some() { c.value.clone() } else { format!("{} {}", c.title, c.value) },
+            title: &c.title,
             cards: if c.related.is_empty() { c.icon.iter().cloned().collect() } else { c.related.clone() },
         })
         .collect();
     if let Some(next) = status.fatigue.filter(|_| fatigue) {
-        pills.push(Pill { icon: None, text: format!("Fatigue {next}"), title: "Fatigue", cards: Vec::new() });
+        pills.push(Pill { icon: None, text: format!("{} {next}", tr("Fatigue")), title: tr("Fatigue"), cards: Vec::new() });
     }
     if pills.is_empty() {
         if !f.edit {
@@ -1408,6 +1415,68 @@ fn bobs_buddy_panel(ui: &mut Ui, f: &Frame, odds: Option<(&crate::bobs_buddy::Ou
         let r = Rect::from_min_size(pos2(rect.left(), rect.bottom() + 3.0 * k), vec2(rect.width(), galley.size().y + 10.0 * k));
         p.rect_filled(r, 6.0 * k, Color32::from_rgba_unmultiplied(18, 20, 26, 215));
         p.galley(r.min + vec2(8.0, 5.0) * k, galley, Color32::from_gray(220));
+    }
+}
+
+/// HDT's mulligan guide, from your own games with the deck: over each card while you
+/// choose, then over the hand you'll start with, the card's rank among the deck's, your
+/// win rate with it in your opening hand, and how often you keep it. Placed as HDT
+/// places its own: a row 1020 wide (at 1080 high) centered on the cards.
+fn mulligan_guide(ui: &Ui, guide: &crate::mulligan::Guide, hand: &[String], win: Vec2) {
+    let s = win.y / 1080.0;
+    let p = painter(ui, 1.0);
+    let gold = Color32::from_rgb(196, 152, 60);
+    let bg = Color32::from_rgba_unmultiplied(18, 20, 26, 230);
+    let pct = |v: f64| format!("{:.0}%", 100.0 * v);
+    let center = win.x / 2.0 + 3.0 * s;
+
+    // What it's worked out from, under the cards (where HDT puts its message).
+    let caption = match guide.win_rate() {
+        Some(rate) => trf("Mulligan guide · {} games with this deck · {} won", &[&guide.games, &pct(rate)]),
+        None => tr("Mulligan guide · no games with this deck yet").to_string(),
+    };
+    let size = chip_size(&p, &caption, 13.0 * s);
+    chip(&p, pos2(center + 369.0 * s - size.x / 2.0, 1067.0 * s - size.y), &caption, 13.0 * s, gold, bg);
+    if guide.games == 0 {
+        return;
+    }
+
+    let base = guide.win_rate().unwrap_or(0.5);
+    let ranked = guide.ranked();
+    let n = hand.len() as f32;
+    let box_size = vec2(204.0, 60.0) * s;
+    // Smaller type for a phrase too long for its place (some languages' words are).
+    let fit = |text: &str, size: f32, width: f32| {
+        let w = p.layout_no_wrap(text.to_string(), FontId::proportional(size), Color32::WHITE).size().x;
+        FontId::proportional(if w > width { size * width / w } else { size })
+    };
+    for (i, card) in hand.iter().enumerate().filter(|(_, c)| !c.is_empty()) {
+        let x = center + (-510.0 + 1020.0 * (i as f32 + 0.5) / n) * s;
+        let r = Rect::from_center_size(pos2(x, 285.0 * s + box_size.y / 2.0), box_size);
+        p.rect_filled(r, 8.0 * s, bg);
+        p.rect_stroke(r, 8.0 * s, Stroke::new(1.5 * s, gold), StrokeKind::Inside);
+        let stats = guide.cards.get(card).copied().unwrap_or_default();
+        let rank = ranked.iter().position(|c| c == card).map(|i| format!("#{}", i + 1));
+        let win_rate = stats.win_rate();
+        // Better or worse than the deck does overall, by more than a little.
+        let color = match win_rate.map(|w| w - base) {
+            Some(d) if d > 0.03 => GOOD,
+            Some(d) if d < -0.03 => ERROR,
+            _ => Color32::WHITE,
+        };
+        let cols = [
+            (tr("Rank"), rank.unwrap_or_else(|| "–".into()), gold, -66.0),
+            (tr("Wins"), win_rate.map_or_else(|| "–".into(), pct), color, 0.0),
+            (tr("Kept"), stats.keep_rate().map_or_else(|| "–".into(), pct), Color32::from_gray(225), 66.0),
+        ];
+        for (label, value, color, dx) in cols {
+            let cx = r.center().x + dx * s;
+            p.text(pos2(cx, r.top() + 11.0 * s), Align2::CENTER_CENTER, label, fit(label, 10.0 * s, 64.0 * s), Color32::from_gray(165));
+            outlined_text_font(&p, pos2(cx, r.top() + 30.0 * s), Align2::CENTER_CENTER, &value, card_font(18.0 * s), color);
+        }
+        let games = if stats.games == 0 { tr("Not seen yet").to_string() } else { trf("{} games", &[&stats.games]) };
+        let font = fit(&games, 9.5 * s, box_size.x - 12.0 * s);
+        p.text(pos2(r.center().x, r.top() + 49.0 * s), Align2::CENTER_CENTER, games, font, Color32::from_gray(165));
     }
 }
 

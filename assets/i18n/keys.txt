@@ -548,3 +548,83 @@ That isn't a web address.
 Couldn't open the page: {}
 No deck code was found on that page.
 The address of a page with a deck on it (most deck sites show its deck code):
+Corpses
+Spells cast
+Minions died
+Armor gained
+Healed
+Hero Power used
+Herald
+Mana spent
+Spell schools
+Excavate Tier
+Invoked
+C'Thun's powers
+Overloaded
+Extra companions
+Leyline effect
+Leyline triggers
+Asteroid damage
+Holy spells
+5+ Cost spells
+Paladin cards
+Played this turn
+Not from your deck
+Dragons played
+Minion types
+Void Souls
+Discovers
+Played for (2)
+Mana on minions
+Beasts summoned
+Dragons summoned
+Deathrattles summoned
+Cards drawn
+Drawn this turn
+All minions died
+Died this turn
+Elwynn Boars died
+Archmages died
+Ysondre died
+Libram discount
+Silver Hand Recruits
+Leyline discount
+Attacks
+Elemental streak
+Spells on your side
+Blood runes
+Imbued
+Rafaams played
+Protoss discount
+Protoss spells
+Damage on your turns
+Deathwing discount
+Deity
+Elemental stats
+Tavern Elementals
+Free refreshes
+Gold next turn
+Demon Fodder next refresh
+Spells for Nagas
+Tavern minion buff
+Tavern spells
+Undead
+Volumizers
+Whelps
+Common
+Rare
+Epic
+Legendary
+Not available in this tracker: HSReplay.net's deck statistics need its API. The mulligan guide uses your own games instead.
+Mulligan guide ({} games)
+No opening hands recorded with this deck yet.
+Rank
+Card
+Kept
+Win rate: in games with the card in your opening hand. Your win rate with the deck: {}.
+Show the mulligan guide over the cards during the mulligan
+Worked out from your own games with the deck being tracked: each card's rank, your win rate with it in your opening hand (kept, or drawn in the mulligan) and how often you keep it. HDT's guide shows HSReplay.net's statistics instead, which need its API.
+Mulligan guide · {} games with this deck · {} won
+Mulligan guide · no games with this deck yet
+Not seen yet
+{} games

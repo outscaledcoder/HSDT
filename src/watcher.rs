@@ -182,6 +182,40 @@ pub fn spawn(shared: SharedState, opts: Options, repaint: impl Fn() + Send + 'st
     thread::spawn(move || follow_logs(shared, opts, repaint));
 }
 
+/// Once: the opening hands of the games recorded before the tracker kept them, read
+/// from their saved logs, for the mulligan guide.
+pub fn fill_mulligans(shared: SharedState) {
+    let todo = {
+        let s = shared.lock().unwrap();
+        if s.settings.mulligans_from_replays {
+            return;
+        }
+        crate::mulligan::missing(&s.store.games)
+    };
+    thread::spawn(move || {
+        let found: Vec<_> = todo
+            .into_iter()
+            .filter_map(|(id, file)| Some((id, crate::mulligan::from_log(&store::load_replay(&file).ok()?)?)))
+            .collect();
+        let mut s = shared.lock().unwrap();
+        if !found.is_empty() {
+            for (id, hand) in found {
+                if let Some(g) = s.store.game_mut(id) {
+                    crate::mulligan::set_hand(g, hand);
+                }
+            }
+            if let Err(e) = s.store.save_games() {
+                s.notes.push(e);
+                return;
+            }
+        }
+        s.settings.mulligans_from_replays = true;
+        if let Err(e) = s.settings.save() {
+            s.notes.push(e);
+        }
+    });
+}
+
 /// The logs of one Hearthstone launch.
 struct Session {
     dir: PathBuf,

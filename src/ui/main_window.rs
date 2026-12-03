@@ -1238,7 +1238,7 @@ fn my_games(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
     let _ = env;
     group_box(ui, tr("Global statistics - HSReplay.net"), None, |ui| {
         ui.label(RichText::new(tr("Select a deck with HSReplay.net icon to see global data here!")).color(pal::muted()));
-        ui.label(RichText::new(tr("Not available in this tracker: HSReplay.net's deck statistics and mulligan guide need its API.")).color(pal::warn()).small());
+        ui.label(RichText::new(tr("Not available in this tracker: HSReplay.net's deck statistics need its API. The mulligan guide uses your own games instead.")).color(pal::warn()).small());
     });
     ui.add_space(5.0);
     let id = st.selected_deck.or_else(|| s.deck.as_ref().and_then(|d| d.store_id));
@@ -1285,6 +1285,7 @@ fn my_games(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
                 ui.label(RichText::new(format!("{} {l}", tr("Losses:"))).color(pal::error()));
             });
         });
+        mulligan_table(ui, &s.db, &games);
         ui.separator();
         ScrollArea::vertical().id_salt("my_games").show(ui, |ui| {
             for g in games.iter().rev().take(50) {
@@ -1307,6 +1308,46 @@ fn my_games(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
                 });
             }
         });
+    });
+}
+
+/// The deck's mulligan guide, from your games with it: each card's rank, how often you
+/// keep it, and your win rate with it in your opening hand.
+fn mulligan_table(ui: &mut Ui, db: &CardDb, games: &[&GameRecord]) {
+    let guide = crate::mulligan::Guide::from_games(games.iter().copied());
+    egui::CollapsingHeader::new(trf("Mulligan guide ({} games)", &[&guide.games])).id_salt("mulligan_guide").show(ui, |ui| {
+        if guide.games == 0 {
+            ui.label(RichText::new(tr("No opening hands recorded with this deck yet.")).color(pal::muted()));
+            return;
+        }
+        let base = guide.win_rate().unwrap_or(0.5);
+        let pct = |v: Option<f64>| v.map_or_else(|| "–".to_string(), |v| format!("{:.0}%", 100.0 * v));
+        // Ranked cards first, then those only ever sent back.
+        let ranked = guide.ranked();
+        let mut rest: Vec<&str> = guide.cards.keys().map(String::as_str).filter(|c| !ranked.contains(c)).collect();
+        rest.sort_by_key(|c| db.name(c).to_string());
+        egui::Grid::new("mulligan_grid").striped(true).spacing(vec2(14.0, 3.0)).show(ui, |ui| {
+            for head in [tr("Rank"), tr("Card"), tr("Win rate"), tr("Kept"), tr("Games")] {
+                ui.label(RichText::new(head).color(pal::muted()).small());
+            }
+            ui.end_row();
+            let rows = ranked.iter().enumerate().map(|(i, c)| (Some(i + 1), *c)).chain(rest.iter().map(|c| (None, *c)));
+            for (rank, card) in rows {
+                let stats = guide.cards[card];
+                ui.label(rank.map_or_else(|| "–".to_string(), |r| format!("#{r}")));
+                ui.label(db.name(card));
+                let color = match stats.win_rate().map(|w| w - base) {
+                    Some(d) if d > 0.03 => pal::good(),
+                    Some(d) if d < -0.03 => pal::error(),
+                    _ => pal::text(),
+                };
+                ui.label(RichText::new(pct(stats.win_rate())).color(color));
+                ui.label(format!("{} ({}/{})", pct(stats.keep_rate()), stats.kept, stats.offered));
+                ui.label(stats.games.to_string());
+                ui.end_row();
+            }
+        });
+        ui.label(RichText::new(trf("Win rate: in games with the card in your opening hand. Your win rate with the deck: {}.", &[&pct(guide.win_rate())])).color(pal::muted()).small());
     });
 }
 
@@ -2351,7 +2392,11 @@ fn page(ui: &mut Ui, st: &mut MainState, s: &mut Shared, env: &Env) {
                 ui.label(RichText::new(tr("Framed bars use your HDT's own pictures when it's installed.")).color(pal::muted()));
             });
         }
-        Page::OvMulligan => missing(ui, tr("HDT's mulligan guide shows HSReplay.net's statistics for each card, which this tracker doesn't have.")),
+        Page::OvMulligan => {
+            let set = &mut s.settings;
+            ui.checkbox(&mut set.mulligan_guide, tr("Show the mulligan guide over the cards during the mulligan"));
+            ui.label(RichText::new(tr("Worked out from your own games with the deck being tracked: each card's rank, your win rate with it in your opening hand (kept, or drawn in the mulligan) and how often you keep it. HDT's guide shows HSReplay.net's statistics instead, which need its API.")).color(pal::muted()));
+        }
         Page::OvOutfinder => {
             let set = &mut s.settings;
             ui.checkbox(&mut set.outfinder, tr("Show the pool of a Discover or random effect by the card's picture"));

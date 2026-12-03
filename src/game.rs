@@ -33,6 +33,9 @@ pub struct Entity {
     pub replaced_in_deck: bool,
     /// Hearthstone's turn counter when it last went into a hand.
     pub entered_hand_turn: Option<u32>,
+    /// Dealt into the hand before the first turn: the opening hand, the cards drawn in
+    /// the mulligan, and the second player's Coin.
+    pub in_opening_hand: bool,
     /// Sent back to the deck in the mulligan.
     pub mulliganed: bool,
     /// Drawn in place of a card sent back in the mulligan.
@@ -104,6 +107,14 @@ impl Entity {
     }
 }
 
+/// See [`Game::opening_hand`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OpeningHand {
+    pub offered: Vec<String>,
+    pub kept: Vec<String>,
+    pub drawn: Vec<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct Player {
     pub entity_id: u32,
@@ -168,6 +179,30 @@ pub struct BgCombat {
     /// Health and armor.
     pub my_health: i64,
     pub their_health: i64,
+    /// What each side brings besides its minions.
+    pub my_side: BgSide,
+    pub their_side: BgSide,
+}
+
+/// A Battlegrounds player's state that counts in combat besides the minions.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BgSide {
+    /// The Deity that wakes once enough of the player's Aberrations die.
+    pub deity: Option<BgDeity>,
+    /// "Your Undead have +N Attack this game", for the Undead summoned in combat.
+    pub undead_attack: i64,
+    /// The player's Eternal Knights that died this game.
+    pub knights_dead: i64,
+}
+
+/// A sleeping Deity: the card (by its database ID), its stats, and how many more of
+/// the player's Aberrations must die this combat to wake it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BgDeity {
+    pub dbf_id: u32,
+    pub attack: i64,
+    pub health: i64,
+    pub left: i64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -207,6 +242,9 @@ pub struct Game {
     pub turn_start: Option<f64>,
     /// Seconds each PlayerID has spent on their turns (index 1 and 2).
     pub time_used: [f64; 3],
+    /// Damage each PlayerID's hero has taken on their own turns (index 1 and 2), for
+    /// the cards that count it (Imprisoned Horror, Party Planner Vona).
+    pub self_damage: [i64; 3],
     pub conceded: Vec<u32>,
     pub events: Vec<Event>,
     /// The enemy's face-down secrets.
@@ -649,6 +687,7 @@ impl Game {
         let player_id = self.players.iter().find(|p| p.entity_id == id).map(|p| p.player_id);
         // Cards dealt before the first turn count as turn 0, the starting hand.
         let turn = if self.play_started { self.turn } else { 0 };
+        let dealing = !self.play_started;
         let in_mulligan = !self.play_started && self.setup_done;
         // Once play has begun, the screen lags the game: keep where it still shows a
         // card the game is moving (nowhere, for a card just made), until it catches up.
@@ -676,6 +715,8 @@ impl Game {
         let e = self.entity_mut(id);
         let mut zone_change = None;
         let mut damage_taken = false;
+        // (owner, amount): a hero in play taking damage.
+        let mut hero_hurt = None;
         match tag {
             "ZONE" => {
                 let old = e.tag("ZONE").map(str::to_string);
@@ -684,6 +725,7 @@ impl Game {
                 if value == "HAND" && old.as_deref() != Some("HAND") {
                     e.was_in_hand = true;
                     e.entered_hand_turn = Some(turn);
+                    e.in_opening_hand |= dealing;
                     if matches!(old.as_deref(), Some("PLAY" | "GRAVEYARD" | "SECRET")) {
                         e.returned = true;
                     }
@@ -714,7 +756,13 @@ impl Game {
                     e.replaced_in_deck = true;
                 }
             }
-            "DAMAGE" => damage_taken = value.parse::<i64>().unwrap_or(0) > e.int_tag("DAMAGE"),
+            "DAMAGE" => {
+                let more = value.parse::<i64>().unwrap_or(0) - e.int_tag("DAMAGE");
+                damage_taken = more > 0;
+                if more > 0 && !at_birth && e.card_type() == "HERO" && e.zone() == "PLAY" {
+                    hero_hurt = e.controller().map(|c| (c, more));
+                }
+            }
             _ => {}
         }
         e.tags.insert(tag.to_string(), value.to_string());
@@ -737,6 +785,11 @@ impl Game {
                 setup: !self.play_started,
             });
             self.on_zone_change(id, old.as_deref(), value);
+        }
+        if let Some((owner, more)) = hero_hurt.filter(|(c, _)| self.play_started && self.current_player == Some(*c)) {
+            if let Some(total) = self.self_damage.get_mut(owner as usize) {
+                *total += more;
+            }
         }
         // Secrets only go off on their owner's opponent's turn, i.e. ours.
         if damage_taken && self.is_enemy_hero(id) && self.our_turn() {
@@ -801,8 +854,10 @@ impl Game {
             if let Some(slot) = controller.and_then(|c| self.last_drawn.get_mut(c as usize)) {
                 *slot = Some(id);
             }
-            let in_mulligan = !self.play_started && self.setup_done;
-            if in_mulligan && self.entities.values().any(|x| x.mulliganed && x.controller() == controller) {
+            // The opening hands are dealt before the mulligan begins, so a card drawn
+            // during it replaces one sent back. (Hearthstone draws each replacement just
+            // before the card it replaces goes back.)
+            if self.in_mulligan() {
                 self.entity_mut(id).mulligan_replacement = true;
             }
         }
@@ -934,6 +989,37 @@ impl Game {
         self.player_entity(player_id).map_or(0, |e| e.int_tag(tag))
     }
 
+    /// Between the opening hands being dealt and the first turn.
+    pub fn in_mulligan(&self) -> bool {
+        self.mulligan_begun && !self.play_started
+    }
+
+    /// A player's opening hand from their deck (not The Coin), by card ID: what the
+    /// mulligan offered, what of it they kept, and what they drew in place of the rest.
+    /// Empty when the deal wasn't seen (a reconnect).
+    pub fn opening_hand(&self, player_id: u32) -> OpeningHand {
+        let mut cards: Vec<(&u32, &Entity)> = self
+            .entities
+            .iter()
+            .filter(|(_, e)| e.in_opening_hand && e.initial_controller == Some(player_id))
+            .filter(|(_, e)| e.is_starting_deck_card() && !e.is_coin())
+            .collect();
+        cards.sort_by_key(|(id, _)| **id);
+        let mut hand = OpeningHand::default();
+        for (_, e) in cards {
+            let Some(card) = e.deck_card_id().filter(|c| !c.is_empty()).map(str::to_string) else { continue };
+            if e.mulligan_replacement {
+                hand.drawn.push(card);
+            } else {
+                if !e.mulliganed {
+                    hand.kept.push(card.clone());
+                }
+                hand.offered.push(card);
+            }
+        }
+        hand
+    }
+
     /// Damage the player's board could deal: minions that can attack, plus the hero.
     pub fn board_attack(&self, player_id: u32) -> i64 {
         let minions: i64 = self
@@ -1015,7 +1101,37 @@ impl Game {
             i_attack_first: attacker == Some(me),
             my_health: health(me),
             their_health: health(theirs),
+            my_side: self.bg_side(me),
+            their_side: self.bg_side(theirs),
         });
+    }
+
+    /// A player's Deity and "this game" counters, from the hidden entities that keep
+    /// them (each combat makes new copies for the opponent: the latest counts).
+    fn bg_side(&self, player: u32) -> BgSide {
+        let latest = |card: &str| {
+            self.entities
+                .iter()
+                .filter(|(_, e)| e.card_id.as_deref() == Some(card) && e.controller() == Some(player) && !matches!(e.zone(), "REMOVEDFROMGAME" | "GRAVEYARD"))
+                .max_by_key(|(id, _)| **id)
+                .map(|(_, e)| e)
+        };
+        let deity = latest("BG_OldGod").and_then(|e| {
+            let (dbf, left) = (e.int_tag("BACON_EVOLUTION_CARD_ID"), e.int_tag("TAG_SCRIPT_DATA_NUM_1"));
+            // Awake already, or none.
+            if dbf <= 0 || left <= 0 {
+                return None;
+            }
+            let stat = |overwrite: &str, script: &str, player_tag: &str| [e.int_tag(overwrite), e.int_tag(script), self.player_tag(player, player_tag)].into_iter().find(|&v| v > 0).unwrap_or(1);
+            Some(BgDeity {
+                dbf_id: dbf as u32,
+                attack: stat("BACON_EVOLUTION_CARD_OVERWRITE_ATK", "TAG_SCRIPT_DATA_NUM_2", "BACON_OLD_GOD_ATTACK"),
+                health: stat("BACON_EVOLUTION_CARD_OVERWRITE_HEALTH", "TAG_SCRIPT_DATA_NUM_3", "BACON_OLD_GOD_HEALTH"),
+                left,
+            })
+        });
+        let count = |card: &str| latest(card).map_or(0, |e| e.int_tag("TAG_SCRIPT_DATA_NUM_1"));
+        BgSide { deity, undead_attack: count("BG25_011pe"), knights_dead: count("BG25_008pe") }
     }
 
     /// Battlegrounds' leaderboard: (place, hero card, the hero's entity), one per
@@ -1534,6 +1650,61 @@ mod tests {
         assert!(g.entities[&6].mulligan_replacement);
         assert_eq!(g.entities[&6].entered_hand_turn, Some(0));
         assert_eq!(g.entities[&5].entered_hand_turn, Some(3), "drawn again on turn 3");
+    }
+
+    /// Going second: four cards and The Coin. One is sent back and replaced; a kept card
+    /// played and bounced back later is still one we kept.
+    #[test]
+    fn opening_hand_offered_kept_and_drawn() {
+        let mut lines = vec![
+            "CREATE_GAME",
+            "    GameEntity EntityID=1",
+            "    Player EntityID=2 PlayerID=1 GameAccountId=[hi=1 lo=1]",
+            "    Player EntityID=3 PlayerID=2 GameAccountId=[hi=1 lo=2]",
+        ];
+        let deck: Vec<String> = (4..=9)
+            .flat_map(|id| [format!("    FULL_ENTITY - Creating ID={id} CardID="), "        tag=ZONE value=DECK".into(), "        tag=CONTROLLER value=2".into()])
+            .collect();
+        lines.extend(deck.iter().map(String::as_str));
+        let reveal = |id: u32, card: &str| {
+            [
+                format!("    SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={id} zone=DECK zonePos=0 cardId= player=2] CardID={card}"),
+                "        tag=CONTROLLER value=2".to_string(),
+                "        tag=ZONE value=HAND".to_string(),
+            ]
+        };
+        let mut rest: Vec<String> = vec!["TAG_CHANGE Entity=1 tag=TURN value=1".into(), "BLOCK_START BlockType=TRIGGER Entity=GameEntity".into()];
+        for (id, card) in [(4, "CS2_029"), (5, "EX1_001"), (6, "CS2_024"), (7, "CS2_023")] {
+            rest.extend(reveal(id, card));
+        }
+        rest.extend([
+            "    FULL_ENTITY - Creating ID=10 CardID=GAME_005".into(),
+            "        tag=ZONE value=HAND".into(),
+            "        tag=CONTROLLER value=2".into(),
+            "BLOCK_END".into(),
+            "TAG_CHANGE Entity=GameEntity tag=STEP value=BEGIN_MULLIGAN".into(),
+            "BLOCK_START BlockType=TRIGGER Entity=GameEntity".into(),
+        ]);
+        // As Hearthstone does it: the replacement first, then the card sent back.
+        rest.extend(reveal(8, "CS2_025"));
+        rest.extend([
+            "    TAG_CHANGE Entity=5 tag=ZONE value=DECK".into(),
+            "BLOCK_END".into(),
+            "TAG_CHANGE Entity=GameEntity tag=STEP value=MAIN_READY".into(),
+            "TAG_CHANGE Entity=GameEntity tag=TURN value=2".into(),
+            "TAG_CHANGE Entity=4 tag=ZONE value=PLAY".into(),
+            "TAG_CHANGE Entity=4 tag=ZONE value=HAND".into(),
+        ]);
+        rest.extend(reveal(9, "CS2_026"));
+        lines.extend(rest.iter().map(String::as_str));
+        let g = run(&log(&lines));
+        assert_eq!(g.local_player, Some(2));
+        let hand = g.opening_hand(2);
+        let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(hand.offered, ids(&["CS2_029", "EX1_001", "CS2_024", "CS2_023"]));
+        assert_eq!(hand.kept, ids(&["CS2_029", "CS2_024", "CS2_023"]));
+        assert_eq!(hand.drawn, ids(&["CS2_025"]));
+        assert_eq!(g.opening_hand(1), OpeningHand::default(), "the opponent's cards aren't known");
     }
 }
 

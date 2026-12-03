@@ -6,7 +6,8 @@
 //! give; HDT adds HSReplay.net's card traits, which aren't available here).
 
 use crate::cards::{Card, CardDb};
-use std::sync::LazyLock;
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
 
 /// A kind of card, as a text describes it.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -183,15 +184,102 @@ fn phrases(text: &str) -> Vec<(String, CardFilter)> {
         .collect()
 }
 
-/// HDT's synergy highlighting: the kind of card the hovered card works with, if its
-/// text names one more particular than "a minion" or "a spell"; or a spell "your
-/// spells" go with, a tribe.
-pub fn synergy(card: &Card) -> Option<CardFilter> {
-    let text = card.text.as_deref()?;
-    phrases(text)
-        .into_iter()
-        .map(|(_, f)| f)
-        .find(|f| f.types.len() != 1 || !f.races.is_empty() || !f.schools.is_empty() || !f.mechanics.is_empty() || f.rarity.is_some() || f.cost.is_some() || f.max_cost.is_some() || f.min_cost.is_some())
+/// More particular than "a minion" or "a spell" (weapons and locations are few enough).
+fn particular(f: &CardFilter) -> bool {
+    f.types.len() != 1
+        || matches!(f.types[0], "WEAPON" | "LOCATION")
+        || !f.races.is_empty()
+        || !f.schools.is_empty()
+        || !f.mechanics.is_empty()
+        || f.rarity.is_some()
+        || f.cost.is_some()
+        || f.max_cost.is_some()
+        || f.min_cost.is_some()
+}
+
+fn of_type(t: &'static str) -> CardFilter {
+    CardFilter { types: vec![t], ..CardFilter::default() }
+}
+
+fn with_mechanic(m: &'static str) -> CardFilter {
+    CardFilter { mechanics: vec![m], ..CardFilter::default() }
+}
+
+/// Whether `word` is in `text` other than as the card's own keyword ("Deathrattle:",
+/// "Battlecry and Deathrattle:").
+fn mentions(text: &str, word: &str) -> bool {
+    text.match_indices(word).any(|(at, _)| {
+        let rest = &text[at + word.len()..];
+        let own_and = rest.starts_with(" and ") && rest.split(':').next().is_some_and(|k| k.split_whitespace().count() <= 3);
+        !rest.starts_with(':') && !own_and
+    })
+}
+
+/// Kinds of card a text cares about without naming them in a phrase: "Deathrattles
+/// trigger twice", "Overloaded", "loses Divine Shield", "after you cast a spell".
+fn cues(card: &Card, text: &str) -> Vec<CardFilter> {
+    let mut out = Vec::new();
+    if mentions(text, "deathrattle") {
+        out.push(with_mechanic("DEATHRATTLE"));
+    }
+    if mentions(text, "battlecry") || text.contains("battlecries") {
+        out.push(with_mechanic("BATTLECRY"));
+    }
+    if text.contains("overloaded") || mentions(text, "overload") {
+        out.push(with_mechanic("OVERLOAD"));
+    }
+    if text.contains("lose divine shield") || text.contains("loses divine shield") {
+        out.push(with_mechanic("DIVINE_SHIELD"));
+    }
+    if mentions(text, "secret") {
+        out.push(CardFilter { types: vec!["SPELL"], mechanics: vec!["SECRET"], ..CardFilter::default() });
+    }
+    let spells = ["you cast a spell", "spells you cast", "you've cast", "spellburst"];
+    if card.mechanics.iter().any(|m| m == "SPELLBURST") || spells.iter().any(|w| text.contains(w)) {
+        out.push(of_type("SPELL"));
+    }
+    if text.contains("your hero attacks") || text.contains("your weapon") {
+        out.push(of_type("WEAPON"));
+    }
+    out
+}
+
+/// HDT's synergy highlighting: every kind of card a card's text says it works with,
+/// more particular than "a minion" or "a spell" ("your Dragons", "a Deathrattle minion
+/// that costs (3) or less", "a Fire spell", "Overloaded").
+pub fn synergies(card: &Card) -> Vec<CardFilter> {
+    // Asked for each card on the list every frame while one is hovered: read once.
+    static READ: LazyLock<Mutex<HashMap<String, Vec<CardFilter>>>> = LazyLock::new(Default::default);
+    let Some(raw) = card.text.as_deref() else { return Vec::new() };
+    let key = format!("{}|{raw}", card.mechanics.join(","));
+    if let Some(known) = READ.lock().ok().and_then(|m| m.get(&key).cloned()) {
+        return known;
+    }
+    let text = crate::secrets::plain_text(raw);
+    let mut out: Vec<CardFilter> = Vec::new();
+    for f in phrases(raw).into_iter().map(|(_, f)| f).filter(particular) {
+        if !out.contains(&f) {
+            out.push(f);
+        }
+    }
+    // A cue a phrase has already said more exactly ("a Deathrattle minion that costs (3)
+    // or less") would only widen it.
+    let said = |out: &[CardFilter], cue: &CardFilter| out.iter().any(|f| cue.mechanics.iter().all(|m| f.mechanics.contains(m)) && cue.types.iter().all(|t| f.types.contains(t)));
+    for cue in cues(card, &text) {
+        if !said(&out, &cue) {
+            out.push(cue);
+        }
+    }
+    if let Ok(mut m) = READ.lock() {
+        m.insert(key, out.clone());
+    }
+    out
+}
+
+/// Whether two cards work together: either one's text names the other's kind.
+/// `hovered` holds the hovered card's synergies.
+pub fn works_with(hovered_card: &Card, hovered: &[CardFilter], other: &Card) -> bool {
+    hovered.iter().any(|f| f.matches(other)) || synergies(other).iter().any(|f| f.matches(hovered_card))
 }
 
 /// The Outfinder: the kind of card a Discover or random effect gives.
@@ -271,7 +359,8 @@ mod tests {
 
     #[test]
     fn reads_what_a_card_is_about() {
-        let raptor = synergy(&card("<b>Battlecry:</b> Draw a <b>Deathrattle</b> minion that costs (3) or less.")).unwrap();
+        let first = |text: &str| synergies(&card(text)).into_iter().next();
+        let raptor = first("<b>Battlecry:</b> Draw a <b>Deathrattle</b> minion that costs (3) or less.").unwrap();
         assert_eq!(raptor.types, ["MINION"]);
         assert_eq!(raptor.mechanics, ["DEATHRATTLE"]);
         assert_eq!(raptor.max_cost, Some(3));
@@ -279,15 +368,49 @@ mod tests {
         assert!(!raptor.matches(&minion(4, &["DEATHRATTLE"], &[])));
         assert!(!raptor.matches(&minion(2, &["TAUNT"], &[])));
 
-        let dragons = synergy(&card("Your Dragons cost (1) less.")).unwrap();
+        let dragons = first("Your Dragons cost (1) less.").unwrap();
         assert_eq!(dragons.races, ["DRAGON"]);
         assert!(dragons.matches(&minion(5, &[], &["DRAGON"])));
         assert!(dragons.matches(&minion(5, &[], &["ALL"])), "an Amalgam is every tribe");
 
-        let fire = synergy(&card("After you cast a Fire spell, deal 1 damage.")).unwrap();
+        let fire = first("After you cast a Fire spell, deal 1 damage.").unwrap();
         assert_eq!((fire.types.clone(), fire.schools.clone()), (vec!["SPELL"], vec!["FIRE"]));
         // "a minion" alone says nothing particular.
-        assert!(synergy(&card("Deal 3 damage to a minion.")).is_none());
+        assert!(first("Deal 3 damage to a minion.").is_none());
+    }
+
+    #[test]
+    fn synergies_are_every_kind_named_and_go_both_ways() {
+        let both = synergies(&card("Your Dragons cost (1) less. <b>Battlecry:</b> Draw a <b>Deathrattle</b> minion."));
+        assert_eq!(both.len(), 2, "{both:?}");
+        let dragon = minion(4, &[], &["DRAGON"]);
+        let deathrattle = minion(2, &["DEATHRATTLE"], &[]);
+        let plain = minion(2, &[], &[]);
+        let lord = card("Your Dragons have +1 Attack.");
+        // Hovering the Dragon outlines the card that cares about Dragons, and the other
+        // way round; a plain minion has nothing to do with it.
+        assert!(works_with(&dragon, &synergies(&dragon), &lord));
+        assert!(works_with(&lord, &synergies(&lord), &dragon));
+        assert!(!works_with(&plain, &synergies(&plain), &lord));
+        assert!(works_with(&card("Draw a Deathrattle minion."), &synergies(&card("Draw a Deathrattle minion.")), &deathrattle));
+    }
+
+    #[test]
+    fn cues_without_a_phrase() {
+        let kinds = |text: &str| synergies(&card(text));
+        let deathrattle = minion(3, &["DEATHRATTLE"], &[]);
+        assert!(kinds("Your <b>Deathrattles</b> trigger twice.").iter().any(|f| f.matches(&deathrattle)));
+        // A card's own keyword isn't a cue.
+        assert!(kinds("<b>Deathrattle:</b> Deal 2 damage to all minions.").is_empty());
+        assert!(kinds("<b>Battlecry and Deathrattle:</b> Get a Coin.").is_empty());
+        let overload = minion(3, &["OVERLOAD"], &[]);
+        assert!(kinds("Costs (1) less for each Mana Crystal you have <b>Overloaded</b>.").iter().any(|f| f.matches(&overload)));
+        let spell: Card = serde_json::from_value(serde_json::json!({ "id": "S", "name": "S", "type": "SPELL" })).unwrap();
+        assert!(kinds("Whenever you cast a spell, gain +1 Attack.").iter().any(|f| f.matches(&spell)));
+        let weapon: Card = serde_json::from_value(serde_json::json!({ "id": "W", "name": "W", "type": "WEAPON" })).unwrap();
+        assert!(kinds("After your hero attacks, draw a card.").iter().any(|f| f.matches(&weapon)));
+        let shield = minion(2, &["DIVINE_SHIELD"], &[]);
+        assert!(kinds("Whenever a friendly minion loses <b>Divine Shield</b>, gain +2 Attack.").iter().any(|f| f.matches(&shield)));
     }
 
     #[test]

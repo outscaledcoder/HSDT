@@ -498,6 +498,12 @@ pub struct Settings {
     pub bobs_buddy_in_shop: bool,
     /// The average damage always (else when the panel is hovered).
     pub bobs_buddy_damage: bool,
+    /// HDT's mulligan guide, from your own games with the deck: each card's keep rate
+    /// and win rate in the opening hand, over the cards while you choose.
+    pub mulligan_guide: bool,
+    /// The opening hands of the games recorded before the tracker kept them have been
+    /// read from those games' saved logs.
+    pub mulligans_from_replays: bool,
 }
 
 impl Default for Settings {
@@ -639,6 +645,8 @@ impl Default for Settings {
             bobs_buddy_in_combat: true,
             bobs_buddy_in_shop: true,
             bobs_buddy_damage: false,
+            mulligan_guide: true,
+            mulligans_from_replays: false,
         }
     }
 }
