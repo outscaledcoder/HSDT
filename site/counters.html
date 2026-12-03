@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en" data-repo="outscaledcoder/HSDT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Every counter · HS Tracker</title>
+  <meta name="description" content="All of HS Tracker's counters: 69 for constructed games, all 66 of Hearthstone Deck Tracker's among them, and 17 for Battlegrounds. What each counts, its cards, and when it shows.">
+  <link rel="canonical" href="https://hsdt.pages.dev/counters">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HS Tracker">
+  <meta property="og:title" content="Every counter · HS Tracker">
+  <meta property="og:description" content="All of HS Tracker's counters: 69 for constructed games, all 66 of Hearthstone Deck Tracker's among them, and 17 for Battlegrounds. What each counts, its cards, and when it shows.">
+  <meta property="og:image" content="https://hsdt.pages.dev/img/window-dark.jpg">
+  <meta property="og:url" content="https://hsdt.pages.dev/counters">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#2b1c5c">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script>
+    document.documentElement.classList.add("js");
+    try { if (sessionStorage.getItem("hst-notice") === "0.1.1") document.documentElement.classList.add("no-notice"); } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <nav class="wrap nav" aria-label="Main" data-nav>
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="30" height="30"><span>HS Tracker<small>a free deck tracker</small></span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links" data-menu><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="m-open" d="M4 7h16M4 12h16M4 17h16"/><path class="m-close" d="M6 6l12 12M18 6L6 18"/></svg><span>Menu</span></button>
+      <div class="links" id="nav-links">
+        <a href="/overlay"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Overlay</a>
+        <a href="/counters" class="active" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4L7.5 20M16.5 4l-2 16M4.5 9h15M3.5 15h15"/></svg>Counters</a>
+        <a href="/mulligan"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 12a8 8 0 0 1-14 5.3L4 15M20 4v5h-5M4 20v-5h5"/></svg>Mulligan<span class="tag">New</span></a>
+        <a href="/battlegrounds"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/></svg>Battlegrounds</a>
+        <a href="/decks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="12" height="14" rx="2"/><path d="M8 3.5h9.5A2.5 2.5 0 0 1 20 6v12"/></svg>Decks &amp; stats</a>
+        <a href="/help"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6M12 17h.01"/></svg>Help</a>
+      </div>
+      <a class="nav-cta" href="/download">Download</a>
+    </nav>
+    <div class="notice" data-notice>
+      <p>New in 0.1.1: a mulligan guide from your own games, and a sharper Bob's Buddy. <a data-github="/releases/latest" href="/download">See what's new</a></p>
+      <button class="notice-x" type="button" data-dismiss aria-label="Hide this notice"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="wrap promo page-head">
+      <div class="promo-text">
+        <nav class="crumbs reveal" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><span aria-current="page">Counters</span></nav>
+        <h1 class="reveal" data-split data-accent="2">Every counter, by each hero.</h1>
+        <p class="lead reveal">Running totals some cards care about, as pills by each hero with the card's art, the way HDT shows them: 69 for constructed games, all 66 of HDT's among them, and 17 for Battlegrounds.</p>
+        <div class="cta reveal">
+          <a class="textlink" href="#constructed">Find one <span aria-hidden="true">↓</span></a>
+          <a class="textlink" href="#battlegrounds">In Battlegrounds <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <div class="promo-art center">
+        <ul class="chips" data-chips aria-hidden="true">
+          <li><i class="c-v">✦</i>Corpses <b>7</b></li>
+          <li><i class="c-g">✦</i>Spells cast <b>12</b></li>
+          <li><i class="c-v">✦</i>Excavate <b>Rare</b></li>
+          <li><i class="c-g">✦</i>Jade Golem <b>5/5</b></li>
+          <li><i class="c-v">✦</i>C'Thun <b>14/14</b></li>
+          <li><i class="c-g">✦</i>Herald <b>2</b></li>
+          <li><i class="c-v">✦</i>Elemental streak <b>3</b></li>
+          <li><i class="c-g">✦</i>Fatigue <b>4</b></li>
+          <li><i class="c-v">✦</i>Libram discount <b>4</b></li>
+          <li><i class="c-g">✦</i>Kil'jaeden <b>+4/+4</b></li>
+          <li><i class="c-v">✦</i>Pogo-Hopper <b>7/7</b></li>
+          <li><i class="c-g">✦</i>Wheel of DEATH <b>3 turns</b></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap feature" id="constructed">
+      <h2 class="band reveal">In constructed games</h2>
+      <div class="panel solo reveal">
+        <ul class="how">
+          <li><b>Yours</b>Shown when your deck has one of the counter's cards, the way HDT does it. A few also show once they count something.</li>
+          <li><b>Theirs</b>Shown once they count enough to matter, and for most only if their class could have the cards.</li>
+          <li><b>In the game</b>Hover a counter for its cards. One named after a card takes that card's name in your card language.</li>
+        </ul>
+        <div class="ctr-tools" data-ctr-tools hidden>
+          <label class="ctr-find">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <span class="vh">Find a counter or a card</span>
+            <input type="search" placeholder="Find a counter or a card" autocomplete="off" spellcheck="false" data-ctr-find>
+          </label>
+          <div class="ctr-classes" role="group" aria-label="Show the counters a deck of this class can have" data-ctr-classes>
+            <button type="button" aria-pressed="true" data-cls="">All classes</button>
+            <button type="button" aria-pressed="false" data-cls="DEATHKNIGHT">Death Knight</button>
+            <button type="button" aria-pressed="false" data-cls="DEMONHUNTER">Demon Hunter</button>
+            <button type="button" aria-pressed="false" data-cls="DRUID">Druid</button>
+            <button type="button" aria-pressed="false" data-cls="HUNTER">Hunter</button>
+            <button type="button" aria-pressed="false" data-cls="MAGE">Mage</button>
+            <button type="button" aria-pressed="false" data-cls="PALADIN">Paladin</button>
+            <button type="button" aria-pressed="false" data-cls="PRIEST">Priest</button>
+            <button type="button" aria-pressed="false" data-cls="ROGUE">Rogue</button>
+            <button type="button" aria-pressed="false" data-cls="SHAMAN">Shaman</button>
+            <button type="button" aria-pressed="false" data-cls="WARLOCK">Warlock</button>
+            <button type="button" aria-pressed="false" data-cls="WARRIOR">Warrior</button>
+          </div>
+          <p class="ctr-count" aria-live="polite"><b data-ctr-n>69</b> <span data-ctr-of>counters</span></p>
+        </div>
+        <ul class="ctr-grid" data-ctr-list>
+          <li class="ctr" data-cls="DEATHKNIGHT DEMONHUNTER" data-find="corpses bloodfiend chow down falric soulbreaker corpse explosion vampiric blood hematurge tomb guardians corpse bride marrow manipulator boneguard commander blood tap might of menethil soulstealer malignant horror corpse farm hollow direhorn rite of atrocity morbid swarm corpse flower bygone echoes climactic necrotic explosion boneshredder mosh pit volcoross airlock breach exarch maladaar blood doctor thal&#x27;ena blood clone heart strike plagued grain lord marrowgar defrost ymirjar deathbringer runeforging stitched giant bonedigger geist foamrender army of the dead battlefield necromancer meat grinder body bagger grave strength darkfallen neophyte husk, eternal reaper reanimate the terror paleomancy reanimated pterrordax lesser spinel spellstone shambling zombietank eulogizer corpsicle soul searching fistful of corpses maw and paw runes of darkness sinister soulcage">
+            <div class="ctr-top" data-art="BE_283"><h3>Corpses</h3><span class="ctr-who">Death Knight · Demon Hunter</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The Corpses you have to spend.</p><p class="ctr-cards">Cards that mention it, like Bloodfiend · Chow Down · Falric, and 54 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When a card in your deck mentions it, and for every Death Knight</dd></div><div><dt>Theirs</dt><dd>When a card they&#x27;ve shown mentions it, and for every Death Knight</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DEMONHUNTER DRUID MAGE NEUTRAL PALADIN PRIEST SHAMAN" data-find="spells cast umbral owl yogg-saron, master of fate arcane giant yogg-saron, hope&#x27;s end grave horror prison breaker meddlesome servant saronite shambler contaminated lasher bearon gla&#x27;shear ravenous felfisher rewind flickering lightbot grand magister rommath">
+            <div class="ctr-top" data-art="DMF_060"><h3>Spells cast</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Spells you&#x27;ve cast this game.</p><p class="ctr-cards">Cards that mention it, like Umbral Owl · Yogg-Saron, Master of Fate · Arcane Giant, and 11 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When a card in your deck mentions it</dd></div><div><dt>Theirs</dt><dd>When a card they&#x27;ve shown mentions it</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DRUID HUNTER MAGE NEUTRAL PRIEST WARLOCK" data-find="minions died aessina malorne the waywatcher starsurge hadronox mass resurrection jewel of n&#x27;zoth twilight&#x27;s call n&#x27;zoth, the corruptor vectus raise dead endbringer umbra raza the resealed da undatakah">
+            <div class="ctr-top" data-art="EDR_430"><h3>Minions died</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Your minions that have died this game.</p><p class="ctr-cards">Cards that mention it, like Aessina · Malorne the Waywatcher · Starsurge, and 10 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When a card in your deck mentions it</dd></div><div><dt>Theirs</dt><dd>When a card they&#x27;ve shown mentions it</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DRUID WARRIOR" data-find="armor gained captain galvangar free spirit">
+            <div class="ctr-top" data-art="AV_145"><h3>Armor gained</h3><span class="ctr-who">Druid · Warrior</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Armor you&#x27;ve gained this game.</p><p class="ctr-cards">Cards that mention it, like Captain Galvangar · Free Spirit</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When a card in your deck mentions it</dd></div><div><dt>Theirs</dt><dd>When a card they&#x27;ve shown mentions it</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DRUID PALADIN PRIEST" data-find="healed crystal stag cleansing cleric resilient savior zandalari templar">
+            <div class="ctr-top" data-art="DAL_799"><h3>Healed</h3><span class="ctr-who">Druid · Paladin · Priest</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Health you&#x27;ve restored this game.</p><p class="ctr-cards">Cards that mention it, like Crystal Stag · Cleansing Cleric · Resilient Savior, and 1 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When a card in your deck mentions it</dd></div><div><dt>Theirs</dt><dd>When a card they&#x27;ve shown mentions it</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DRUID NEUTRAL PRIEST SHAMAN" data-find="hero power used glowroot lure frost giant spirit of the kaldorei charred chameleon manafeeder panthara">
+            <div class="ctr-top" data-art="EDR_477"><h3>Hero Power used</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Times you&#x27;ve used your Hero Power this game.</p><p class="ctr-cards">Cards that mention it, like Glowroot Lure · Frost Giant · Spirit of the Kaldorei, and 2 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When a card in your deck mentions it</dd></div><div><dt>Theirs</dt><dd>When a card they&#x27;ve shown mentions it</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DEATHKNIGHT DEMONHUNTER ROGUE SHAMAN WARLOCK WARRIOR" data-find="herald ragnaros, the great fire azshara, ocean lord al&#x27;akir, lord of storms sinestra arisen onyxia experimental animation maniacal follower scorching ravager deathwing, worldbreaker shrine of twilight ultraxion armored bloodletter fel infusion ritual of power skywall sentinel cataclysmic war axe envoy of the end shadowsworn disciple cho&#x27;gall, mastermind obsessive technician rite of twilight">
+            <div class="ctr-top" data-art="CATA_150"><h3>Herald</h3><span class="ctr-who">Death Knight · Demon Hunter · +4</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Times you&#x27;ve Heralded this game.</p><p class="ctr-cards">Cards that mention it, like Ragnaros, the Great Fire · Azshara, Ocean Lord · Al&#x27;Akir, Lord of Storms, and 18 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When a card in your deck mentions it</dd></div><div><dt>Theirs</dt><dd>When a card they&#x27;ve shown mentions it</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DEATHKNIGHT ROGUE" data-find="mana spent jade guardians stitched giant">
+            <div class="ctr-top" data-art="JAIL_474"><h3>Mana spent</h3><span class="ctr-who">Death Knight · Rogue</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Mana you&#x27;ve spent this game.</p><p class="ctr-cards">Cards that mention it, like Jade Guardians · Stitched Giant</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When a card in your deck mentions it</dd></div><div><dt>Theirs</dt><dd>When a card they&#x27;ve shown mentions it</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DEATHKNIGHT MAGE NEUTRAL SHAMAN" data-find="spell schools magister dawngrasp multicaster coral keeper sif wisdom of norgannon discovery of magic inquisitive creation elemental inspiration razzle-dazzler siren song primus of power scorchfist scholar buttons carress, cabaret star">
+            <div class="ctr-top" data-art="AV_200"><h3>Spell schools</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Spell schools among the spells you&#x27;ve played.</p><p class="ctr-cards">Cards that mention it, like Magister Dawngrasp · Multicaster · Coral Keeper, and 11 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When a card in your deck mentions it</dd></div><div><dt>Theirs</dt><dd>When a card they&#x27;ve shown mentions it</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DRUID ROGUE SHAMAN" data-find="jade golem jade chieftain jade behemoth jade idol jade shuriken jade swarmer jade lightning jade blossom jade spirit jade claws aya blackpaw jade telegram">
+            <div class="ctr-top" data-art="CFM_712_t01"><h3>Jade Golem</h3><span class="ctr-who">Druid · Rogue · Shaman</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The size of your next Jade Golem.</p><p class="ctr-cards">Cards that mention it, like Jade Chieftain · Jade Behemoth · Jade Idol, and 8 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When a card in your deck mentions it</dd></div><div><dt>Theirs</dt><dd>When a card they&#x27;ve shown mentions it</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DEATHKNIGHT MAGE NEUTRAL PALADIN ROGUE SHAMAN WARLOCK WARRIOR" data-find="excavate tier digging straight down shroomscavate fossilized kaleidosaur kobold miner burrow buster cryopreservation skeleton crew reinforced plating reap what you sow smokestack blast charge bloodrock co. shovel drilly the kid blastmage miner mo&#x27;arg drillfist sir finley, the intrepid bounty board pile of bones badlands brawler harrowing ox slagmaw the slumbering antique flinger reliquary researcher tram conductor gerry">
+            <div class="ctr-top" data-art="DEEP_009"><h3>Excavate Tier</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The rarity of your next Excavate treasure. Hover it for the treasures it can be.</p><p class="ctr-cards">Cards that mention it, like Digging Straight Down · Shroomscavate · Fossilized Kaleidosaur, and 21 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When a card in your deck mentions it</dd></div><div><dt>Theirs</dt><dd>When a card they&#x27;ve shown mentions it</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="PRIEST ROGUE SHAMAN WARLOCK WARRIOR" data-find="invoked galakrond, the wretched galakrond, the nightmare galakrond, the tempest galakrond, the unbreakable galakrond, the unspeakable">
+            <div class="ctr-top" data-art="DRG_600"><h3>Invoked</h3><span class="ctr-who">Priest · Rogue · +3</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Times you&#x27;ve invoked Galakrond.</p><p class="ctr-cards">Galakrond, the Wretched · Galakrond, the Nightmare · Galakrond, the Tempest, and 2 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL" data-find="c&#x27;thun c&#x27;thun">
+            <div class="ctr-top" data-art="OG_280"><h3>C&#x27;Thun</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">C&#x27;Thun&#x27;s Attack and Health, with every buff it&#x27;s had.</p><p class="ctr-cards">C&#x27;Thun</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 3</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL" data-find="c&#x27;thun&#x27;s powers c&#x27;thun, eye of the empire">
+            <div class="ctr-top" data-art="BE_013"><h3>C&#x27;Thun&#x27;s powers</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">C&#x27;Thun&#x27;s four abilities you&#x27;ve triggered this game.</p><p class="ctr-cards">C&#x27;Thun, Eye of the Empire</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="SHAMAN" data-find="overloaded haywire hornswog">
+            <div class="ctr-top" data-art="END_030"><h3>Overloaded</h3><span class="ctr-who">Shaman</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Mana Crystals you&#x27;ve Overloaded this game.</p><p class="ctr-cards">Haywire Hornswog</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Not shown</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="WARLOCK" data-find="abyssal curse abyssal wave sira&#x27;kess cultist dragged below za&#x27;qul">
+            <div class="ctr-top" data-art="TSC_955t"><h3>Abyssal Curse</h3><span class="ctr-who">Warlock</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The damage of the next Abyssal Curse.</p><p class="ctr-cards">Abyssal Wave · Sira&#x27;kess Cultist · Dragged Below, and 1 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL" data-find="kil&#x27;jaeden kil&#x27;jaeden">
+            <div class="ctr-top" data-art="GDB_145"><h3>Kil&#x27;jaeden</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">What the portal&#x27;s Demons have gained so far.</p><p class="ctr-cards">Kil&#x27;jaeden</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="PALADIN" data-find="golakka depths dive the golakka depths">
+            <div class="ctr-top" data-art="TLC_426"><h3>Golakka Depths</h3><span class="ctr-who">Paladin</span></div>
+            <div class="ctr-body"><p class="ctr-desc">What Dive the Golakka Depths gives the Murlocs you summon.</p><p class="ctr-cards">Dive the Golakka Depths</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="PRIEST" data-find="moon cycle aviana, elune&#x27;s chosen">
+            <div class="ctr-top" data-art="EDR_895"><h3>Moon Cycle</h3><span class="ctr-who">Priest</span></div>
+            <div class="ctr-body"><p class="ctr-desc">How far Aviana&#x27;s lunar cycle has come, out of three turns.</p><p class="ctr-cards">Aviana, Elune&#x27;s Chosen</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="WARLOCK" data-find="wheel of death wheel of death!!!">
+            <div class="ctr-top" data-art="TOY_529"><h3>Wheel of DEATH</h3><span class="ctr-who">Warlock</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Turns left before it destroys the enemy hero.</p><p class="ctr-cards">Wheel of DEATH!!!</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="HUNTER" data-find="extra companions talya earthstrider">
+            <div class="ctr-top" data-art="MEND_304"><h3>Extra companions</h3><span class="ctr-who">Hunter</span></div>
+            <div class="ctr-body"><p class="ctr-desc">How many more Animal Companions your cards summon.</p><p class="ctr-cards">Talya Earthstrider</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="MAGE" data-find="leyline effect the arcanomicon mystic runesaber">
+            <div class="ctr-top" data-art="MEND_505"><h3>Leyline effect</h3><span class="ctr-who">Mage</span></div>
+            <div class="ctr-body"><p class="ctr-desc">How much stronger your Leylines have grown.</p><p class="ctr-cards">The Arcanomicon · Mystic Runesaber</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="MAGE" data-find="leyline triggers surge needle the arcanomicon">
+            <div class="ctr-top" data-art="MEND_503"><h3>Leyline triggers</h3><span class="ctr-who">Mage</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Extra times your Leylines trigger.</p><p class="ctr-cards">Surge Needle · The Arcanomicon</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL SHAMAN" data-find="asteroid damage asteroid bolide behemoth">
+            <div class="ctr-top" data-art="GDB_430"><h3>Asteroid damage</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The damage each Asteroid deals.</p><p class="ctr-cards">Asteroid · Bolide Behemoth</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="PALADIN" data-find="holy spells flickering lightbot">
+            <div class="ctr-top" data-art="MIS_918"><h3>Holy spells</h3><span class="ctr-who">Paladin</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Holy spells you&#x27;ve played this game.</p><p class="ctr-cards">Flickering Lightbot</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="MAGE" data-find="5+ cost spells dragoncaller alanna">
+            <div class="ctr-top" data-art="LOOT_535"><h3>5+ Cost spells</h3><span class="ctr-who">Mage</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Spells costing (5) or more you&#x27;ve played this game.</p><p class="ctr-cards">Dragoncaller Alanna</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Not shown</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="PALADIN" data-find="paladin cards lightray">
+            <div class="ctr-top" data-art="TID_077"><h3>Paladin cards</h3><span class="ctr-who">Paladin</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Paladin cards you&#x27;ve played this game.</p><p class="ctr-cards">Lightray</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL ROGUE" data-find="played this turn frostwolf warmaster spectral pillager scribbling stenographer sinstone graveyard necrolord draka prize plunderer edwin vancleef everburning phoenix defias wannabe biteweed shadow sculptor">
+            <div class="ctr-top" data-art="AV_134"><h3>Played this turn</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Cards you&#x27;ve played this turn.</p><p class="ctr-cards">Frostwolf Warmaster · Spectral Pillager · Scribbling Stenographer, and 8 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Not shown</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="MAGE" data-find="not from your deck techysaurus">
+            <div class="ctr-top" data-art="DINO_409"><h3>Not from your deck</h3><span class="ctr-who">Mage</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Cards you&#x27;ve played that didn&#x27;t start in your deck.</p><p class="ctr-cards">Techysaurus</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Not shown</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL PRIEST" data-find="dragons played kazakusan timewinder zarimi">
+            <div class="ctr-top" data-art="ONY_005"><h3>Dragons played</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Dragons you&#x27;ve played this game.</p><p class="ctr-cards">Kazakusan · Timewinder Zarimi</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 2</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL SHAMAN WARRIOR" data-find="minion types power slider the one-amalgam band spirit of the mountain mountain map">
+            <div class="ctr-top" data-art="ETC_408"><h3>Minion types</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Minion types among the minions you&#x27;ve played. An Amalgam fills one more.</p><p class="ctr-cards">Power Slider · The One-Amalgam Band · Spirit of the Mountain, and 1 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 2</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="ROGUE" data-find="pogo-hopper pogo-hopper">
+            <div class="ctr-top" data-art="BOT_283"><h3>Pogo-Hopper</h3><span class="ctr-who">Rogue</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The size of your next Pogo-Hopper.</p><p class="ctr-cards">Pogo-Hopper</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL" data-find="chaotic tendril chaotic tendril">
+            <div class="ctr-top" data-art="YOG_514"><h3>Chaotic Tendril</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The Cost of the spell your next Chaotic Tendril casts.</p><p class="ctr-cards">Chaotic Tendril</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DEMONHUNTER" data-find="void souls stardust scythe void soul vicious voidscale void blast">
+            <div class="ctr-top" data-art="JAIL_730"><h3>Void Souls</h3><span class="ctr-who">Demon Hunter</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Void Souls you&#x27;ve played, each improving the next.</p><p class="ctr-cards">Stardust Scythe · Void Soul · Vicious Voidscale, and 1 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="HUNTER" data-find="discovers alien encounters">
+            <div class="ctr-top" data-art="GDB_237"><h3>Discovers</h3><span class="ctr-who">Hunter</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Discover cards you&#x27;ve played this game.</p><p class="ctr-cards">Alien Encounters</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 2</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="ROGUE" data-find="played for (2) lotus troublemaker jade guardians">
+            <div class="ctr-top" data-art="JAIL_470"><h3>Played for (2)</h3><span class="ctr-who">Rogue</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Cards you&#x27;ve played for (2) this game.</p><p class="ctr-cards">Lotus Troublemaker · Jade Guardians</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 3</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL" data-find="mana on minions y&#x27;shaarj, titan bane">
+            <div class="ctr-top" data-art="BE_784"><h3>Mana on minions</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Mana you&#x27;ve spent on minions this game, out of Y&#x27;Shaarj&#x27;s 30.</p><p class="ctr-cards">Y&#x27;Shaarj, Titan Bane</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 21</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DRUID" data-find="beasts summoned knight of the wild frostsaber matriarch">
+            <div class="ctr-top" data-art="AT_041"><h3>Beasts summoned</h3><span class="ctr-who">Druid</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Beasts you&#x27;ve summoned this game.</p><p class="ctr-cards">Knight of the Wild · Frostsaber Matriarch</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Not shown</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DRUID" data-find="dragons summoned fye, the setting sun">
+            <div class="ctr-top" data-art="WW_825"><h3>Dragons summoned</h3><span class="ctr-who">Druid</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Dragons you&#x27;ve summoned this game.</p><p class="ctr-cards">Fye, the Setting Sun</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 2</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL" data-find="deathrattles summoned n&#x27;zoth, dream&#x27;s end">
+            <div class="ctr-top" data-art="BE_017"><h3>Deathrattles summoned</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Deathrattle minions you&#x27;ve summoned this game.</p><p class="ctr-cards">N&#x27;Zoth, Dream&#x27;s End</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 5</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL" data-find="cards drawn playhouse giant">
+            <div class="ctr-top" data-art="TOY_530"><h3>Cards drawn</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Cards you&#x27;ve drawn this game.</p><p class="ctr-cards">Playhouse Giant</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Not shown</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DEMONHUNTER ROGUE" data-find="drawn this turn irebound brute lion&#x27;s frenzy everything must go! momentum argunite golem mindbender">
+            <div class="ctr-top" data-art="SW_037"><h3>Drawn this turn</h3><span class="ctr-who">Demon Hunter · Rogue</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Cards you&#x27;ve drawn this turn.</p><p class="ctr-cards">Irebound Brute · Lion&#x27;s Frenzy · Everything Must Go!, and 3 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Not shown</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DEATHKNIGHT" data-find="all minions died reska, the pit boss">
+            <div class="ctr-top" data-art="WW_373"><h3>All minions died</h3><span class="ctr-who">Death Knight</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Minions that have died this game, on both sides.</p><p class="ctr-cards">Reska, the Pit Boss</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Not shown</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DEATHKNIGHT DEMONHUNTER DRUID" data-find="died this turn volcanic lumberer remnant of rage">
+            <div class="ctr-top" data-art="BRM_009"><h3>Died this turn</h3><span class="ctr-who">Death Knight · Demon Hunter · Druid</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Minions that have died this turn, on both sides.</p><p class="ctr-cards">Volcanic Lumberer · Remnant of Rage</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Not shown</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL" data-find="elwynn boars died elwynn boar">
+            <div class="ctr-top" data-art="SW_075"><h3>Elwynn Boars died</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Your Elwynn Boars that have died this game.</p><p class="ctr-cards">Elwynn Boar</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL" data-find="archmages died captured archmage">
+            <div class="ctr-top" data-art="JAIL_974"><h3>Archmages died</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Your Captured Archmages that have died this game.</p><p class="ctr-cards">Captured Archmage</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="WARRIOR" data-find="ysondre died ysondre">
+            <div class="ctr-top" data-art="EDR_465"><h3>Ysondre died</h3><span class="ctr-who">Warrior</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Times your Ysondre has died this game.</p><p class="ctr-cards">Ysondre</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="PRIEST" data-find="astral automaton astral automaton">
+            <div class="ctr-top" data-art="TTN_401"><h3>Astral Automaton</h3><span class="ctr-who">Priest</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The size of your next Astral Automaton.</p><p class="ctr-cards">Astral Automaton</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DRUID" data-find="jade display jade display">
+            <div class="ctr-top" data-art="TOY_803"><h3>Jade Display</h3><span class="ctr-who">Druid</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The size of your Jade Displays.</p><p class="ctr-cards">Jade Display</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="PALADIN" data-find="libram discount libram of justice aldor attendant libram of hope libram of wisdom libram of clarity libram of divinity libram of faith libram of judgment">
+            <div class="ctr-top" data-art="BT_011"><h3>Libram discount</h3><span class="ctr-who">Paladin</span></div>
+            <div class="ctr-body"><p class="ctr-desc">How much less your Librams cost.</p><p class="ctr-cards">Libram of Justice · Aldor Attendant · Libram of Hope, and 5 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="PALADIN" data-find="silver hand recruits brash battlemaster resilient savior emboldening blade">
+            <div class="ctr-top" data-art="MEND_800"><h3>Silver Hand Recruits</h3><span class="ctr-who">Paladin</span></div>
+            <div class="ctr-body"><p class="ctr-desc">What your Silver Hand Recruits gain.</p><p class="ctr-cards">Brash Battlemaster · Resilient Savior · Emboldening Blade</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="MAGE" data-find="leyline discount ley walker the arcanomicon">
+            <div class="ctr-top" data-art="MEND_501"><h3>Leyline discount</h3><span class="ctr-who">Mage</span></div>
+            <div class="ctr-body"><p class="ctr-desc">How much less your Leylines cost.</p><p class="ctr-cards">Ley Walker · The Arcanomicon</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="SHAMAN" data-find="attacks muradin&#x27;s last stand">
+            <div class="ctr-top" data-art="CATA_568"><h3>Attacks</h3><span class="ctr-who">Shaman</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Times your characters have attacked this game.</p><p class="ctr-cards">Muradin&#x27;s Last Stand</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Not shown</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DRUID" data-find="infest the scullery infest the scullery">
+            <div class="ctr-top" data-art="JAIL_200"><h3>Infest the Scullery</h3><span class="ctr-who">Druid</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Your hero&#x27;s attacks this game, which improve Infest the Scullery.</p><p class="ctr-cards">Infest the Scullery</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="MAGE NEUTRAL SHAMAN" data-find="elemental streak elemental allies azerite giant skarr, the catastrophe overflow surger">
+            <div class="ctr-top" data-art="DRG_324"><h3>Elemental streak</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Turns in a row you&#x27;ve played an Elemental.</p><p class="ctr-cards">Elemental Allies · Azerite Giant · Skarr, the Catastrophe, and 1 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 3</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="PALADIN" data-find="spells on your side sea shanty">
+            <div class="ctr-top" data-art="VAC_558"><h3>Spells on your side</h3><span class="ctr-who">Paladin</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Spells you&#x27;ve cast on your own characters this game.</p><p class="ctr-cards">Sea Shanty</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="WARLOCK" data-find="fatigue baritone imp crescendo crazed conductor curse of agony encroaching insanity">
+            <div class="ctr-top" data-art="ETC_068"><h3>Fatigue</h3><span class="ctr-who">Warlock</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The damage of your next fatigue draw.</p><p class="ctr-cards">Baritone Imp · Crescendo · Crazed Conductor, and 2 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DEATHKNIGHT" data-find="blood runes g&#x27;huun">
+            <div class="ctr-top" data-art="BE_287"><h3>Blood runes</h3><span class="ctr-who">Death Knight</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Blood runes on the cards you&#x27;ve played this game.</p><p class="ctr-cards">G&#x27;huun</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 6</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DRUID NEUTRAL" data-find="imbued hamuul runetotem malorne the waywatcher">
+            <div class="ctr-top" data-art="EDR_845"><h3>Imbued</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Times your Hero Power has been Imbued.</p><p class="ctr-cards">Hamuul Runetotem · Malorne the Waywatcher</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="WARLOCK" data-find="rafaams played timethief rafaam">
+            <div class="ctr-top" data-art="TIME_005"><h3>Rafaams played</h3><span class="ctr-who">Warlock</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The different Rafaams you&#x27;ve played, out of ten.</p><p class="ctr-cards">Timethief Rafaam</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DRUID MAGE PRIEST ROGUE" data-find="protoss discount photon cannon artanis sentry">
+            <div class="ctr-top" data-art="SC_753"><h3>Protoss discount</h3><span class="ctr-who">Druid · Mage · +2</span></div>
+            <div class="ctr-body"><p class="ctr-desc">How much less your Protoss minions cost.</p><p class="ctr-cards">Photon Cannon · Artanis · Sentry</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="MAGE PRIEST" data-find="protoss spells colossus mothership">
+            <div class="ctr-top" data-art="SC_758"><h3>Protoss spells</h3><span class="ctr-who">Mage · Priest</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Protoss spells you&#x27;ve cast this game.</p><p class="ctr-cards">Colossus · Mothership</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 2</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="PRIEST" data-find="tyrande tyrande">
+            <div class="ctr-top" data-art="EDR_464"><h3>Tyrande</h3><span class="ctr-who">Priest</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Spells cast twice so far, out of Tyrande&#x27;s three.</p><p class="ctr-cards">Tyrande</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards, or once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="NEUTRAL" data-find="ceaseless expanse the ceaseless expanse">
+            <div class="ctr-top" data-art="GDB_142"><h3>Ceaseless Expanse</h3><span class="ctr-who">Any class</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Cards drawn, played or destroyed on either side: each takes (1) off it.</p><p class="ctr-cards">The Ceaseless Expanse</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Not shown</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="PALADIN" data-find="anachronos anachronos">
+            <div class="ctr-top" data-art="RLK_919"><h3>Anachronos</h3><span class="ctr-who">Paladin</span></div>
+            <div class="ctr-body"><p class="ctr-desc">While the minions it sent away are gone: the turns gone by, and who&#x27;s coming back.</p><p class="ctr-cards">Anachronos</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>Once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="SHAMAN" data-find="ashalon spirit of the mountain">
+            <div class="ctr-top" data-art="TLC_229t14"><h3>Ashalon</h3><span class="ctr-who">Shaman</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The two Adaptations every minion you play gets from now on.</p><p class="ctr-cards">Spirit of the Mountain</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>Once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="HUNTER" data-find="animal companion animal companion call of the wild open the cages broll bearmantle to my side! tame pet spiritspeaker migrating elekk roam free patchwork pals">
+            <div class="ctr-top" data-art="CORE_NEW1_031"><h3>Animal Companion</h3><span class="ctr-who">Hunter</span></div>
+            <div class="ctr-body"><p class="ctr-desc">The Cost of your next Animal Companion, and the Beasts it can be.</p><p class="ctr-cards">Animal Companion · Call of the Wild · Open the Cages, and 7 more</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>Once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="WARLOCK" data-find="damage on your turns imprisoned horror party planner vona">
+            <div class="ctr-top" data-art="TTN_462"><h3>Damage on your turns</h3><span class="ctr-who">Warlock</span></div>
+            <div class="ctr-body"><p class="ctr-desc">Damage you&#x27;ve taken on your own turns this game.</p><p class="ctr-cards">Imprisoned Horror · Party Planner Vona</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>When your deck has one of its cards</dd></div><div><dt>Theirs</dt><dd>Once it reaches 8</dd></div></dl></div>
+          </li>
+          <li class="ctr" data-cls="DEATHKNIGHT DEMONHUNTER ROGUE SHAMAN WARLOCK WARRIOR" data-find="deathwing discount deathwing, worldbreaker ultraxion">
+            <div class="ctr-top" data-art="CATA_497"><h3>Deathwing discount</h3><span class="ctr-who">Death Knight · Demon Hunter · +4</span></div>
+            <div class="ctr-body"><p class="ctr-desc">How much your Ultraxions have taken off Deathwing.</p><p class="ctr-cards">Deathwing, Worldbreaker · Ultraxion</p><dl class="ctr-rules"><div><dt>Yours</dt><dd>Once it counts something</dd></div><div><dt>Theirs</dt><dd>Once it counts something</dd></div></dl></div>
+          </li>
+        </ul>
+        <div class="ctr-none" data-ctr-none hidden>
+          <p><b>No counter matches.</b> Try a card's name, or another class.</p>
+          <button class="btn" type="button" data-ctr-reset>Show them all</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap feature" id="battlegrounds">
+      <h2 class="band reveal">In Battlegrounds</h2>
+      <div class="panel solo reveal">
+        <p class="lists-lead">By your hero, instead of the usual ones. Each shows once it matters: a value above the usual, and for some a card on your board that uses it.</p>
+        <ul class="ctr-grid bg">
+          <li class="ctr" data-find="ancestral automaton ancestral automaton auto assembler automaton portrait">
+            <div class="ctr-top" data-art="BG_TTN_401"><h3>Ancestral Automaton</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">The size of your next Ancestral Automaton.</p><p class="ctr-cards">Ancestral Automaton · Auto Assembler · Automaton Portrait</p></div>
+          </li>
+          <li class="ctr" data-find="beetle beetle buzzing vermin forest rover turquoise skitterer runed progenitor nest swarmer silky shimmermoth">
+            <div class="ctr-top" data-art="BG28_603t"><h3>Beetle</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">The size of your next Beetle.</p><p class="ctr-cards">Beetle · Buzzing Vermin · Forest Rover, and 4 more</p></div>
+          </li>
+          <li class="ctr" data-find="blood gem barrage blood gem barrage briarback drummer razorfen flapper">
+            <div class="ctr-top" data-art="BG34_689"><h3>Blood Gem Barrage</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">What Blood Gem Barrage&#x27;s gems give on top.</p><p class="ctr-cards">Blood Gem Barrage · Briarback Drummer · Razorfen Flapper</p></div>
+          </li>
+          <li class="ctr" data-find="blood gem blood gem crater miner gem day fearless foodie sanguine refiner sanguine champion">
+            <div class="ctr-top" data-art="BG20_GEM"><h3>Blood Gem</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">What a Blood Gem gives, +1/+1 to begin with.</p><p class="ctr-cards">Blood Gem · Crater Miner · Gem Day, and 3 more</p></div>
+          </li>
+          <li class="ctr" data-find="deity joyous drifting sacrifice vicious mindslasher brain rotter cutthroat k&#x27;thir faceless converter the shadow of doubt harbinger aph&#x27;lass sha of fear energizing chamber">
+            <div class="ctr-top" data-art="BG36_110"><h3>Deity</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">The Deity&#x27;s size, once it&#x27;s grown or you have Aberrations for it.</p><p class="ctr-cards">Joyous · Drifting Sacrifice · Vicious Mindslasher, and 7 more</p></div>
+          </li>
+          <li class="ctr" data-find="elemental stats sand swirler glowing cinder">
+            <div class="ctr-top" data-art="BG32_841"><h3>Elemental stats</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">The extra stats your Elementals have this game.</p><p class="ctr-cards">Sand Swirler · Glowing Cinder</p></div>
+          </li>
+          <li class="ctr" data-find="tavern elementals nomi, kitchen nightmare dazzling lightspawn dancing barnstormer living azerite dune dweller blazing greasefire align the elements">
+            <div class="ctr-top" data-art="BGS_104"><h3>Tavern Elementals</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">What Elementals in the Tavern gain.</p><p class="ctr-cards">Nomi, Kitchen Nightmare · Dazzling Lightspawn · Dancing Barnstormer, and 4 more</p></div>
+          </li>
+          <li class="ctr" data-find="eternal knight eternal knight eternal summoner">
+            <div class="ctr-top" data-art="BG25_008"><h3>Eternal Knight</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">The size of your next Eternal Knight: +1/+1 for each one that died.</p><p class="ctr-cards">Eternal Knight · Eternal Summoner</p></div>
+          </li>
+          <li class="ctr" data-find="free refreshes refreshing anomaly ghostly ymirjar leaf through the pages wyvern outrider">
+            <div class="ctr-top" data-art="BGS_116"><h3>Free refreshes</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">Free refreshes you have left.</p><p class="ctr-cards">Refreshing Anomaly · Ghostly Ymirjar · Leaf Through the Pages, and 1 more</p></div>
+          </li>
+          <li class="ctr" data-find="gold next turn southsea busker overconfidence grace farsail accord-o-tron record smuggler careful investment private investigator">
+            <div class="ctr-top" data-art="BG28_800"><h3>Gold next turn</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">Extra gold next turn, and with Overconfidence what a win would add.</p><p class="ctr-cards">Southsea Busker · Overconfidence · Grace Farsail, and 4 more</p></div>
+          </li>
+          <li class="ctr" data-find="demon fodder next refresh demon fodder laboratory assistant woodland defiler twisted wrathguard">
+            <div class="ctr-top" data-art="BG35_150t"><h3>Demon Fodder next refresh</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">Demon Fodder in your next refresh.</p><p class="ctr-cards">Demon Fodder · Laboratory Assistant · Woodland Defiler, and 1 more</p></div>
+          </li>
+          <li class="ctr" data-find="spells for nagas thaumaturgist arcane cannoneer showy cyclist groundbreaker">
+            <div class="ctr-top" data-art="BG31_924"><h3>Spells for Nagas</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">Tavern spells cast, for the Nagas that grow every third one.</p><p class="ctr-cards">Thaumaturgist · Arcane Cannoneer · Showy Cyclist, and 1 more</p></div>
+          </li>
+          <li class="ctr" data-find="tavern minion buff worgen executive waveling en-djinn blazer prehistoric tinkerer easterly winds">
+            <div class="ctr-top" data-art="BG34_856"><h3>Tavern minion buff</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">What minions in the Tavern gain.</p><p class="ctr-cards">Worgen Executive · Waveling · En-Djinn Blazer, and 2 more</p></div>
+          </li>
+          <li class="ctr" data-find="tavern spells intrepid botanist blue whelp shoalfin mystic enchanted sentinel friendly geist humon&#x27;gozz tranquil meditative felfire conjurer">
+            <div class="ctr-top" data-art="BG28_168"><h3>Tavern spells</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">What Tavern spells give on top.</p><p class="ctr-cards">Intrepid Botanist · Blue Whelp · Shoalfin Mystic, and 5 more</p></div>
+          </li>
+          <li class="ctr" data-find="undead nerubian deathswarmer anub&#x27;arak, nerubian king dustbone devastator plaguerunner champion of the primus butchering forsaken weaver">
+            <div class="ctr-top" data-art="BG25_011"><h3>Undead</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">The Attack your Undead gain this game.</p><p class="ctr-cards">Nerubian Deathswarmer · Anub&#x27;arak, Nerubian King · Dustbone Devastator, and 4 more</p></div>
+          </li>
+          <li class="ctr" data-find="volumizers green volumizer red volumizer blue volumizer auto accelerator conveyor construct apexis guardian">
+            <div class="ctr-top" data-art="BG34_170t"><h3>Volumizers</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">What your Volumizers give.</p><p class="ctr-cards">Green Volumizer · Red Volumizer · Blue Volumizer, and 3 more</p></div>
+          </li>
+          <li class="ctr" data-find="whelps burgeoning whelp twilight whelp blue whelp">
+            <div class="ctr-top" data-art="BG34_630t"><h3>Whelps</h3></div>
+            <div class="ctr-body"><p class="ctr-desc">What your Whelps gain.</p><p class="ctr-cards">Burgeoning Whelp · Twilight Whelp · Blue Whelp</p></div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap more-pages" aria-labelledby="more-title">
+      <h2 class="more-title" id="more-title">More of the tracker</h2>
+      <div class="tiles">
+      <a class="tile art-tile reveal" href="/overlay" data-art-lg="CS2_029"><span class="tile-cap"><b>Overlay</b>Both decks, over the game</span></a>
+      <a class="tile art-tile reveal" href="/battlegrounds" data-art-lg="BG25_008"><span class="tile-cap"><b>Battlegrounds</b>Bob's Buddy, last boards, the lobby</span></a>
+      <a class="tile art-tile reveal" href="/mulligan" data-art-lg="CS2_037"><span class="tile-cap"><b>Mulligan guide</b>Your best keeps, from your games</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div class="foot-brand">
+        <a class="brand" href="/"><img src="/favicon.svg" alt="" width="30" height="30"><span>HS Tracker<small>a free deck tracker</small></span></a>
+        <div class="social">
+          <a data-github href="https://github.com/outscaledcoder/HSDT" aria-label="HS Tracker on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg></a>
+          <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases" aria-label="Releases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <a data-github="/issues" href="https://github.com/outscaledcoder/HSDT/issues" aria-label="Report a problem"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7.5v5.5M12 16.5h.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></a>
+        </div>
+        <p>Not affiliated with or endorsed by Blizzard Entertainment or HearthSim. Hearthstone is a trademark of Blizzard Entertainment, Inc. Card data and art: <a href="https://hearthstonejson.com">HearthstoneJSON</a>.</p>
+        <p>This site sets no cookies and collects nothing.</p>
+      </div>
+      <nav class="foot-links" aria-label="Footer">
+        <div>
+          <p>The tracker</p>
+          <a href="/overlay">Overlay</a>
+          <a href="/counters">Counters</a>
+          <a href="/mulligan">Mulligan guide</a>
+          <a href="/battlegrounds">Battlegrounds</a>
+          <a href="/decks">Decks &amp; stats</a>
+        </div>
+        <div>
+          <p>Help</p>
+          <a class="hot" href="/download">Download</a>
+          <a href="/download#install">Install</a>
+          <a href="/help">Questions</a>
+          <a href="/#about">About</a>
+          <a data-github="/issues" href="https://github.com/outscaledcoder/HSDT/issues">Report a problem</a>
+        </div>
+        <div>
+          <p>Project</p>
+          <a data-github href="https://github.com/outscaledcoder/HSDT">Source code</a>
+          <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases">All releases</a>
+          <a href="https://hearthstonejson.com">HearthstoneJSON</a>
+        </div>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="/main.js"></script>
+</body>
+</html>

@@ -156,14 +156,20 @@ To publish a version: raise `version` in `Cargo.toml`, commit, and push a tag
 (`.github/workflows/release.yml`) checks the tag against `Cargo.toml`, runs the tests,
 builds `hs-tracker.exe` and attaches it to a new release.
 
-### The download page
+### The website
 
-`site/` is the tracker's download page: what it does, screenshots, install steps and
-questions, with a button for the latest release's `.exe` (the repository is set on its
-`<html data-repo="owner/repo">`). It's hosted on **Cloudflare Pages** at https://hsdt.pages.dev (project `hsdt`):
-to publish a change, run `npx wrangler pages deploy site --project-name hsdt --branch
-master` (after `npx wrangler login` once). To preview it, open `site/index.html` in a
-browser.
+`site/` is the tracker's website, one page per part of the tracker: the home page
+(`index.html`), `overlay`, `counters`, `mulligan`, `battlegrounds`, `decks`, `download`
+and `help`, plus `404.html`. They share `style.css` and `main.js`, and link to each other
+with clean addresses (`/counters`, not `/counters.html`). The top bar and the footer are
+written out in each page, so a change to them goes in every file. The download buttons
+point at the latest release's `.exe` (the repository is set on each page's
+`<html data-repo="owner/repo">`).
+
+It's hosted on **Cloudflare Pages** at https://hsdt.pages.dev (project `hsdt`): to
+publish a change, run `npx wrangler pages deploy site --project-name hsdt --branch
+master` (after `npx wrangler login` once). To preview it, run `npx wrangler pages dev
+site`: opening the files straight from the disk breaks the links between pages.
 
 ### Translations
 

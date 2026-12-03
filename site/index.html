@@ -5,38 +5,48 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HS Tracker · a free Hearthstone deck tracker</title>
   <meta name="description" content="A free Hearthstone deck tracker for Windows, laid out like Hearthstone Deck Tracker: your deck and the opponent's cards over the game, secrets, all 66 of HDT's counters, a mulligan guide from your own games, Bob's Buddy odds in Battlegrounds, a deck editor and full stats.">
-  <meta name="theme-color" content="#2b1c5c">
+  <link rel="canonical" href="https://hsdt.pages.dev/">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HS Tracker">
   <meta property="og:title" content="HS Tracker · a free Hearthstone deck tracker">
   <meta property="og:description" content="Your deck, their cards, every turn. HDT's overlay, counters and Battlegrounds tools, in a single program for Windows.">
   <meta property="og:image" content="https://hsdt.pages.dev/img/window-dark.jpg">
   <meta property="og:url" content="https://hsdt.pages.dev/">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css">
-  <script>document.documentElement.classList.add("js")</script>
+  <meta name="theme-color" content="#2b1c5c">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script>
+    document.documentElement.classList.add("js");
+    try { if (sessionStorage.getItem("hst-notice") === "0.1.1") document.documentElement.classList.add("no-notice"); } catch (e) {}
+  </script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="top">
-    <nav class="wrap nav" aria-label="Main">
-      <a class="brand" href="#top"><img src="favicon.svg" alt="" width="30" height="30"><span>HS Tracker<small>a free deck tracker</small></span></a>
-      <div class="links">
-        <a href="#features"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Overlay</a>
-        <a href="#battlegrounds"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/></svg>Battlegrounds</a>
-        <a href="#screens"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8"/></svg>Screens</a>
-        <a href="#install"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install</a>
-        <a href="#faq"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6M12 17h.01"/></svg>Questions</a>
+    <nav class="wrap nav" aria-label="Main" data-nav>
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="30" height="30"><span>HS Tracker<small>a free deck tracker</small></span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links" data-menu><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="m-open" d="M4 7h16M4 12h16M4 17h16"/><path class="m-close" d="M6 6l12 12M18 6L6 18"/></svg><span>Menu</span></button>
+      <div class="links" id="nav-links">
+        <a href="/overlay"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Overlay</a>
+        <a href="/counters"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4L7.5 20M16.5 4l-2 16M4.5 9h15M3.5 15h15"/></svg>Counters</a>
+        <a href="/mulligan"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 12a8 8 0 0 1-14 5.3L4 15M20 4v5h-5M4 20v-5h5"/></svg>Mulligan<span class="tag">New</span></a>
+        <a href="/battlegrounds"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/></svg>Battlegrounds</a>
+        <a href="/decks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="12" height="14" rx="2"/><path d="M8 3.5h9.5A2.5 2.5 0 0 1 20 6v12"/></svg>Decks &amp; stats</a>
+        <a href="/help"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6M12 17h.01"/></svg>Help</a>
       </div>
-      <a class="nav-cta" data-download href="#install">Download</a>
+      <a class="nav-cta" href="/download">Download</a>
     </nav>
-    <p class="notice">New in 0.1.1: a mulligan guide from your own games, and a sharper Bob's Buddy. <a data-github="/releases/latest" href="#">See what's new</a></p>
+    <div class="notice" data-notice>
+      <p>New in 0.1.1: a mulligan guide from your own games, and a sharper Bob's Buddy. <a data-github="/releases/latest" href="/download">See what's new</a></p>
+      <button class="notice-x" type="button" data-dismiss aria-label="Hide this notice"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
   </header>
 
   <main id="main">
-    <!-- The banner: split on a slant, the overlay floating on the right. -->
+    <!-- The banner: split on a slant, the overlay and a stream of numbers on the right. -->
     <section class="wrap promo" id="top">
       <div class="promo-text">
         <h1 class="reveal" data-split data-accent="2">Your deck, their cards, every turn.</h1>
@@ -46,11 +56,11 @@
           <li>Bob's Buddy's odds as each Battlegrounds combat starts</li>
         </ul>
         <div class="cta reveal">
-          <a class="button" data-download href="#install">
+          <a class="button" data-download href="/download">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
             <span>Download for Windows</span>
           </a>
-          <a class="textlink" data-github href="#">See the code on GitHub <span aria-hidden="true">→</span></a>
+          <a class="textlink" href="/overlay">What it shows <span aria-hidden="true">→</span></a>
         </div>
         <p class="meta reveal"><span data-version>Latest release</span> · free · no account</p>
       </div>
@@ -69,101 +79,125 @@
           </ol>
           <div class="demo-counts"><span title="Cards in hand">✋ <b data-hand>3</b></span><span title="Cards left in the deck">▤ <b data-left>13</b></span></div>
         </div>
-        <ul class="chips" aria-hidden="true">
+        <ul class="chips" data-chips aria-hidden="true">
           <li><i class="c-v">✦</i>Corpses <b>7</b></li>
           <li><i class="c-g">%</i>Draw <b>15.4%</b></li>
           <li><i class="c-v">?</i>Secrets <b>3 left</b></li>
           <li><i class="c-g">⚔</i>Win <b>62.4%</b></li>
           <li><i class="c-v">✦</i>Spells cast <b>12</b></li>
-          <li><i class="c-g">M</i>Kept <b>71%</b></li>
+          <li><i class="c-g">M</i>Kept <b>88%</b></li>
+          <li><i class="c-v">✦</i>Excavate <b>Rare</b></li>
+          <li><i class="c-g">⚔</i>Lethal <b>3.2%</b></li>
+          <li><i class="c-v">✦</i>C'Thun <b>14/14</b></li>
+          <li><i class="c-g">M</i>Won with it <b>64%</b></li>
+          <li><i class="c-v">✦</i>Elemental streak <b>3</b></li>
+          <li><i class="c-g">▤</i>Cards left <b>13</b></li>
+          <li><i class="c-v">✦</i>Libram discount <b>4</b></li>
+          <li><i class="c-g">✋</i>In hand <b>4</b></li>
         </ul>
       </div>
     </section>
 
-    <!-- Cards with coloured headers, two columns. -->
+    <!-- Three cards with coloured headers: a game as it happens, a rotating spotlight, the draw odds. -->
     <section class="wrap board" aria-label="At a glance">
-      <div class="col">
-        <article class="card reveal">
-          <header class="card-head"><h2>Bob's Buddy</h2><a class="head-btn" href="#battlegrounds">How it works</a></header>
-          <div class="card-body dark">
-            <div class="bb-panel" data-bb aria-label="Bob's Buddy: the chances to win, tie and lose a combat.">
-              <span class="bb-caption">Bob's Buddy</span>
-              <div class="bb-col win"><span>Win</span><b data-bb-win>0%</b><small data-bb-wl>0% lethal</small></div>
-              <div class="bb-col tie"><span>Tie</span><b data-bb-tie>0%</b></div>
-              <div class="bb-col loss"><span>Loss</span><b data-bb-loss>0%</b><small data-bb-ll>0% lethal</small></div>
-              <div class="bb-bar" aria-hidden="true"><i data-bb-bw></i><i data-bb-bt></i><i data-bb-bl></i></div>
-            </div>
-            <p class="dark-line">Both boards, played out <b>2,000</b> times as each combat starts</p>
-            <img class="bg-board" src="img/bg-board.png" width="749" height="198" alt="An opponent's last board: six minions with their attack and health." loading="lazy">
-          </div>
-          <a class="card-btn" href="#battlegrounds">See Battlegrounds</a>
-        </article>
-
-        <article class="card reveal">
-          <header class="card-head"><h2>Draw chances</h2><span class="head-tag">Elemental Shaman · 13 left</span></header>
-          <ol class="art-rows" aria-label="The chance of drawing each card next">
-            <li data-art="CS2_037"><span class="rank">#1</span><span class="nm">Frost Shock</span><b class="up">15.4%</b></li>
-            <li data-art="CS2_045"><span class="rank">#2</span><span class="nm">Rockbiter Weapon</span><b class="up">15.4%</b></li>
-            <li data-art="CS2_039"><span class="rank">#3</span><span class="nm">Windfury</span><b class="up">15.4%</b></li>
-            <li data-art="EX1_246"><span class="rank">#4</span><span class="nm">Hex</span><b class="up">15.4%</b></li>
-            <li data-art="CS2_182"><span class="rank">#5</span><span class="nm">Chillwind Yeti</span><b class="up">15.4%</b></li>
-            <li data-art="CS2_171"><span class="rank">#6</span><span class="nm">Stonetusk Boar</span><b class="down">7.7%</b></li>
-            <li data-art="CS2_187"><span class="rank">#7</span><span class="nm">Booty Bay Bodyguard</span><b class="down">7.7%</b></li>
-            <li data-art="CS2_226"><span class="rank">#8</span><span class="nm">Frostwolf Warlord</span><b class="down">7.7%</b></li>
+      <article class="card reveal">
+        <header class="card-head"><h2>Live game</h2><button class="head-btn" type="button" data-feed-speed aria-pressed="false">Full speed</button></header>
+        <div class="card-body dark feed-body">
+          <p class="feed-top">Elemental Shaman <span>vs</span> Mage</p>
+          <p class="feed-sub">Turn <b data-feed-turn>6</b> · <b data-feed-seen>12</b> cards seen</p>
+          <ol class="feed" data-feed aria-label="Each turn's cards, newest first: yours on the left, the opponent's on the right.">
+            <li><span class="you">Booty Bay Bodyguard</span><i class="gem">5</i><b class="turn">T6</b><i class="gem">4</i><span class="them">Polymorph</span></li>
+            <li><span class="you">Hex</span><i class="gem">3</i><b class="turn">T5</b><i class="gem">4</i><span class="them">Fireball</span></li>
+            <li><span class="you">Chillwind Yeti</span><i class="gem">4</i><b class="turn">T4</b><i class="gem">4</i><span class="them">Water Elemental</span></li>
+            <li><span class="you">Rockbiter Weapon</span><i class="gem">2</i><b class="turn">T3</b><i class="gem">3</i><span class="them">Arcane Intellect</span></li>
+            <li><span class="you">Frost Shock</span><i class="gem">1</i><b class="turn">T2</b><i class="gem">2</i><span class="them">Frostbolt</span></li>
+            <li><span class="you">Stonetusk Boar</span><i class="gem">1</i><b class="turn">T1</b><i class="gem">1</i><span class="them">Mirror Image</span></li>
           </ol>
-        </article>
-      </div>
+          <p class="feed-foot">Read from Hearthstone's log as each card is played</p>
+        </div>
+        <a class="card-btn" href="/overlay#lists">What the overlay keeps</a>
+      </article>
 
-      <div class="col">
-        <article class="card green reveal">
-          <header class="card-head"><h2>In numbers</h2><a class="head-btn" data-download href="#install">Get it free</a></header>
-          <div class="card-body dark nums">
-            <div class="stat"><b data-count="66">66</b><span>counters, all of HDT's</span></div>
-            <div class="stat"><b data-count="14">14</b><span>languages for cards and the window</span></div>
-            <div class="stat"><b data-count="22">22</b><span>hotkey actions, on any keys</span></div>
-            <div class="stat"><b data-count="77">77</b><span>of 85 real combats called right</span></div>
+      <article class="card green reveal">
+        <header class="card-head"><h2>Mulligan guide <span class="tag">New</span></h2><a class="head-btn" href="/mulligan">How it works</a></header>
+        <div class="card-body spot" data-spot-cards aria-label="The mulligan guide's best keeps for this deck, one after another.">
+          <div class="spot-art" data-spot-art></div>
+          <p class="spot-lead"><i>Your best keeps, from 23 games</i></p>
+          <div class="spot-boxes">
+            <span class="roll" data-roll-a><b>#1</b></span>
+            <span class="roll" data-roll-b><b>1 mana</b></span>
           </div>
-          <a class="card-btn" href="#features">See what it does</a>
-        </article>
+          <p class="spot-name" data-spot-name>Frost Shock</p>
+          <div class="spot-foot">
+            <span>Won with it<b data-spot-won>64%</b></span>
+            <span>Kept<b data-spot-kept>88%</b></span>
+          </div>
+        </div>
+        <a class="card-btn" data-download href="/download">Download</a>
+      </article>
 
-        <a class="tile reveal" href="#screens">
-          <img src="img/editor.jpg" width="1150" height="700" alt="" loading="lazy">
-          <span class="tile-cap"><b>Deck editor</b>Build, version and import your decks</span>
-        </a>
-        <a class="tile reveal" href="#screens">
-          <img src="img/stats.jpg" width="1200" height="700" alt="" loading="lazy">
-          <span class="tile-cap"><b>Stats</b>Win rates by class, deck and Coin</span>
-        </a>
-        <a class="tile reveal" href="#faq">
-          <img src="img/window.jpg" width="1500" height="875" alt="" loading="lazy">
-          <span class="tile-cap"><b>Coming from HDT?</b>Bring your decks, games and layout across</span>
-        </a>
-      </div>
+      <article class="card reveal">
+        <header class="card-head"><h2>Draw chances</h2><span class="head-tag">Elemental Shaman · 13 left</span></header>
+        <ol class="art-rows" aria-label="The chance of drawing each card next">
+          <li data-art="CS2_037"><span class="rank">#1</span><span class="nm">Frost Shock</span><span class="left">2 left</span><b class="up">15.4%</b></li>
+          <li data-art="CS2_045"><span class="rank">#2</span><span class="nm">Rockbiter Weapon</span><span class="left">2 left</span><b class="up">15.4%</b></li>
+          <li data-art="CS2_039"><span class="rank">#3</span><span class="nm">Windfury</span><span class="left">2 left</span><b class="up">15.4%</b></li>
+          <li data-art="EX1_246"><span class="rank">#4</span><span class="nm">Hex</span><span class="left">2 left</span><b class="up">15.4%</b></li>
+          <li data-art="CS2_182"><span class="rank">#5</span><span class="nm">Chillwind Yeti</span><span class="left">2 left</span><b class="up">15.4%</b></li>
+          <li data-art="CS2_171"><span class="rank">#6</span><span class="nm">Stonetusk Boar</span><span class="left">1 left</span><b class="down">7.7%</b></li>
+          <li data-art="CS2_187"><span class="rank">#7</span><span class="nm">Booty Bay Bodyguard</span><span class="left">1 left</span><b class="down">7.7%</b></li>
+          <li data-art="CS2_226"><span class="rank">#8</span><span class="nm">Frostwolf Warlord</span><span class="left">1 left</span><b class="down">7.7%</b></li>
+        </ol>
+        <a class="card-btn" href="/overlay#deck">See the overlay</a>
+      </article>
     </section>
 
-    <!-- The features, one slide each: a title band, then a panel. -->
+    <!-- A row of pictures under the cards, the middle one a short pitch. -->
+    <section class="wrap tiles" aria-label="More of the tracker">
+      <a class="tile reveal" href="/decks#editor">
+        <img src="/img/editor.jpg" width="1150" height="700" alt="" loading="lazy">
+        <span class="tile-cap"><b>Deck editor</b>Build, version and import your decks</span>
+      </a>
+      <div class="tile pitch reveal">
+        <p class="pitch-title">Coming from HDT?</p>
+        <div class="pitch-body">
+          <ul>
+            <li>Your decks and games</li>
+            <li>Your overlay layout</li>
+            <li>HDT's own bar pictures</li>
+          </ul>
+          <div class="pitch-btns">
+            <a class="pbtn" href="/download#hdt">How it works</a>
+            <a class="pbtn green" data-download href="/download">Download</a>
+          </div>
+        </div>
+      </div>
+      <a class="tile reveal" href="/decks#stats">
+        <img src="/img/stats.jpg" width="1200" height="700" alt="" loading="lazy">
+        <span class="tile-cap"><b>Stats</b>Win rates by class, deck and Coin</span>
+      </a>
+    </section>
+
+    <!-- The pages, one band each: a title band, then a panel or two, and the way in. -->
     <section class="wrap feature" id="features">
       <h2 class="band reveal">Track every card</h2>
       <div class="panel reveal">
         <div class="panel-text">
           <h3>The overlay</h3>
           <p>Your list on the right, the opponent's on the left, in Hearthstone Deck Tracker's bars. Drawn cards grey out, each shows its chance of being drawn, and what Dredge showed you stays marked.</p>
-          <a class="btn" data-download href="#install">Download</a>
+          <a class="btn" href="/overlay">See the overlay</a>
         </div>
         <div class="panel-art game pair">
-          <img src="img/opponent.png" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck." loading="lazy">
-          <img src="img/deck.png" width="235" height="727" alt="Your deck list with drawn cards greyed out." loading="lazy">
+          <img src="/img/opponent.png" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck." loading="lazy">
+          <img src="/img/deck.png" width="235" height="727" alt="Your deck list with drawn cards greyed out." loading="lazy">
+          <a class="play" href="/decks#screens" aria-label="See it in action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11l9-5.5z"/></svg></a>
         </div>
       </div>
-    </section>
-
-    <section class="wrap feature flip">
-      <h2 class="band reveal">Count what matters</h2>
-      <div class="panel reveal">
+      <div class="panel flip reveal">
         <div class="panel-text">
-          <h3>All 66 counters</h3>
+          <h3>All of HDT's counters</h3>
           <p>Each appears when your deck has a card that uses it, the way HDT does it. The opponent's show once they count enough to matter, in all 14 of the game's languages.</p>
-          <a class="btn" href="#more">What else it tracks</a>
+          <a class="btn" href="/counters">Every counter</a>
         </div>
         <div class="panel-art soft">
           <p class="art-label">Counters for this deck</p>
@@ -181,13 +215,39 @@
       </div>
     </section>
 
+    <section class="wrap feature" id="mulligan">
+      <h2 class="band reveal">Keep the right hand <span class="tag">New</span></h2>
+      <div class="panel flip reveal">
+        <div class="panel-text">
+          <h3>Mulligan guide</h3>
+          <p>Over each card as you choose your hand: how often you've kept it, and how often you won with it in your opening hand. It counts your own games with the deck, so it knows how you play it.</p>
+          <a class="btn green" href="/mulligan">How the guide works</a>
+        </div>
+        <div class="panel-art plain">
+          <div class="mull">
+            <p class="mull-head">Mulligan guide · 23 games with this deck · 57% won</p>
+            <table>
+              <thead><tr><th scope="col">Card</th><th scope="col">Won with it</th><th scope="col">Kept</th></tr></thead>
+              <tbody>
+                <tr><th scope="row" data-art="CS2_037"><span class="cost">1</span>Frost Shock</th><td class="up">▲ 64%</td><td>88%</td></tr>
+                <tr><th scope="row" data-art="CS2_045"><span class="cost">2</span>Rockbiter Weapon</th><td class="up">▲ 62%</td><td>79%</td></tr>
+                <tr><th scope="row" data-art="CS2_039"><span class="cost">2</span>Windfury</th><td class="down">▼ 50%</td><td>40%</td></tr>
+                <tr><th scope="row" data-art="EX1_246"><span class="cost">3</span>Hex</th><td class="down">▼ 44%</td><td>33%</td></tr>
+                <tr><th scope="row" data-art="CS2_182"><span class="cost">4</span>Chillwind Yeti</th><td class="down">▼ 43%</td><td>21%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="wrap feature" id="battlegrounds">
       <h2 class="band reveal">Win the fight before it starts</h2>
       <div class="panel reveal">
         <div class="panel-text">
           <h3>Bob's Buddy</h3>
           <p>As each combat starts, both boards are played out two thousand times: the chance to win, tie or lose, the chance of either hero dying, and the average damage. The tiers show only your lobby's tribes, and the leaderboard each opponent's last board.</p>
-          <a class="btn" data-download href="#install">Download</a>
+          <a class="btn" href="/battlegrounds">Battlegrounds tools</a>
         </div>
         <div class="panel-art game bg-art">
           <div class="bb-panel" data-bb aria-label="Bob's Buddy: the chances to win, tie and lose a combat.">
@@ -197,6 +257,7 @@
             <div class="bb-col loss"><span>Loss</span><b data-bb-loss>0%</b><small data-bb-ll>0% lethal</small></div>
             <div class="bb-bar" aria-hidden="true"><i data-bb-bw></i><i data-bb-bt></i><i data-bb-bl></i></div>
           </div>
+          <img class="bg-board" src="/img/bg-board.png" width="749" height="198" alt="An opponent's last board: six minions with their attack and health." loading="lazy">
           <div class="recap" aria-label="Session recap">
             <p class="recap-title">Session · 4 games · avg 3.0</p>
             <ol>
@@ -210,201 +271,84 @@
       </div>
     </section>
 
-    <section class="wrap feature flip">
-      <h2 class="band reveal">Keep the right hand</h2>
-      <div class="panel reveal">
-        <div class="panel-text">
-          <h3>Mulligan guide</h3>
-          <p>Over each card as you choose your hand: how often you've kept it, and how often you won with it in your opening hand. It counts your own games with the deck, so it knows how you play it.</p>
-          <a class="btn" data-download href="#install">Download</a>
-        </div>
-        <div class="panel-art plain">
-          <div class="mull">
-            <p class="mull-head">Mulligan guide · 23 games with this deck · 56% won</p>
-            <table>
-              <thead><tr><th scope="col">Card</th><th scope="col">Won with it</th><th scope="col">Kept</th></tr></thead>
-              <tbody>
-                <tr><th scope="row" data-art="CS2_037"><span class="cost">1</span>Frost Shock</th><td class="up">▲ 64%</td><td>88%</td></tr>
-                <tr><th scope="row" data-art="CS2_045"><span class="cost">2</span>Rockbiter Weapon</th><td class="up">▲ 61%</td><td>79%</td></tr>
-                <tr><th scope="row" data-art="CS2_039"><span class="cost">2</span>Windfury</th><td class="down">▼ 52%</td><td>40%</td></tr>
-                <tr><th scope="row" data-art="EX1_246"><span class="cost">3</span>Hex</th><td class="down">▼ 49%</td><td>33%</td></tr>
-                <tr><th scope="row" data-art="CS2_182"><span class="cost">4</span>Chillwind Yeti</th><td class="down">▼ 45%</td><td>21%</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="wrap feature" id="screens">
-      <h2 class="band reveal">See it in action</h2>
+    <!-- Every page, one tile each, as the way around. -->
+    <section class="wrap feature" id="pages">
+      <h2 class="band reveal">Find your way around</h2>
       <div class="panel solo reveal">
-        <div class="stage" data-slides role="region" aria-roledescription="carousel" aria-label="What the tracker looks like">
-          <div class="frame">
-            <div class="track" data-track>
-              <figure class="slide on" role="group" aria-roledescription="slide" aria-label="1 of 6" data-title="Your decks and games" data-text="The window in its dark theme: your decks on the left, the games with the selected deck in the middle, its list on the right.">
-                <img src="img/window-dark.jpg" width="1150" height="700" alt="The tracker's window in its dark theme: your decks on the left and the selected deck's games in the middle." loading="lazy">
-              </figure>
-              <figure class="slide" role="group" aria-roledescription="slide" aria-label="2 of 6" data-title="On the game" data-text="Your list on the right, the opponent's on the left, in Hearthstone Deck Tracker's bars, with the counters your deck uses.">
-                <div class="canvas game-canvas">
-                  <div class="board-oval" aria-hidden="true"></div>
-                  <img class="g-opp" src="img/opponent.png" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck." loading="lazy">
-                  <img class="g-deck" src="img/deck.png" width="235" height="727" alt="Your deck list with drawn cards greyed out." loading="lazy">
-                  <ul class="g-counters" aria-hidden="true">
-                    <li><i>✦</i>Corpses <b>7</b></li>
-                    <li><i>✦</i>Spells cast <b>12</b></li>
-                    <li><i>✦</i>Excavate <b>Rare</b></li>
-                  </ul>
-                </div>
-              </figure>
-              <figure class="slide" role="group" aria-roledescription="slide" aria-label="3 of 6" data-title="Battlegrounds" data-text="Bob's Buddy's odds as each combat starts, the tiers with only your lobby's tribes, and every opponent's last board.">
-                <div class="canvas bg-canvas">
-                  <img class="b-tiers" src="img/bg-tiers.png" width="360" height="767" alt="Tavern tier 3's minions, only the lobby's tribes." loading="lazy">
-                  <div class="bb-panel b-panel" aria-label="Bob's Buddy: 62.4% to win, 9.1% to tie, 28.5% to lose.">
-                    <span class="bb-caption">Bob's Buddy</span>
-                    <div class="bb-col win"><span>Win</span><b>62.4%</b><small>3.2% lethal</small></div>
-                    <div class="bb-col tie"><span>Tie</span><b>9.1%</b></div>
-                    <div class="bb-col loss"><span>Loss</span><b>28.5%</b><small>0.0% lethal</small></div>
-                    <div class="bb-bar" aria-hidden="true"><i style="width:62.4%"></i><i style="width:9.1%"></i><i style="width:28.5%"></i></div>
-                  </div>
-                  <img class="b-board" src="img/bg-board.png" width="749" height="198" alt="An opponent's last board: six minions with their attack and health." loading="lazy">
-                  <div class="b-tribes" aria-hidden="true">
-                    <p class="recap-title">This lobby's tribes</p>
-                    <ul><li>Aberration</li><li>Beast</li><li>Demon</li><li>Dragon</li><li>Elemental</li></ul>
-                  </div>
-                  <div class="recap b-recap" aria-hidden="true">
-                    <p class="recap-title">Session · 4 games · avg 3.0</p>
-                    <ol>
-                      <li><span class="crown">♛</span> Patchwerk <b class="good">#1</b></li>
-                      <li>Ysera <b class="good">#3</b></li>
-                      <li>Rakanishu <b class="bad">#6</b></li>
-                      <li>Sire Denathrius <b class="good">#2</b></li>
-                    </ol>
-                  </div>
-                </div>
-              </figure>
-              <figure class="slide" role="group" aria-roledescription="slide" aria-label="4 of 6" data-title="Deck editor" data-text="Search the cards, build the list, and save it as a new version of the deck.">
-                <img src="img/editor.jpg" width="1150" height="700" alt="The deck editor: the card search on the left, the deck in the middle, filters and saving on the right." loading="lazy">
-              </figure>
-              <figure class="slide" role="group" aria-roledescription="slide" aria-label="5 of 6" data-title="Stats" data-text="Win rates overall, going first, with the Coin, by opponent class and by deck.">
-                <img src="img/stats.jpg" width="1200" height="700" alt="Stats: win rate overall, going first and with the Coin, and by opponent class." loading="lazy">
-              </figure>
-              <figure class="slide" role="group" aria-roledescription="slide" aria-label="6 of 6" data-title="Light or dark" data-text="The same window in its light theme, with HDT's accent colours.">
-                <img src="img/window.jpg" width="1500" height="875" alt="The window in its light theme: decks, games and the deck's list." loading="lazy">
-              </figure>
-            </div>
-          </div>
-          <div class="slide-bar">
-            <p class="slide-caption" data-caption aria-live="off"><b>Your decks and games</b><span>The window in its dark theme: your decks on the left, the games with the selected deck in the middle, its list on the right.</span></p>
-            <div class="slide-ctrl">
-              <button class="sbtn" type="button" data-prev aria-label="Previous slide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-              <div class="dots" role="group" aria-label="Choose a slide" data-dots></div>
-              <button class="sbtn" type="button" data-next aria-label="Next slide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-              <button class="sbtn" type="button" data-pause aria-label="Pause the slides"><svg class="i pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="i play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></button>
-            </div>
-          </div>
-        </div>
+        <ul class="page-grid">
+          <li><a href="/overlay"><b>Overlay</b><span>Both lists over the game, their hand marked, secrets, synergies and the Outfinder</span></a></li>
+          <li><a href="/counters"><b>Counters</b><span>All 69 by each hero, and 17 more in Battlegrounds, with their cards</span></a></li>
+          <li><a href="/mulligan"><b>Mulligan guide</b><span>Which cards to keep, from your own games with the deck</span></a></li>
+          <li><a href="/battlegrounds"><b>Battlegrounds</b><span>Bob's Buddy, the lobby's tribes, last boards and the session recap</span></a></li>
+          <li><a href="/decks"><b>Decks &amp; stats</b><span>HDT's deck editor, versions and notes, and your win rates</span></a></li>
+          <li><a href="/help"><b>Questions</b><span>Is it safe, where your games are kept, and what it doesn't do</span></a></li>
+        </ul>
       </div>
     </section>
 
-    <section class="wrap feature" id="more">
-      <h2 class="band reveal">And the rest</h2>
+    <section class="wrap feature about" id="about">
+      <h2 class="band reveal">What is HS Tracker?</h2>
       <div class="panel solo reveal">
-        <div class="rest">
-          <article><h3>Related cards and synergies</h3><p>Hover a card for the tokens it makes and the cards it names. The cards in your deck it works with light up, and so do the ones that care about it.</p></article>
-          <article><h3>The Outfinder</h3><p>For a Discover or random card: the pool it can give, its size, card types, costs and keywords.</p></article>
-          <article><h3>Their hand, marked</h3><p>On each card in their hand: the turn it arrived, the Coin, a mulligan, or the card that made or drew it.</p></article>
-          <article><h3>Deck tools</h3><p>A deck editor, notes, tags, version history, screenshots and importing from any deck site.</p></article>
-          <article><h3>Coming from HDT?</h3><p>Bring your decks, games and overlay layout across in two clicks. With HDT installed, its own bar pictures are used.</p></article>
-          <article><h3>Tray and hotkeys</h3><p>Close or minimise to the tray, start Hearthstone with it, and put any of HDT's 22 actions on the keys you choose.</p></article>
-          <article><h3>Backups and updates</h3><p>A backup on the first start of each day, seven kept. A new version shows up in the window; one click installs it.</p></article>
-          <article><h3>Your turn</h3><p>Flash Hearthstone or bring it to the front when your turn starts. Stream it with the capturable overlay window.</p></article>
-          <article><h3>14 languages</h3><p>English, Deutsch, Español, Français, Italiano, 日本語, 한국어, Polski, Português, Русский, ไทย, 中文.</p></article>
+        <div class="about-text">
+          <p>HS Tracker is a free deck tracker for Hearthstone on Windows 10 and 11. It was built feature by feature from <a href="https://github.com/HearthSim/Hearthstone-Deck-Tracker">Hearthstone Deck Tracker</a>'s own option list, so if you've used HDT, you already know where everything is.</p>
+          <p>It reads the log files Hearthstone writes and keeps your decks and games on your PC. The <a data-github href="https://github.com/outscaledcoder/HSDT">code is on GitHub</a>, and so is the place to <a data-github="/issues" href="https://github.com/outscaledcoder/HSDT/issues">report a problem</a>.</p>
+        </div>
+        <div class="about-nums">
+          <div class="stat"><b data-count="66">66</b><span>counters, all of HDT's</span></div>
+          <div class="stat"><b data-count="14">14</b><span>languages for cards and the window</span></div>
+          <div class="stat"><b data-count="22">22</b><span>hotkey actions, on any keys</span></div>
+          <div class="stat"><b data-count="77">77</b><span>of 85 real combats called right</span></div>
+        </div>
+        <div class="about-cta">
+          <a class="button" data-download href="/download">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+            <span>Download for Windows</span>
+          </a>
+          <p class="meta"><span data-version>Latest release</span> · free · no account</p>
         </div>
       </div>
-    </section>
-
-    <section class="wrap feature" id="install">
-      <h2 class="band reveal">Ready in a minute</h2>
-      <div class="panel reveal">
-        <div class="panel-text wide">
-          <ol class="steps">
-            <li><h3>Download</h3><p><a data-download href="#install">hs-tracker.exe</a> from the latest release. It's one program; there's nothing to install.</p></li>
-            <li><h3>Run it</h3><p>Windows may say it doesn't recognise the app, because it isn't signed. Choose <em>More info</em>, then <em>Run anyway</em>.</p></li>
-            <li><h3>Play</h3><p>Hearthstone in windowed or borderless mode. The first run turns on the game's logs; if Hearthstone was already open, restart it once.</p></li>
-          </ol>
-          <a class="btn green" data-download href="#install">Download for Windows</a>
-        </div>
-        <div class="panel-art plain">
-          <table class="keys">
-            <caption>Hotkeys to start with</caption>
-            <thead><tr><th scope="col">Keys</th><th scope="col">Does</th></tr></thead>
-            <tbody>
-              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></td><td>Show or hide the overlay</td></tr>
-              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>Move the overlay's parts</td></tr>
-              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd></td><td>Bring the tracker window back</td></tr>
-            </tbody>
-          </table>
-          <p class="keys-note">Change them, or put any of the 22 actions on keys, in Settings.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="wrap feature" id="faq">
-      <h2 class="band reveal">Questions</h2>
-      <div class="panel solo reveal">
-        <dl class="qa">
-          <div><dt>Is it safe to use?</dt><dd>It reads the log files Hearthstone writes on your PC. The only thing it changes is Hearthstone's log settings file, to turn those logs on (the old one is kept as a backup). It doesn't read the game's memory, change the game, or play for you.</dd></div>
-          <div><dt>Do I need Hearthstone Deck Tracker?</dt><dd>No. If HDT is installed, its bar pictures are used so the lists look the same, and your HDT decks, games and overlay layout can be imported.</dd></div>
-          <div><dt>Where are my games and decks kept?</dt><dd>On your PC, in <code>%LOCALAPPDATA%\hs-tracker</code>, with a backup each day. Nothing is uploaded: the tracker only downloads card data and card art, and checks for new versions.</dd></div>
-          <div><dt>What doesn't it do?</dt><dd>What needs HSReplay.net's paid data or the game's memory: its global mulligan statistics (the guide here uses your own games), deck prediction, Battlegrounds hero and comp stats, your rank, MMR and collection, and the Arena draft helper.</dd></div>
-          <div><dt>How good are Bob's Buddy's odds?</dt><dd>On 85 real combats, the outcome it called most likely happened in 77. It plays out the Deities waking, the Eternal Knights and the common keywords; minions with effects it doesn't play out are named under a ⚠ on the panel.</dd></div>
-          <div><dt>Does it work on Mac?</dt><dd>No, it's for Windows only.</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <section class="wrap about reveal">
-      <h2>Ready when your next game is.</h2>
-      <p>HS Tracker is a free fan project for Windows 10 and 11, built feature by feature from Hearthstone Deck Tracker's own option list. <span data-version>Latest release</span></p>
-      <a class="button" data-download href="#install">
-        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-        <span>Download for Windows</span>
-      </a>
     </section>
   </main>
 
   <footer class="foot">
     <div class="wrap foot-in">
       <div class="foot-brand">
-        <a class="brand" href="#top"><img src="favicon.svg" alt="" width="30" height="30"><span>HS Tracker<small>a free deck tracker</small></span></a>
+        <a class="brand" href="/"><img src="/favicon.svg" alt="" width="30" height="30"><span>HS Tracker<small>a free deck tracker</small></span></a>
+        <div class="social">
+          <a data-github href="https://github.com/outscaledcoder/HSDT" aria-label="HS Tracker on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg></a>
+          <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases" aria-label="Releases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <a data-github="/issues" href="https://github.com/outscaledcoder/HSDT/issues" aria-label="Report a problem"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7.5v5.5M12 16.5h.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></a>
+        </div>
         <p>Not affiliated with or endorsed by Blizzard Entertainment or HearthSim. Hearthstone is a trademark of Blizzard Entertainment, Inc. Card data and art: <a href="https://hearthstonejson.com">HearthstoneJSON</a>.</p>
-        <p>This page sets no cookies and collects nothing.</p>
+        <p>This site sets no cookies and collects nothing.</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
         <div>
           <p>The tracker</p>
-          <a class="hot" data-download href="#install">Download</a>
-          <a href="#features">Overlay</a>
-          <a href="#battlegrounds">Battlegrounds</a>
-          <a href="#screens">Screens</a>
+          <a href="/overlay">Overlay</a>
+          <a href="/counters">Counters</a>
+          <a href="/mulligan">Mulligan guide</a>
+          <a href="/battlegrounds">Battlegrounds</a>
+          <a href="/decks">Decks &amp; stats</a>
         </div>
         <div>
           <p>Help</p>
-          <a href="#install">Install</a>
-          <a href="#faq">Questions</a>
-          <a data-github="/issues" href="#">Report a problem</a>
+          <a class="hot" href="/download">Download</a>
+          <a href="/download#install">Install</a>
+          <a href="/help">Questions</a>
+          <a href="/#about">About</a>
+          <a data-github="/issues" href="https://github.com/outscaledcoder/HSDT/issues">Report a problem</a>
         </div>
         <div>
           <p>Project</p>
-          <a data-github href="#">Source code</a>
-          <a data-github="/releases" href="#">All releases</a>
+          <a data-github href="https://github.com/outscaledcoder/HSDT">Source code</a>
+          <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases">All releases</a>
           <a href="https://hearthstonejson.com">HearthstoneJSON</a>
         </div>
       </nav>
     </div>
   </footer>
 
-  <script src="main.js"></script>
+  <script src="/main.js"></script>
 </body>
 </html>

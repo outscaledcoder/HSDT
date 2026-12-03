@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en" data-repo="outscaledcoder/HSDT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The overlay · HS Tracker</title>
+  <meta name="description" content="Your deck and the opponent's cards over the Hearthstone window, drawn as Hearthstone Deck Tracker draws them: draw chances, their hand marked, secrets ruled out as you play, synergies and the Outfinder.">
+  <link rel="canonical" href="https://hsdt.pages.dev/overlay">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HS Tracker">
+  <meta property="og:title" content="The overlay · HS Tracker">
+  <meta property="og:description" content="Your deck and the opponent's cards over the Hearthstone window, drawn as Hearthstone Deck Tracker draws them: draw chances, their hand marked, secrets ruled out as you play, synergies and the Outfinder.">
+  <meta property="og:image" content="https://hsdt.pages.dev/img/window-dark.jpg">
+  <meta property="og:url" content="https://hsdt.pages.dev/overlay">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#2b1c5c">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/Outfit.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script>
+    document.documentElement.classList.add("js");
+    try { if (sessionStorage.getItem("hst-notice") === "0.1.1") document.documentElement.classList.add("no-notice"); } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <nav class="wrap nav" aria-label="Main" data-nav>
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="30" height="30"><span>HS Tracker<small>a free deck tracker</small></span></a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links" data-menu><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="m-open" d="M4 7h16M4 12h16M4 17h16"/><path class="m-close" d="M6 6l12 12M18 6L6 18"/></svg><span>Menu</span></button>
+      <div class="links" id="nav-links">
+        <a href="/overlay" class="active" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Overlay</a>
+        <a href="/counters"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4L7.5 20M16.5 4l-2 16M4.5 9h15M3.5 15h15"/></svg>Counters</a>
+        <a href="/mulligan"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 12a8 8 0 0 1-14 5.3L4 15M20 4v5h-5M4 20v-5h5"/></svg>Mulligan<span class="tag">New</span></a>
+        <a href="/battlegrounds"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/></svg>Battlegrounds</a>
+        <a href="/decks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="12" height="14" rx="2"/><path d="M8 3.5h9.5A2.5 2.5 0 0 1 20 6v12"/></svg>Decks &amp; stats</a>
+        <a href="/help"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6M12 17h.01"/></svg>Help</a>
+      </div>
+      <a class="nav-cta" href="/download">Download</a>
+    </nav>
+    <div class="notice" data-notice>
+      <p>New in 0.1.1: a mulligan guide from your own games, and a sharper Bob's Buddy. <a data-github="/releases/latest" href="/download">See what's new</a></p>
+      <button class="notice-x" type="button" data-dismiss aria-label="Hide this notice"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="wrap promo page-head">
+      <div class="promo-text">
+        <nav class="crumbs reveal" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><span aria-current="page">Overlay</span></nav>
+        <h1 class="reveal" data-split data-accent="3">Both decks, over the game.</h1>
+        <p class="lead reveal">A click-through overlay on the Hearthstone window, drawn the way Hearthstone Deck Tracker draws it. Drag any part where you want it, resize it, fade it or hide it.</p>
+        <div class="cta reveal">
+          <a class="button" data-download href="/download">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+            <span>Download for Windows</span>
+          </a>
+          <a class="textlink" href="/counters">Every counter <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+      <div class="promo-art pair-art">
+        <div class="overlay-demo" aria-label="Your deck list over the game: cards are drawn and grey out as the game goes on.">
+          <p class="demo-title">Elemental Shaman</p>
+          <ol class="bars" data-deck>
+            <li data-card="CS2_037" data-cost="1" data-n="2">Frost Shock</li>
+            <li data-card="CS2_171" data-cost="1" data-n="1">Stonetusk Boar</li>
+            <li data-card="CS2_045" data-cost="2" data-n="2">Rockbiter Weapon</li>
+            <li data-card="CS2_039" data-cost="2" data-n="2">Windfury</li>
+            <li data-card="EX1_246" data-cost="3" data-n="2">Hex</li>
+            <li data-card="CS2_182" data-cost="4" data-n="2">Chillwind Yeti</li>
+            <li data-card="CS2_187" data-cost="5" data-n="1">Booty Bay Bodyguard</li>
+            <li data-card="CS2_226" data-cost="5" data-n="1">Frostwolf Warlord</li>
+          </ol>
+          <div class="demo-counts"><span title="Cards in hand">✋ <b data-hand>3</b></span><span title="Cards left in the deck">▤ <b data-left>13</b></span></div>
+        </div>
+        <div class="overlay-demo secrets-demo" aria-label="The opponent's secret: what it can still be. Each is ruled out when you do something that would have set it off.">
+          <p class="demo-title">Secrets</p>
+          <ol class="bars" data-secrets>
+            <li data-card="EX1_287" data-cost="3" data-n="1" data-out="1">Counterspell</li>
+            <li data-card="EX1_289" data-cost="3" data-n="1" data-out="2">Ice Barrier</li>
+            <li data-card="EX1_294" data-cost="3" data-n="1">Mirror Entity</li>
+            <li data-card="EX1_295" data-cost="3" data-n="1">Ice Block</li>
+            <li data-card="tt_010" data-cost="3" data-n="1">Spellbender</li>
+            <li data-card="EX1_594" data-cost="3" data-n="1" data-out="3">Vaporize</li>
+          </ol>
+          <p class="secrets-why" data-secrets-why aria-live="off">A Mage secret: 6 it can be</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap feature" id="lists">
+      <h2 class="band reveal">One game, three lists</h2>
+      <div class="panel solo reveal">
+        <p class="lists-lead"><b>Elemental Shaman</b> against a <b>Mage</b>, on turn <b>7</b>: what the overlay keeps track of.</p>
+        <div class="lists">
+          <div>
+            <h3><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Your deck</h3>
+            <ol class="bars" data-bars aria-label="Your deck: the cards left, greyed out when none are">
+              <li data-card="CS2_037" data-cost="1" data-n="1">Frost Shock</li>
+              <li data-card="CS2_171" data-cost="1" data-n="0">Stonetusk Boar</li>
+              <li data-card="CS2_045" data-cost="2" data-n="1">Rockbiter Weapon</li>
+              <li data-card="CS2_039" data-cost="2" data-n="2">Windfury</li>
+              <li data-card="EX1_246" data-cost="3" data-n="1">Hex</li>
+              <li data-card="CS2_182" data-cost="4" data-n="1">Chillwind Yeti</li>
+              <li data-card="CS2_187" data-cost="5" data-n="0">Booty Bay Bodyguard</li>
+              <li data-card="CS2_226" data-cost="5" data-n="1">Frostwolf Warlord</li>
+            </ol>
+          </div>
+          <div>
+            <h3><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Their cards</h3>
+            <ol class="bars" data-bars aria-label="The cards the opponent has played">
+              <li data-card="CS2_027" data-cost="1" data-n="1">Mirror Image</li>
+              <li data-card="EX1_277" data-cost="1" data-n="1">Arcane Missiles</li>
+              <li data-card="CS2_024" data-cost="2" data-n="2">Frostbolt</li>
+              <li data-card="CS2_023" data-cost="3" data-n="1">Arcane Intellect</li>
+              <li data-card="CS2_033" data-cost="4" data-n="1">Water Elemental</li>
+              <li data-card="CS2_029" data-cost="4" data-n="2">Fireball</li>
+              <li data-card="CS2_022" data-cost="4" data-n="1">Polymorph</li>
+              <li data-card="CS2_032" data-cost="7" data-n="1">Flamestrike</li>
+            </ol>
+          </div>
+          <div>
+            <h3><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V6a1.5 1.5 0 0 1 3 0v5M10 10V4.5a1.5 1.5 0 0 1 3 0V10M13 10V5.5a1.5 1.5 0 0 1 3 0V12M16 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.6-2.2L4 15.5a1.6 1.6 0 0 1 2.5-2L8 15"/></svg>Their hand</h3>
+            <ol class="bars" data-bars aria-label="The opponent's hand, each card marked with how it got there">
+              <li data-cost="?" data-n="1">Kept from the mulligan</li>
+              <li data-cost="?" data-n="1">Kept from the mulligan</li>
+              <li data-card="GAME_005" data-cost="0" data-n="1">The Coin</li>
+              <li data-cost="?" data-n="1">Drawn on turn 4</li>
+              <li data-cost="?" data-n="1">Drawn by Arcane Intellect</li>
+              <li data-cost="?" data-n="1">Drawn by Arcane Intellect</li>
+              <li data-cost="?" data-n="1">Drawn on turn 6</li>
+              <li data-cost="?" data-n="1">Drawn on turn 7</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap feature" id="deck">
+      <h2 class="band reveal">Your deck</h2>
+      <div class="panel reveal">
+        <div class="panel-text">
+          <h3>What's left, and what's next</h3>
+          <ul class="ticks">
+            <li>Drawn cards grey out, or leave the list</li>
+            <li>Cards in your hand are outlined, the last one you drew is marked, and discards are tinted red</li>
+            <li>Hover a card for its chance of being drawn next, its picture, and the tokens and cards it names</li>
+            <li>What Dredge put on top or at the bottom, cards shuffled in, and E.T.C. and Zilliax sideboards, each in a section of its own</li>
+          </ul>
+        </div>
+        <div class="panel-art plain">
+          <article class="card">
+            <header class="card-head"><h2>Draw chances</h2><span class="head-tag">13 left</span></header>
+            <ol class="art-rows" aria-label="The chance of drawing each card next">
+              <li data-art="CS2_037"><span class="rank">#1</span><span class="nm">Frost Shock</span><span class="left">2 left</span><b class="up">15.4%</b></li>
+              <li data-art="CS2_039"><span class="rank">#2</span><span class="nm">Windfury</span><span class="left">2 left</span><b class="up">15.4%</b></li>
+              <li data-art="CS2_182"><span class="rank">#3</span><span class="nm">Chillwind Yeti</span><span class="left">2 left</span><b class="up">15.4%</b></li>
+              <li data-art="CS2_226"><span class="rank">#4</span><span class="nm">Frostwolf Warlord</span><span class="left">1 left</span><b class="down">7.7%</b></li>
+              <li data-art="CS2_187"><span class="rank">#5</span><span class="nm">Booty Bay Bodyguard</span><span class="left">1 left</span><b class="down">7.7%</b></li>
+            </ol>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap feature" id="opponent">
+      <h2 class="band reveal">Their cards</h2>
+      <div class="panel flip reveal">
+        <div class="panel-text">
+          <h3>Played, made and held</h3>
+          <ul class="ticks">
+            <li>The cards they've played from their deck, the ones they made, and the ones known to be in their deck</li>
+            <li>On each card in their hand: the turn it came, the Coin, a mulligan, or the card that made or drew it</li>
+            <li>A picture of the card when it's known, else of the card behind it, so you can tell what kind of card it is</li>
+            <li>Paste their deck code to link their deck and see what's left of it</li>
+          </ul>
+        </div>
+        <div class="panel-art game solo-art">
+          <img src="/img/opponent.png" width="236" height="318" alt="The opponent's list: the cards they've played, and the cards left in their hand and deck." loading="lazy">
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap feature" id="more">
+      <h2 class="band reveal">And the rest of it</h2>
+      <div class="panel solo reveal">
+        <div class="rest">
+          <article><h3>Secrets</h3><p>HDT's list of what the enemy's secrets can still be. Each is ruled out, darkened or left out, as you do something that would have set it off.</p></article>
+          <article><h3>Synergies</h3><p>Hover a card and the cards in your deck it works with light up, both ways: the ones its text names, and the ones whose text names it.</p></article>
+          <article><h3>The Outfinder</h3><p>By a Discover or random card: the pool it can give, how many cards, their types, costs and keywords.</p></article>
+          <article><h3>By each hero</h3><p>The <a href="/counters">counters</a> your deck cares about, active effects like "costs (3) less", max mana, health and hand size when a card changes them, and the board's attack.</p></article>
+          <article><h3>Turn timer and order</h3><p>HDT's turn timer, with the time left in the turn and each player's total. A number on each minion for the order it came into play, if you want it.</p></article>
+          <article><h3>Streaming</h3><p>The capturable overlay draws all of it in a window on a colour key, for streaming software. Each list and the timers can have a window of its own.</p></article>
+          <article><h3>Mulligan guide</h3><p>Over each card as you choose your hand: its rank, your win rate with it and how often you keep it. <a href="/mulligan">How it works</a>.</p></article>
+          <article><h3>Battlegrounds</h3><p>Bob's Buddy's odds, the tiers with your lobby's tribes, and each opponent's last board. <a href="/battlegrounds">See them</a>.</p></article>
+          <article><h3>14 languages</h3><p>Cards, counters and the window, each in the language you choose. Counters named after a card take that card's name.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap more-pages" aria-labelledby="more-title">
+      <h2 class="more-title" id="more-title">More of the tracker</h2>
+      <div class="tiles">
+      <a class="tile art-tile reveal" href="/counters" data-art-lg="GDB_145"><span class="tile-cap"><b>Counters</b>69 by each hero, 17 in Battlegrounds</span></a>
+      <a class="tile art-tile reveal" href="/mulligan" data-art-lg="CS2_037"><span class="tile-cap"><b>Mulligan guide</b>Your best keeps, from your games</span></a>
+      <a class="tile art-tile reveal" href="/battlegrounds" data-art-lg="BG25_008"><span class="tile-cap"><b>Battlegrounds</b>Bob's Buddy, last boards, the lobby</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div class="foot-brand">
+        <a class="brand" href="/"><img src="/favicon.svg" alt="" width="30" height="30"><span>HS Tracker<small>a free deck tracker</small></span></a>
+        <div class="social">
+          <a data-github href="https://github.com/outscaledcoder/HSDT" aria-label="HS Tracker on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg></a>
+          <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases" aria-label="Releases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <a data-github="/issues" href="https://github.com/outscaledcoder/HSDT/issues" aria-label="Report a problem"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7.5v5.5M12 16.5h.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></a>
+        </div>
+        <p>Not affiliated with or endorsed by Blizzard Entertainment or HearthSim. Hearthstone is a trademark of Blizzard Entertainment, Inc. Card data and art: <a href="https://hearthstonejson.com">HearthstoneJSON</a>.</p>
+        <p>This site sets no cookies and collects nothing.</p>
+      </div>
+      <nav class="foot-links" aria-label="Footer">
+        <div>
+          <p>The tracker</p>
+          <a href="/overlay">Overlay</a>
+          <a href="/counters">Counters</a>
+          <a href="/mulligan">Mulligan guide</a>
+          <a href="/battlegrounds">Battlegrounds</a>
+          <a href="/decks">Decks &amp; stats</a>
+        </div>
+        <div>
+          <p>Help</p>
+          <a class="hot" href="/download">Download</a>
+          <a href="/download#install">Install</a>
+          <a href="/help">Questions</a>
+          <a href="/#about">About</a>
+          <a data-github="/issues" href="https://github.com/outscaledcoder/HSDT/issues">Report a problem</a>
+        </div>
+        <div>
+          <p>Project</p>
+          <a data-github href="https://github.com/outscaledcoder/HSDT">Source code</a>
+          <a data-github="/releases" href="https://github.com/outscaledcoder/HSDT/releases">All releases</a>
+          <a href="https://hearthstonejson.com">HearthstoneJSON</a>
+        </div>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="/main.js"></script>
+</body>
+</html>

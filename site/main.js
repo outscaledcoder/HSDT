@@ -6,6 +6,8 @@
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var easeOut = function (t) { return 1 - Math.pow(1 - t, 3); };
+  // Which notice is showing; the page's first script hides it if this one was closed.
+  var NOTICE = "0.1.1";
 
   // ---- Download and GitHub links ----
   // Point at the repository on <html data-repo="owner/repo"> (or worked out from a
@@ -141,77 +143,63 @@
     });
   });
 
-  // ---- A light under the cursor on the tiles ----
-  if (finePointer) {
-    $$("[data-spot]").forEach(function (tile) {
-      tile.addEventListener("pointermove", function (e) {
-        var r = tile.getBoundingClientRect();
-        tile.style.setProperty("--mx", e.clientX - r.left + "px");
-        tile.style.setProperty("--my", e.clientY - r.top + "px");
-      });
-    });
-  }
-
-  // ---- The window in the hero: leaning back at the top, standing up as you
-  // scroll, and turning a little toward the cursor ----
+  // ---- The menu on a phone: the pages under the top bar ----
   (function () {
-    var stage = $("[data-tilt]");
-    var frame = stage && $(".frame", stage);
-    if (!frame || calm) return;
-    var px = 0, py = 0, pending = null;
-    function apply() {
-      pending = null;
-      var up = Math.max(0, Math.min(1, window.scrollY / 460));
-      frame.style.setProperty("--rx", ((1 - up) * 12 - py * 4).toFixed(2) + "deg");
-      frame.style.setProperty("--ry", (px * 5).toFixed(2) + "deg");
+    var nav = $("[data-nav]"), btn = $("[data-menu]");
+    if (!nav || !btn) return;
+    function set(open) {
+      nav.classList.toggle("open", open);
+      btn.setAttribute("aria-expanded", String(open));
     }
-    function queue() { if (!pending) pending = requestAnimationFrame(apply); }
-    window.addEventListener("scroll", queue, { passive: true });
-    if (finePointer) {
-      stage.addEventListener("pointermove", function (e) {
-        var r = stage.getBoundingClientRect();
-        px = (e.clientX - r.left) / r.width - 0.5;
-        py = (e.clientY - r.top) / r.height - 0.5;
-        queue();
-      });
-      stage.addEventListener("pointerleave", function () { px = 0; py = 0; queue(); });
-    }
-    apply();
+    btn.addEventListener("click", function () { set(!nav.classList.contains("open")); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && nav.classList.contains("open")) { set(false); btn.focus(); }
+    });
+    document.addEventListener("click", function (e) {
+      if (nav.classList.contains("open") && !nav.contains(e.target)) set(false);
+    });
   })();
+
+  // ---- Deck bars, as HDT draws them ----
+  // <li data-card data-cost data-n>Name</li> becomes a bar with the card's tile;
+  // without data-card it's a marked card (the opponent's hand), shown as text.
+  function makeBar(li) {
+    var name = li.textContent.trim();
+    var n = +li.getAttribute("data-n");
+    var id = li.getAttribute("data-card");
+    li.textContent = "";
+    li.className = id ? "bar" : "bar mark";
+    var art = document.createElement("span");
+    art.className = "art";
+    if (id) art.style.backgroundImage = "url(https://art.hearthstonejson.com/v1/tiles/" + id + ".png)";
+    var cost = document.createElement("span");
+    cost.className = "cost";
+    cost.textContent = li.getAttribute("data-cost");
+    var label = document.createElement("span");
+    label.className = "name";
+    label.textContent = name;
+    var count = document.createElement("span");
+    count.className = "count";
+    li.append(art, cost, label, count);
+    var bar = { li: li, count: count, full: n, n: n };
+    paintBar(bar);
+    return bar;
+  }
+  function paintBar(c) {
+    c.count.textContent = c.n > 1 ? c.n : "";
+    c.li.classList.toggle("out", c.n === 0);
+  }
+  $$("[data-bars] li").forEach(makeBar);
 
   // ---- The deck list in the hero: cards are drawn as you watch ----
   (function () {
     var list = $("[data-deck]");
     if (!list) return;
     var handEl = $("[data-hand]"), leftEl = $("[data-left]");
-    var cards = $$("li", list).map(function (li) {
-      var name = li.textContent.trim();
-      var n = +li.getAttribute("data-n");
-      li.textContent = "";
-      li.className = "bar";
-      var art = document.createElement("span");
-      art.className = "art";
-      art.style.backgroundImage = "url(https://art.hearthstonejson.com/v1/tiles/" + li.getAttribute("data-card") + ".png)";
-      var cost = document.createElement("span");
-      cost.className = "cost";
-      cost.textContent = li.getAttribute("data-cost");
-      var label = document.createElement("span");
-      label.className = "name";
-      label.textContent = name;
-      var count = document.createElement("span");
-      count.className = "count";
-      li.append(art, cost, label, count);
-      var card = { li: li, count: count, full: n, n: n };
-      paint(card);
-      return card;
-    });
+    var cards = $$("li", list).map(makeBar);
     var total = cards.reduce(function (s, c) { return s + c.full; }, 0);
     var hand = +handEl.textContent, left = total;
 
-    function paint(c) {
-      c.count.textContent = c.n > 1 ? c.n : "";
-      c.li.classList.toggle("out", c.n === 0);
-    }
     function counts() {
       handEl.textContent = hand;
       leftEl.textContent = left;
@@ -220,7 +208,7 @@
       var open = cards.filter(function (c) { return c.n > 0; });
       var c = open[Math.floor(Math.random() * open.length)];
       c.n--; left--; hand++;
-      paint(c);
+      paintBar(c);
       c.li.classList.remove("flash");
       void c.li.offsetWidth; // restart the sweep
       c.li.classList.add("flash");
@@ -229,7 +217,7 @@
       setTimeout(function () { if (hand > 3) { hand -= 1 + (Math.random() < 0.3 ? 1 : 0); counts(); } }, 1100);
     }
     function reshuffle() {
-      cards.forEach(function (c) { c.n = c.full; paint(c); });
+      cards.forEach(function (c) { c.n = c.full; paintBar(c); });
       left = total; hand = 3; counts();
     }
 
@@ -251,10 +239,305 @@
     }
   })();
 
-  // ---- Card art behind the rows that name a card ----
+  // Runs `tick` every `ms` (a number, or a function giving one) while `el` is on
+  // screen and the tab is showing.
+  function loopWhileVisible(el, ms, tick) {
+    var timer = null, seen = false;
+    var wait = typeof ms === "function" ? ms : function () { return ms; };
+    function run() { tick(); timer = setTimeout(run, wait()); }
+    function start() { if (!timer && seen && !document.hidden) timer = setTimeout(run, wait()); }
+    function stop() { clearTimeout(timer); timer = null; }
+    document.addEventListener("visibilitychange", function () { if (document.hidden) stop(); else start(); });
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { seen = e.isIntersecting; if (seen) start(); else stop(); });
+      }).observe(el);
+    } else {
+      seen = true; start();
+    }
+    return { restart: function () { stop(); start(); } };
+  }
+
+  // ---- The notice under the bar can be closed: it stays closed from page to page
+  // until the tab is closed (kept in the tab's session storage, never sent anywhere) ----
+  $$("[data-dismiss]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var n = b.closest("[data-notice]");
+      if (n) n.classList.add("gone");
+      try { sessionStorage.setItem("hst-notice", NOTICE); } catch (e) { /* storage off: closed on this page only */ }
+    });
+  });
+
+  // ---- The banner's numbers: two columns stepping down along the slant ----
+  (function () {
+    var box = $("[data-chips]");
+    if (!box || calm) return;
+    var pool = $$("li", box);
+    var STEP = 58, SLANT = 6, ROWS = 4; // four rows show; one waits above, one fades out below
+    // Fills a chip with a copy of its column's next number from the page's own list.
+    function fill(li, col) {
+      var src = col.items[col.next++ % col.items.length];
+      li.textContent = "";
+      Array.prototype.forEach.call(src.childNodes, function (n) { li.appendChild(n.cloneNode(true)); });
+    }
+    box.textContent = "";
+    box.classList.add("moving");
+
+    function place(c) {
+      var x = c.col.x + (ROWS - c.slot) * SLANT, y = c.col.y + c.slot * STEP;
+      c.li.style.transform = "translate(" + x + "px," + y + "px)";
+      c.li.classList.toggle("fade", c.slot < 0 || c.slot >= ROWS);
+    }
+    // Two columns where there is room for them, one on a phone. Each column has its
+    // own numbers, one more than its chips, so the chip coming back in at the top
+    // always takes the number that just left at the bottom: never one still showing.
+    var cols = [{ x: 0, y: 0 }];
+    if (box.clientWidth >= 340) cols.push({ x: 172, y: STEP / 2 });
+    var per = Math.floor(pool.length / cols.length);
+    cols.forEach(function (col, k) {
+      col.items = pool.slice(k * per, (k + 1) * per);
+      col.next = 0;
+      col.chips = [];
+      for (var slot = ROWS; slot >= -1; slot--) { // bottom first, so the order runs downward
+        var li = document.createElement("li");
+        fill(li, col);
+        box.appendChild(li);
+        var c = { li: li, col: col, slot: slot };
+        col.chips.push(c);
+        place(c);
+      }
+    });
+
+    function step(col) {
+      var gone = null;
+      col.chips.forEach(function (c) {
+        if (c.slot >= ROWS) { gone = c; return; }
+        c.slot++;
+        place(c);
+      });
+      // The one already faded out below goes back to the top with the next number.
+      if (gone) {
+        gone.li.classList.add("snap");
+        gone.slot = -1;
+        fill(gone.li, col);
+        place(gone);
+        void gone.li.offsetWidth;
+        gone.li.classList.remove("snap");
+      }
+    }
+    var turn = 0;
+    loopWhileVisible(box, cols.length > 1 ? 1400 : 2200, function () { step(cols[turn++ % cols.length]); });
+  })();
+
+  // ---- A game as it happens: a turn's two cards, pushed in at the top ----
+  (function () {
+    var feed = $("[data-feed]");
+    if (!feed) return;
+    var speedBtn = $("[data-feed-speed]");
+    if (calm) { if (speedBtn) speedBtn.hidden = true; return; }
+    var turnEl = $("[data-feed-turn]"), seenEl = $("[data-feed-seen]");
+    // Your card, its cost, the opponent's card, its cost.
+    var game = [
+      ["Stonetusk Boar", 1, "Mirror Image", 1],
+      ["Frost Shock", 1, "Frostbolt", 2],
+      ["Rockbiter Weapon", 2, "Arcane Intellect", 3],
+      ["Chillwind Yeti", 4, "Water Elemental", 4],
+      ["Hex", 3, "Fireball", 4],
+      ["Booty Bay Bodyguard", 5, "Polymorph", 4],
+      ["Frostwolf Warlord", 5, "Flamestrike", 7],
+      ["Windfury", 2, "Arcane Missiles", 1],
+      ["Chillwind Yeti", 4, "Fireball", 4],
+      ["Frost Shock", 1, "Frostbolt", 2]
+    ];
+    var t = 6, fast = false; // the page starts with turns 1 to 6 shown
+
+    function push(li) {
+      li.classList.add("in");
+      feed.insertBefore(li, feed.firstChild);
+      while (feed.children.length > 7) feed.removeChild(feed.lastChild);
+    }
+    function tick() {
+      if (t >= game.length) {
+        t = 0;
+        var sep = document.createElement("li");
+        sep.className = "sep";
+        sep.textContent = "A new game";
+        push(sep);
+        turnEl.textContent = 0; seenEl.textContent = 0;
+        return;
+      }
+      var g = game[t];
+      var li = document.createElement("li");
+      [["span", "you", g[0]], ["i", "gem", g[1]], ["b", "turn", "T" + (t + 1)], ["i", "gem", g[3]], ["span", "them", g[2]]].forEach(function (p) {
+        var e = document.createElement(p[0]);
+        e.className = p[1];
+        e.textContent = p[2];
+        li.appendChild(e);
+      });
+      push(li);
+      t++;
+      turnEl.textContent = t;
+      seenEl.textContent = t * 2;
+    }
+    var loop = loopWhileVisible(feed, function () { return fast ? 900 : 2600; }, tick);
+    if (speedBtn) speedBtn.addEventListener("click", function () {
+      fast = !fast;
+      speedBtn.setAttribute("aria-pressed", String(fast));
+      loop.restart();
+    });
+  })();
+
+  // ---- The mulligan card: one keep at a time, its numbers rolling over ----
+  (function () {
+    var box = $("[data-spot-cards]");
+    if (!box) return;
+    var cards = [
+      { id: "CS2_037", name: "Frost Shock", cost: 1, won: 64, kept: 88 },
+      { id: "CS2_045", name: "Rockbiter Weapon", cost: 2, won: 62, kept: 79 },
+      { id: "CS2_039", name: "Windfury", cost: 2, won: 50, kept: 40 },
+      { id: "EX1_246", name: "Hex", cost: 3, won: 44, kept: 33 },
+      { id: "CS2_182", name: "Chillwind Yeti", cost: 4, won: 43, kept: 21 }
+    ];
+    var artBox = $("[data-spot-art]", box), nameEl = $("[data-spot-name]", box);
+    var wonEl = $("[data-spot-won]", box), keptEl = $("[data-spot-kept]", box);
+    var rollA = $("[data-roll-a]", box), rollB = $("[data-roll-b]", box);
+    var arts = cards.map(function (c, i) {
+      var a = document.createElement("i");
+      a.style.backgroundImage = "url(https://art.hearthstonejson.com/v1/512x/" + c.id + ".jpg)";
+      if (i === 0) a.className = "on";
+      artBox.appendChild(a);
+      return a;
+    });
+
+    function roll(el, text) {
+      var old = el.firstElementChild;
+      var b = document.createElement("b");
+      b.textContent = text;
+      b.className = "enter";
+      el.appendChild(b);
+      void b.offsetWidth;
+      b.className = "";
+      if (old) {
+        old.className = "leave";
+        setTimeout(function () { old.remove(); }, 650);
+      }
+    }
+    function show(n) {
+      var c = cards[n];
+      arts.forEach(function (a, i) { a.classList.toggle("on", i === n); });
+      roll(rollA, "#" + (n + 1));
+      setTimeout(function () { roll(rollB, c.cost + " mana"); }, 140);
+      nameEl.textContent = c.name;
+      nameEl.classList.remove("swap");
+      void nameEl.offsetWidth;
+      nameEl.classList.add("swap");
+      wonEl.textContent = c.won + "%";
+      keptEl.textContent = c.kept + "%";
+    }
+    if (calm) return;
+    var at = 0;
+    loopWhileVisible(box, 3400, function () { at = (at + 1) % cards.length; show(at); });
+  })();
+
+  // ---- Card art behind the rows that name a card (larger for tiles and cards) ----
   $$("[data-art]").forEach(function (el) {
     el.style.setProperty("--art", "url(https://art.hearthstonejson.com/v1/256x/" + el.getAttribute("data-art") + ".jpg)");
   });
+  $$("[data-art-lg]").forEach(function (el) {
+    el.style.setProperty("--art", "url(https://art.hearthstonejson.com/v1/512x/" + el.getAttribute("data-art-lg") + ".jpg)");
+  });
+
+  // ---- The secrets list: ruled out one at a time, as you'd play ----
+  (function () {
+    var list = $("[data-secrets]");
+    if (!list) return;
+    var why = $("[data-secrets-why]");
+    var bars = $$("li", list).map(makeBar);
+    // Each step rules out the secrets marked data-out with its number.
+    var steps = [
+      "You cast a spell: not Counterspell",
+      "Your hero attacked: not Ice Barrier",
+      "A minion attacked their hero: not Vaporize. 3 left"
+    ];
+    function say(text) {
+      why.textContent = text;
+      why.classList.remove("swap");
+      void why.offsetWidth;
+      why.classList.add("swap");
+    }
+    function ruleOut(n) {
+      bars.forEach(function (b) {
+        if (+b.li.getAttribute("data-out") !== n) return;
+        b.n = 0;
+        paintBar(b);
+        b.li.classList.remove("flash");
+        void b.li.offsetWidth;
+        b.li.classList.add("flash");
+      });
+    }
+    if (calm) {
+      for (var n = 1; n <= steps.length; n++) ruleOut(n);
+      why.textContent = "After a spell and two attacks: 3 left";
+      return;
+    }
+    var at = 0;
+    loopWhileVisible(list, 2600, function () {
+      if (at < steps.length) { ruleOut(at + 1); say(steps[at]); at++; return; }
+      bars.forEach(function (b) { b.n = 1; paintBar(b); });
+      say("A new secret: 6 it can be");
+      at = 0;
+    });
+  })();
+
+  // ---- The counters page: find one by name or card, or by the class of your deck ----
+  (function () {
+    var tools = $("[data-ctr-tools]"), list = $("[data-ctr-list]");
+    if (!tools || !list) return;
+    var items = $$(".ctr", list);
+    var find = $("[data-ctr-find]", tools);
+    var nEl = $("[data-ctr-n]", tools), ofEl = $("[data-ctr-of]", tools);
+    var none = $("[data-ctr-none]"), btns = $$("[data-cls]", tools);
+    var cls = "", clsName = "";
+    tools.hidden = false;
+
+    // Lower case, without accents, with one kind of apostrophe.
+    // Without accents, apostrophes and other marks: "cthun" finds C'Thun, "kiljaeden" Kil'jaeden.
+    function norm(s) {
+      return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+        .replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    }
+    var keys = items.map(function (li) { return norm(li.getAttribute("data-find") || ""); });
+
+    function apply() {
+      var q = norm(find.value), shown = 0;
+      items.forEach(function (li, i) {
+        var has = (li.getAttribute("data-cls") || "").split(" ");
+        // A neutral card can go in any deck, so its counters show for every class.
+        var forClass = !cls || has.indexOf(cls) >= 0 || has.indexOf("NEUTRAL") >= 0;
+        li.hidden = !(forClass && (!q || keys[i].indexOf(q) >= 0));
+        if (!li.hidden) shown++;
+      });
+      nEl.textContent = shown;
+      var text = shown === 1 ? "counter" : "counters";
+      if (cls) text += " for " + clsName + " decks";
+      if (q) text += " matching “" + find.value.trim() + "”";
+      ofEl.textContent = text;
+      none.hidden = shown > 0;
+    }
+    function pick(btn) {
+      btns.forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
+      cls = btn.getAttribute("data-cls");
+      clsName = btn.textContent;
+      apply();
+    }
+    btns.forEach(function (b) { b.addEventListener("click", function () { pick(b); }); });
+    find.addEventListener("input", apply);
+    $("[data-ctr-reset]").addEventListener("click", function () {
+      find.value = "";
+      pick(btns[0]);
+      find.focus();
+    });
+  })();
 
   // ---- Bob's Buddy, combat after combat (each panel on its own) ----
   (function () {
@@ -424,30 +707,4 @@
     track.addEventListener("dragstart", function (e) { e.preventDefault(); });
   })();
 
-  // ---- Which section you're in, in the top bar ----
-  (function () {
-    var links = $$(".links a[href^='#']");
-    if (!links.length || !("IntersectionObserver" in window)) return;
-    var byId = {};
-    links.forEach(function (a) { byId[a.getAttribute("href").slice(1)] = a; });
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        links.forEach(function (a) { a.classList.remove("active"); a.removeAttribute("aria-current"); });
-        var a = byId[e.target.id];
-        if (a) { a.classList.add("active"); a.setAttribute("aria-current", "true"); }
-      });
-    }, { rootMargin: "-45% 0px -50% 0px" });
-    Object.keys(byId).forEach(function (id) {
-      var s = document.getElementById(id);
-      if (s) io.observe(s);
-    });
-    // Back at the top, no section is current.
-    var hero = document.getElementById("top");
-    if (hero) {
-      new IntersectionObserver(function (entries) {
-        if (entries[0].isIntersecting) links.forEach(function (a) { a.classList.remove("active"); a.removeAttribute("aria-current"); });
-      }, { rootMargin: "-45% 0px -50% 0px" }).observe(hero);
-    }
-  })();
 })();
