@@ -491,6 +491,24 @@
     loopWhileVisible(box, 3400, function () { at = (at + 1) % cards.length; show(at); });
   })();
 
+  // ---- The home banner's hero and minion cards ----
+  // Only where the banner shows them (it hides them on narrower screens), so a phone
+  // doesn't download pictures it never shows; and as soon as the window is wide enough.
+  (function () {
+    var imgs = $$("img[data-render]");
+    var wide = window.matchMedia("(min-width: 1061px)");
+    if (!imgs.length) return;
+    function load() {
+      if (!wide.matches) return;
+      imgs.forEach(function (img) {
+        img.src = "https://art.hearthstonejson.com/v1/render/latest/enUS/256x/" + img.getAttribute("data-render") + ".png";
+      });
+      if (wide.removeEventListener) wide.removeEventListener("change", load);
+    }
+    load();
+    if (!imgs[0].src && wide.addEventListener) wide.addEventListener("change", load);
+  })();
+
   // ---- Card art behind the rows that name a card (larger for tiles and cards) ----
   // Each picture loads as its row comes near the screen: the counters page alone names 90 cards.
   (function () {

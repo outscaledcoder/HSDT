@@ -169,6 +169,24 @@ p { text-wrap: pretty; }
 .c-g { background: radial-gradient(circle at 35% 30%, #4ee49b, var(--green-deep)); }
 @keyframes bob { 50% { transform: translateY(-6px); } }
 
+/* The home page's banner: the deck list and the numbers along the top; under them the
+   deck's hero and a skin of his on the left, minions on the right. The hero cards are
+   cut below the name and their mana gem left out, so they read as the game's portraits. */
+#top .cast { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+#top .promo-art > .overlay-demo, #top .promo-art > .chips { position: relative; z-index: 1; align-self: start; }
+#top .promo-art > .overlay-demo { margin: 4px 0 0 26px; }
+#top .promo-art > .chips { margin-top: 14px; }
+.cast img { display: block; width: 100%; height: auto; }
+.hero-portrait { position: absolute; display: block; min-height: 0; aspect-ratio: 256 / 243; filter: drop-shadow(0 16px 18px rgba(8, 56, 36, .38)); }
+.hero-portrait img { clip-path: polygon(30% 0, 100% 0, 100% 62.6%, 0 62.6%, 0 30%, 30% 30%); }
+.hero-portrait.skin { left: 184px; bottom: 44px; width: 166px; opacity: .82; transform: rotate(8deg); }
+.hero-portrait:not(.skin) { left: 34px; bottom: 16px; width: 200px; }
+.cast-minions { position: absolute; right: 30px; bottom: 22px; width: 330px; height: 236px; }
+.cast-minions img { position: absolute; bottom: 0; width: 140px; filter: drop-shadow(0 14px 16px rgba(8, 56, 36, .34)); }
+.cast-minions img:nth-child(1) { left: 0; opacity: .85; transform: rotate(-12deg); transform-origin: bottom right; }
+.cast-minions img:nth-child(2) { left: 190px; opacity: .85; transform: rotate(11deg); transform-origin: bottom left; }
+.cast-minions img:nth-child(3) { left: 95px; bottom: 14px; }
+
 /* The deck list over the game, as HDT draws it. */
 .overlay-demo {
   width: 236px; padding: 10px 8px 8px; border-radius: 8px;
@@ -748,6 +766,10 @@ h1[data-split].in .w { opacity: 1; transform: none; }
   .board .card:last-child { grid-column: 1 / -1; }
   .ctr-grid { grid-template-columns: 1fr 1fr; }
   .page-head .promo-art.pair-art .secrets-demo { display: none; }
+  /* The banner's pictures need its full width. */
+  #top .cast { display: none; }
+  #top .promo-art > .overlay-demo { margin: 0; }
+  #top .promo-art > .overlay-demo, #top .promo-art > .chips { align-self: center; }
 }
 @media (max-width: 900px) {
   .nav { flex-wrap: wrap; gap: 12px; padding-block: 10px; }
